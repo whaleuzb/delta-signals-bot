@@ -1631,8 +1631,8 @@ var DRI={tl:'<svg viewBox="0 0 16 16"><path d="M3 13L13 3"/><circle cx="3" cy="1
  fb:'<svg viewBox="0 0 16 16"><path d="M2 3h12M2 6.5h12M2 10h12M2 13.5h12" stroke-dasharray="0"/></svg><b>Fib</b>',
  vp:'<svg viewBox="0 0 16 16"><path d="M3 2v12M3 4h5M3 7h9M3 10h6M3 13h3"/></svg><b>AVP</b>',
  fr:'<svg viewBox="0 0 16 16"><path d="M2 2.5v11M14 2.5v11"/><path d="M2 5h5M2 8h8M2 11h4" stroke-width="2.2"/></svg><b>FRVP</b>',
- lp:'<svg viewBox="0 0 16 16"><rect x="2" y="2.5" width="12" height="5.5" rx=".8" stroke="#c2f23a"/><rect x="2" y="8" width="12" height="5.5" rx=".8" stroke="#ff5c5c"/><path d="M8 6.5V3.8M6.6 5.2 8 3.8l1.4 1.4"/></svg>',
- sp:'<svg viewBox="0 0 16 16"><rect x="2" y="2.5" width="12" height="5.5" rx=".8" stroke="#ff5c5c"/><rect x="2" y="8" width="12" height="5.5" rx=".8" stroke="#c2f23a"/><path d="M8 9.5v2.7M6.6 10.8 8 12.2l1.4-1.4"/></svg>',
+ lp:'<svg viewBox="0 0 16 16"><rect x="2" y="2.5" width="12" height="5.5" rx=".8" fill="currentColor" fill-opacity=".22"/><rect x="2" y="8" width="12" height="5.5" rx=".8" stroke-opacity=".55"/><path d="M8 6.5V3.8M6.6 5.2 8 3.8l1.4 1.4"/></svg>',
+ sp:'<svg viewBox="0 0 16 16"><rect x="2" y="2.5" width="12" height="5.5" rx=".8" stroke-opacity=".55"/><rect x="2" y="8" width="12" height="5.5" rx=".8" fill="currentColor" fill-opacity=".22"/><path d="M8 9.5v2.7M6.6 10.8 8 12.2l1.4-1.4"/></svg>',
  del:'<svg viewBox="0 0 16 16"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.7 9h5.6l.7-9"/></svg>',
  ry:'<svg viewBox="0 0 16 16"><path d="M3 13L15 1"/><circle cx="3" cy="13" r="1.7"/><circle cx="8" cy="8" r="1.7"/></svg>',
  ar:'<svg viewBox="0 0 16 16"><path d="M3 13L13 3M8 3h5v5"/></svg>',
@@ -2102,7 +2102,7 @@ function vpDef(x){var o={};for(var k in VPDEF)o[k]=VPDEF[k];for(k in x)o[k]=x[k]
 var DRDEF={tl:{c:'#c2f23a',w:1.4,ls:0,el:0,er:0,lb:0,tx:'',txc:'#e8ecdf',txs:11},hl:{c:'#ffc83d',w:1.4,ls:0,lb:1,tx:'',txc:'#e8ecdf',txs:11},
  rc:{c:'#4da3ff',w:1.4,ls:0,fo:.13,lb:1,tx:'',txc:'#e8ecdf',txs:12},fb:{w:1,ls:0,tln:1,tlc:'#9aa0a6',tls:1,ext:'r',one:0,oc:'#e8ecdf',bg:1,bgo:.07,rev:0,prc:1,lvs:1,lvm:'v',lh:'l',lv2:'t',tx:'',txc:'#e8ecdf',th:'r',tv:'b',fsz:10},
  vp:vpDef({c:'#ffc83d'}),fr:vpDef({c:'#4da3ff',rs:24,wp:35,pl:'l',box:1}),
- lp:{up:'#c2f23a',dn:'#ff5c5c',fo:.16,lb:1,acc:1000,rk:1},sp:{up:'#c2f23a',dn:'#ff5c5c',fo:.16,lb:1,acc:1000,rk:1},
+ lp:{up:'#e8ecdf',dn:'#8b8f86',fo:.16,lb:1,acc:1000,rk:1},sp:{up:'#e8ecdf',dn:'#8b8f86',fo:.16,lb:1,acc:1000,rk:1},
  ry:{c:'#4da3ff',w:1.4,ls:0,el:0,er:1,lb:0,tx:'',txc:'#e8ecdf',txs:11},ar:{c:'#e8ecdf',w:2,ls:0,el:0,er:0,lb:0,tx:'',txc:'#e8ecdf',txs:11},
  pc:{c:'#4da3ff',w:1.4,ls:0,fo:.1,mid:1,er:0,tx:'',txc:'#e8ecdf',txs:11},tx:{c:'#2a2f22',bg:1,tx:'Matn',txc:'#e8ecdf',txs:14},ms:{up:'#4da3ff',dn:'#ff5c5c',fo:.18}};
 var VISU=[['m',1,59],['h',1,24],['d',1,366],['w',1,52],['M',1,12]];
@@ -2110,6 +2110,8 @@ function drS(d){var b=DRDEF[d.k]||{},s=d.s||{},o={},cp=function(v){return Array.
  for(var k in b)o[k]=cp(b[k]);for(k in s)o[k]=cp(s[k]);
  /* eski kalitlar (405-408) */if(s.n!=null&&s.rs==null)o.rs=+s.n||o.rs;if(s.vav!=null&&s.vah==null){o.vah=s.vav;o.val=s.vav}if(typeof s.pl=='number')o.pl=s.pl?'r':'l';if((d.k=='vp'||d.k=='fr')&&s.lb!=null&&s.lbl==null)o.lbl=s.lb;
  if(d.k=='fb'){o.fl=fbLevels(o);if(s.er!=null&&s.ext==null)o.ext=s.er?'r':'n';if(s.lb!=null&&s.lvs==null){o.lvs=s.lb;o.prc=s.lb}if(s.fo!=null&&s.bgo==null)o.bgo=s.fo}
+ /* 503: Long/Short — oq/qora; eski standart yashil/qizil saqlangan bo'lsa ham yangisiga o'tadi */
+ if(d.k=='lp'||d.k=='sp'){if(String(o.up).toLowerCase()=='#c2f23a')o.up='#e8ecdf';if(String(o.dn).toLowerCase()=='#ff5c5c')o.dn='#8b8f86'}
  if(!o.vis){o.vis={};VISU.forEach(function(u){o.vis[u[0]]=[1,u[1],u[2]]})}return o}
 function tfUnit(tf){var m=/^(\d+)([mhdwM])$/.exec(tf||'');return m?[m[2],+m[1]]:['h',1]}
 function drVisible(d){var v=(d.s||{}).vis;if(!v||!LW.g)return true;var u=tfUnit(LW.g.tf),r=v[u[0]];return!r||(r[0]&&u[1]>=r[1]&&u[1]<=r[2])}
@@ -2321,8 +2323,8 @@ var GXI={
  xew:gI('<path d="M3 22l7-14 6 8 9-12"/><text x="8" y="6" font-size="6.5" stroke="none" fill="currentColor">W</text><text x="21" y="12" font-size="6.5" stroke="none" fill="currentColor">Y</text>'),
  xex:gI('<path d="M2 22l5-12 4 6 5-10 4 6 6-10"/><text x="21" y="15" font-size="6.5" stroke="none" fill="currentColor">Z</text>'),
  xcyl:gI('<path d="M5 4v20M11 4v20M17 4v20M23 4v20"/>'+gD(5,14)+gD(11,14)),xtc:gI('<path d="M2 18a4 4 0 0 1 8 0 4 4 0 0 1 8 0 4 4 0 0 1 8 0"/>'+gD(2,18)+gD(10,18)),xsin:gI('<path d="M2 14c3-10 6-10 8 0s5 10 8 0 5-10 8 0"/>'),
- lp:gI('<rect x="4" y="5" width="20" height="9" stroke="#2ed3b7"/><rect x="4" y="14" width="20" height="9" stroke="#ff5c5c"/><text x="6" y="12" font-size="6.5" stroke="none" fill="currentColor">L</text>'),
- sp:gI('<rect x="4" y="5" width="20" height="9" stroke="#ff5c5c"/><rect x="4" y="14" width="20" height="9" stroke="#2ed3b7"/><text x="6" y="21" font-size="6.5" stroke="none" fill="currentColor">S</text>'),
+ lp:gI('<rect x="4" y="5" width="20" height="9" fill="currentColor" fill-opacity=".22"/><rect x="4" y="14" width="20" height="9" stroke-opacity=".55"/><text x="6" y="12" font-size="6.5" stroke="none" fill="currentColor">L</text>'),
+ sp:gI('<rect x="4" y="5" width="20" height="9" stroke-opacity=".55"/><rect x="4" y="14" width="20" height="9" fill="currentColor" fill-opacity=".22"/><text x="6" y="21" font-size="6.5" stroke="none" fill="currentColor">S</text>'),
  xpfc:gI('<path d="M4 20h7M6 20l7-7 4 3 7-9"/><path d="M5 25v-3M8 25v-6M11 25v-3M14 25v-8M17 25v-5" />'),xbp:gI('<path d="M6 4v20M14 7v14M22 4v20"/><rect x="4" y="8" width="4" height="10"/><rect x="12" y="10" width="4" height="7"/><rect x="20" y="6" width="4" height="12"/>'),
  xgh:gI('<path d="M4 22v-6M8 20v-8M12 18v-8M16 14v-6M20 12v-6M24 10v-6" stroke-dasharray="2 1.5"/>'),xsec:gI('<path d="M5 23L20 5M5 23h18M20 5a20 20 0 0 1 3 18"/>'+gD(5,23)),
  xavw:gI('<path d="M5 6v16M12 9v12M19 7v14"/><rect x="3" y="9" width="4" height="9"/><rect x="10" y="11" width="4" height="6"/><rect x="17" y="10" width="4" height="8"/><path d="M3 20c6-4 12 0 22-7" stroke-dasharray="2 1.5"/>'),
