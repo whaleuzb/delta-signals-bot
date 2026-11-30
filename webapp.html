@@ -577,6 +577,9 @@ html.lwfs-on,html.lwfs-on body{overflow:hidden}html.lwfs-on #sheet{z-index:520}h
 .wpe,.wpa{font-style:normal;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.07);font-weight:800;flex:none}.wpe.x{color:#ff5c5c}.wpa{color:#c2f23a}.wpa.on{opacity:.55}
 .wpz{padding:40px 10px;text-align:center;color:rgba(232,236,223,.5);font-size:14px}
 .wpli{display:flex;justify-content:space-between;align-items:center;padding:14px 6px;border-bottom:1px solid rgba(255,255,255,.08);font-weight:600;cursor:pointer}.wpli.on{color:#c2f23a}.wpli small{opacity:.5}
+/* 498: tizim ikonkalari */
+.pi{display:inline-block;vertical-align:-3px;flex:none}
+#lwwl .wla input{padding-left:26px!important;background:rgba(255,255,255,.06) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23e8ecdf' stroke-opacity='.55' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cpath d='m20 20-4.2-4.2'/%3E%3C/svg%3E") no-repeat 8px center!important}
 </style></head><body>
 <canvas id="bg"></canvas><div class="neb a"></div><div class="neb b"></div><div class="neb c"></div><div class="grain"></div>
 <i class="streak s1"></i><i class="streak s2"></i><i class="streak s3"></i>
@@ -674,7 +677,7 @@ function deskLogin(){var L=S.lang||'uz';try{var sl=localStorage.getItem('tc_lang
  document.getElementById('dskb').onclick=function(){var b=this;b.disabled=true;fetch('/api/app/desk',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:'start'})}).then(function(r){if(!r.ok)throw r.status;return r.json()}).then(function(d){
    deskOpen(d.url);var w=document.getElementById('dskw');w.hidden=false;w.innerHTML='<div class="dkc">'+esc(({uz:'Botdagi kod',ru:'Код в боте',en:'Code in the bot'})[L]||'Kod')+': <b>'+esc(d.code||'')+'</b></div><div class="dkh">'+esc(({uz:'Telegram\'da kod mos kelsa «Ha, bu men» ni bosing.',ru:'Если код в Telegram совпадает — нажмите «Да, это я».',en:'If the code in Telegram matches — press “Yes, it\'s me”.'})[L]||'')+'</div>'+esc(TX[3])+'<br><br>'+esc(TX[4])+'<br><code>'+esc(d.url)+'</code>';b.disabled=false;end=Date.now()+14*60000;clearInterval(tm);
    tm=setInterval(function(){if(Date.now()>end){clearInterval(tm);return}fetch('/api/app/desk',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:'poll',tok:d.tok})}).then(function(r){return r.json()}).then(function(x){if(x&&x.ok){clearInterval(tm);try{localStorage.setItem('tc_dsk',JSON.stringify({sid:x.sid,user:x.user}))}catch(e){}location.replace('/desk')}}).catch(function(){})},2000)
-  }).catch(function(){b.disabled=false;toast('⚠️')})}}
+  }).catch(function(){b.disabled=false;toast(PI.warn)})}}
 var TABS=['home','wallet','signals','dip','top','tour','profile'];
 var S={ws:[],cur:null,lang:'uz',tab:'home',items:[],filter:'all',slide:0,anim:true,dir:'',prev:{},spark:{}};
 /* 378: ko'z tugmasi — balans/summalarni yashirish (qurilmada eslab qolinadi) */
@@ -693,6 +696,41 @@ function f0(x){if(S.hide)return'$••••';return '$'+x.toLocaleString('en-U
 function fpc(x){return(x>=0?'+':'')+x.toFixed(2)+'%'}
 function api(p,b){b=b||{};b.initData=tg?tg.initData:'';return fetch('/api/app/'+p,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}).then(function(r){if(!r.ok){if(r.status==403&&DESK&&p=='me')deskOut();throw r.status}return r.json()})}
 function noEmoji(s){return String(s).replace(/[✀-➿☀-⛿️]|\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|\uD83E[\uDD00-\uDFFF]/g,'').trim()}
+/* 498: tizim ikonkalari (emoji o'rniga) — ikki qatlamli: chiziq (currentColor) + yengil to'ldirish, ma'noga qarab rang */
+var PI=(function(){function S(d,f,c,z){return'<svg class="pi" width="'+(z||16)+'" height="'+(z||16)+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"'+(c?' style="color:'+c+'"':'')+'>'+(f?'<g fill="currentColor" fill-opacity=".2" stroke="none">'+f+'</g>':'')+d+'</svg>'}
+ var G='#c2f23a',A='#ffc83d',R='#ff5c5c',B='#4da3ff',M='rgba(232,236,223,.7)',D={
+ ok:['<circle cx="12" cy="12" r="9"/><path d="m8 12.3 2.7 2.7L16.2 9.5"/>','<circle cx="12" cy="12" r="9"/>',G],
+ warn:['<path d="M10.3 4.2 2.9 17.5A2 2 0 0 0 4.6 20.5h14.8a2 2 0 0 0 1.7-3L13.7 4.2a2 2 0 0 0-3.4 0z"/><path d="M12 9.5v4.2M12 17h.01"/>','<path d="M10.3 4.2 2.9 17.5A2 2 0 0 0 4.6 20.5h14.8a2 2 0 0 0 1.7-3L13.7 4.2a2 2 0 0 0-3.4 0z"/>',A],
+ err:['<circle cx="12" cy="12" r="9"/><path d="m9 9 6 6M15 9l-6 6"/>','<circle cx="12" cy="12" r="9"/>',R],
+ lock:['<rect x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3M12 14.5v2"/>','<rect x="4.5" y="10.5" width="15" height="10" rx="2.5"/>',G],
+ bell:['<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2.2 2.2 0 0 0 4 0"/>','<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/>',A],
+ tip:['<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.4 1.1 2.2h5c0-.8.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/>','<path d="M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.4 1.1 2.2h5c0-.8.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/>',A],
+ clip:['<path d="m20 11.5-7.8 7.8a5 5 0 0 1-7.1-7.1l8-8a3.4 3.4 0 0 1 4.8 4.8l-8 8a1.7 1.7 0 0 1-2.4-2.4l7.3-7.3"/>','',null],
+ chart:['<path d="M4 20h16"/><rect x="5.5" y="11" width="3" height="6.5" rx="1"/><rect x="10.5" y="7" width="3" height="10.5" rx="1"/><rect x="15.5" y="4" width="3" height="13.5" rx="1"/>','<rect x="5.5" y="11" width="3" height="6.5"/><rect x="10.5" y="7" width="3" height="10.5"/><rect x="15.5" y="4" width="3" height="13.5"/>',G],
+ up:['<path d="M3.5 17.5 9 12l4 4 7.5-8"/><path d="M15 8h5.5v5.5"/>','',G],
+ mega:['<path d="M4 10v4a1 1 0 0 0 1 1h2l6 4.5v-15L7 9H5a1 1 0 0 0-1 1z"/><path d="M17 9a4 4 0 0 1 0 6M19.5 6.5a7.5 7.5 0 0 1 0 11"/>','<path d="M4 10v4a1 1 0 0 0 1 1h2l6 4.5v-15L7 9H5a1 1 0 0 0-1 1z"/>',G],
+ chan:['<path d="M4 10v4a1 1 0 0 0 1 1h2l6 4.5v-15L7 9H5a1 1 0 0 0-1 1z"/><path d="M17 9a4 4 0 0 1 0 6"/>','<path d="M4 10v4a1 1 0 0 0 1 1h2l6 4.5v-15L7 9H5a1 1 0 0 0-1 1z"/>',B],
+ grp:['<circle cx="9" cy="8.5" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 5.2a3.5 3.5 0 0 1 0 6.6M18 14.3a6.5 6.5 0 0 1 3.5 5.7"/>','<circle cx="9" cy="8.5" r="3.5"/>',B],
+ wait:['<path d="M6.5 3h11M6.5 21h11M7.5 3v3.5a4.5 4.5 0 0 0 9 0V3M7.5 21v-3.5a4.5 4.5 0 0 1 9 0V21"/>','<path d="M9 21v-2.5a3 3 0 0 1 6 0V21z"/>',A],
+ bolt:['<path d="M13 2.5 4.5 13.5H12L11 21.5l8.5-11H12z"/>','<path d="M13 2.5 4.5 13.5H12L11 21.5l8.5-11H12z"/>',A],
+ link:['<path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1.2 1.2"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1.2-1.2"/>','',null],
+ bank:['<path d="M3 9.5 12 4l9 5.5M4.5 20h15M6 10.5v7M10 10.5v7M14 10.5v7M18 10.5v7"/>','<path d="M3 9.5 12 4l9 5.5z"/>',G],
+ pc:['<rect x="3" y="4.5" width="18" height="12" rx="2"/><path d="M8.5 20h7M12 16.5V20"/>','<rect x="3" y="4.5" width="18" height="12" rx="2"/>',G],
+ cup:['<path d="M7.5 4h9v5a4.5 4.5 0 0 1-9 0z"/><path d="M7.5 6H4.5v1.5A3 3 0 0 0 7.6 10.4M16.5 6h3v1.5a3 3 0 0 1-3.1 2.9M12 13.5V17M8.5 20.5h7l-.8-3.5H9.3z"/>','<path d="M7.5 4h9v5a4.5 4.5 0 0 1-9 0z"/>',A],
+ pen:['<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>','<path d="M4 20h4L19 9l-4-4L4 16z"/>',null],
+ img:['<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><circle cx="9" cy="10" r="1.7"/><path d="m20.5 16-5-5L6 19.5"/>','<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/>',null],
+ door:['<path d="M14 4H6.5A1.5 1.5 0 0 0 5 5.5v13A1.5 1.5 0 0 0 6.5 20H14M10 12h10.5M17.5 8.5 21 12l-3.5 3.5"/>','',R],
+ clock:['<circle cx="12" cy="12" r="9"/><path d="M12 7.5V12l3 2"/>','<circle cx="12" cy="12" r="9"/>',null],
+ duel:['<path d="m3.5 3.5 10 10M3.5 3.5H7l9 9M3.5 3.5V7M20.5 3.5l-10 10M20.5 3.5H17L8 12.5M20.5 3.5V7"/><path d="m6 16 2 2M18 16l-2 2M4.5 19.5 7 17M19.5 19.5 17 17"/>','',A],
+ medal:['<path d="M8 3h8l-2 6h-4z"/><circle cx="12" cy="15" r="5.5"/>','<circle cx="12" cy="15" r="5.5"/>',A],
+ play:['<path d="M7 4.5v15l12-7.5z"/>','<path d="M7 4.5v15l12-7.5z"/>',null],
+ pause:['<rect x="6" y="4.5" width="4" height="15" rx="1"/><rect x="14" y="4.5" width="4" height="15" rx="1"/>','<rect x="6" y="4.5" width="4" height="15"/><rect x="14" y="4.5" width="4" height="15"/>',null],
+ next:['<path d="M5 4.5v15l10-7.5z"/><path d="M19 4.5v15"/>','<path d="M5 4.5v15l10-7.5z"/>',null],
+ srch:['<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/>','<circle cx="11" cy="11" r="6.5"/>',null]};
+ var o={};for(var k in D)o[k]=S(D[k][0],D[k][1],D[k][2]);o.ic=function(k,z,c){var d=D[k];return d?S(d[0],d[1],c===undefined?d[2]:c,z):''};
+ /* 1–3 o'rin medali: oltin / kumush / bronza, ichida raqam */
+ o.rank=function(n,z){var c=['#f5c542','#cfd6de','#d08a4a'][n-1];if(!c)return String(n);z=z||18;return'<svg class="pi" width="'+z+'" height="'+z+'" viewBox="0 0 24 24"><path d="M7.5 2.5h3.2L12 6l1.3-3.5h3.2L14 9.5h-4z" fill="'+c+'" fill-opacity=".55"/><circle cx="12" cy="15" r="6.5" fill="'+c+'"/><circle cx="12" cy="15" r="6.5" fill="none" stroke="#000" stroke-opacity=".25"/><text x="12" y="18.3" text-anchor="middle" font-size="9" font-weight="800" fill="#1a1405">'+n+'</text></svg>'};
+ return o})();
 function toast(m){var e=document.getElementById('toast');e.innerHTML=m;e.classList.add('show');clearTimeout(e._t);e._t=setTimeout(function(){e.classList.remove('show')},4200)}
 function haptic(k){try{tg.HapticFeedback.notificationOccurred(k)}catch(e){}}
 function tick(){try{tg.HapticFeedback.selectionChanged()}catch(e){}setTimeout(saveNav,0)}
@@ -794,8 +832,8 @@ function walletView(v){var c=S.cex;if(!c||Date.now()-c.at>30000)cexLoad();
  if(rest.length){h+='<div class="sect rise">'+esc(t(acc.length?'cx_more':'cx_connect'))+'</div>';
   if(!acc.length)h+='<div class="rs rise" style="margin:-4px 4px 10px;line-height:1.5">'+esc(t('cx_intro'))+'</div>';
   h+=rest.map(function(x){var df=x[0]=='dipfunded';return'<div class="row glass rise" onclick="'+(df?'dfConnect()':'cexAdd(\''+x[0]+'\')')+'">'+cexBadge(x[0])+'<div class="rm"><div class="rn">'+esc(x[1])+'</div><div class="rs">'+esc(t(df?'dfx_ro':DEXS[x[0]]?'dx_sub':'cx_ro'))+'</div></div><div class="rv" style="color:var(--g);font-size:13px">'+esc(t('cx_link'))+' ›</div></div>'}).join('')}
- if(acc.length)h+='<div class="row glass rise" style="margin-top:12px" onclick="ntfToggle()"><div class="av" style="font-size:18px">🔔</div><div class="rm"><div class="rn">'+esc(t('ntf_title'))+'</div><div class="rs">'+esc(t('ntf_sub'))+'</div></div><div class="rv" style="font-size:13px"><span class="'+(S.ntfoff?'r':'g')+'">'+esc(t(S.ntfoff?'ntf_off':'ntf_on'))+'</span></div></div>';
- h+='<div class="rs rise" style="margin:12px 4px 0;line-height:1.5;opacity:.8">🔒 '+esc(t('cx_safe'))+'</div>';
+ if(acc.length)h+='<div class="row glass rise" style="margin-top:12px" onclick="ntfToggle()"><div class="av">'+PI.ic('bell',20)+'</div><div class="rm"><div class="rn">'+esc(t('ntf_title'))+'</div><div class="rs">'+esc(t('ntf_sub'))+'</div></div><div class="rv" style="font-size:13px"><span class="'+(S.ntfoff?'r':'g')+'">'+esc(t(S.ntfoff?'ntf_off':'ntf_on'))+'</span></div></div>';
+ h+='<div class="rs rise" style="margin:12px 4px 0;line-height:1.5;opacity:.8">'+PI.lock+' '+esc(t('cx_safe'))+'</div>';
  v.innerHTML=h}
 /* 328: balans tarixi */
 function cxhKey(ex,d){return(ex||'all')+'|'+d}
@@ -827,7 +865,7 @@ function cexOpen(ex){if(ex=='dipfunded'){dfOpen();return}var a=cexAcc(ex);if(!a)
   h+='<div class="rs" style="margin:12px 2px 2px;font-weight:700">'+esc(t('cx_perm'))+'</div>'+row(t('cx_p_read'),yn(true))
    +row('Spot '+t('tr_trade'),yn(tr.spot))+row('Futures '+t('tr_trade'),ex=='mexc'?'<span class="m">'+esc(t('tv_mexc_fut_s'))+'</span>':yn(tr.fut));
   if(DEXS[ex])h+='<div class="rs" style="margin-top:10px;line-height:1.5">ℹ️ '+esc(t('dx_ro'))+'</div>';   /* 386: DEX — hozircha kuzatish */
-  else if(!tr.spot&&!tr.fut)h+='<div class="rs" style="margin-top:10px;line-height:1.5">💡 '+esc(t('tr_enable'))+'</div>'}
+  else if(!tr.spot&&!tr.fut)h+='<div class="rs" style="margin-top:10px;line-height:1.5">'+PI.tip+' '+esc(t('tr_enable'))+'</div>'}
  h+='<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px"><button class="btn" style="margin:0" onclick="cexRecheck(\''+ex+'\')">↻ '+esc(t('cx_recheck'))+'</button>'
   +'<button class="btn" style="margin:0" onclick="sheetClose();cexAdd(\''+ex+'\')">'+esc(t('cx_rekey'))+'</button></div>'
   +'<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px"><button class="btn p" style="margin:0" onclick="cexGoWs(\''+ex+'\')">'+esc(t('cx_open_ws'))+'</button>'
@@ -981,11 +1019,11 @@ function stkGo(){stkKeep();var K=stkS(),i=K.info;if(!i)return;var buy=K.side=='b
  if(buy&&i.tok)a.tok=K.tok?1:0;
  var sum=(buy?'BUY ':'SELL ')+K.sym+' · '+(lim?'Limit $'+n2(a.price)+' × '+a.qty+' · '+K.ses+' · '+K.tif:(buy?'Market $'+n2(a.quote):'Market × '+a.qty))+(buy&&i.tok&&K.tok?' · → '+i.tok:'');
  confirmBox(t('tr_confirm')+'\n\n'+sum,function(){toast(esc(t('wait')));stkApi('stk_order',a).then(function(d){
-  if(d.ok){haptic('success');toast('✅ '+esc(t('tr_sent')));K.amt=K.qty='';stkLoad(1)}else{haptic('error');var m=String(d.msg||'');toast(esc(cexErr(d.err))+(m?'<br><span style="opacity:.7;font-size:12px">'+esc(m)+'</span>':''));if(/disclaim|agree/i.test(m))stkDisc()}}).catch(function(){toast(esc(t('cx_e_net')))})})}
-function stkCancel(id){confirmBox(t('tr_cancel_q'),function(){stkApi('stk_cancel',{id:id}).then(function(d){toast(d.ok?'✅ '+esc(t('tr_cancelled')):esc(cexErr(d.err)));stkLoad(1)}).catch(function(){})})}
+  if(d.ok){haptic('success');toast(PI.ok+' '+esc(t('tr_sent')));K.amt=K.qty='';stkLoad(1)}else{haptic('error');var m=String(d.msg||'');toast(esc(cexErr(d.err))+(m?'<br><span style="opacity:.7;font-size:12px">'+esc(m)+'</span>':''));if(/disclaim|agree/i.test(m))stkDisc()}}).catch(function(){toast(esc(t('cx_e_net')))})})}
+function stkCancel(id){confirmBox(t('tr_cancel_q'),function(){stkApi('stk_cancel',{id:id}).then(function(d){toast(d.ok?PI.ok+' '+esc(t('tr_cancelled')):esc(cexErr(d.err)));stkLoad(1)}).catch(function(){})})}
 function stkConv(kind,s,q){confirmBox(t(kind=='mint'?'stk_mint_q':'stk_redeem_q',{s:s,q:+(+q).toPrecision(8)}),function(){toast(esc(t('wait')));
- stkApi(kind=='mint'?'stk_mint':'stk_redeem',kind=='mint'?{sym:s,qty:q}:{asset:s,qty:q}).then(function(d){toast(d.ok?'✅ '+esc(t('stk_conv_ok')):esc(cexErr(d.err))+(d.msg?'<br><span style="opacity:.7;font-size:12px">'+esc(d.msg)+'</span>':''));stkLoad(1)}).catch(function(){})})}
-function stkDisc(){sheetOpen('<h4>'+esc(t('stk_disc_t'))+'</h4><p style="line-height:1.5">'+esc(t('stk_disc_s'))+'</p><button class="btn p full" onclick="sheetClose();stkApi(\'stk_disc\',{}).then(function(d){toast(d.ok?\'✅\':esc(cexErr(d.err))+(d.msg?\' \'+esc(d.msg):\'\'));S.stk.err=null;stkLoad(1)})">'+esc(t('stk_disc_btn'))+'</button>')}
+ stkApi(kind=='mint'?'stk_mint':'stk_redeem',kind=='mint'?{sym:s,qty:q}:{asset:s,qty:q}).then(function(d){toast(d.ok?PI.ok+' '+esc(t('stk_conv_ok')):esc(cexErr(d.err))+(d.msg?'<br><span style="opacity:.7;font-size:12px">'+esc(d.msg)+'</span>':''));stkLoad(1)}).catch(function(){})})}
+function stkDisc(){sheetOpen('<h4>'+esc(t('stk_disc_t'))+'</h4><p style="line-height:1.5">'+esc(t('stk_disc_s'))+'</p><button class="btn p full" onclick="sheetClose();stkApi(\'stk_disc\',{}).then(function(d){toast(d.ok?PI.ok:esc(cexErr(d.err))+(d.msg?\' \'+esc(d.msg):\'\'));S.stk.err=null;stkLoad(1)})">'+esc(t('stk_disc_btn'))+'</button>')}
 function tvS(){var w=cur();S.tv=S.tv||{};var T=S.tv;if(T.ex!=w.ex){S.tv=T={ex:w.ex,mkt:'spot',sym:'BTCUSDT',side:'buy',type:'limit',price:'',amt:'',total:'',tpsl:false,tp:'',sl:'',lev:null,info:null,book:null,open:null,tab:'orders'}}return T}
 /* 362: Dip Funded — har bir tangaga ulush chegarasi (BTC/ETH equity'ning 100%, boshqalari 50%; pozitsiya + ochiq limitlar bilan).
    Maks. xarid = min(bo'sh pul / (1+komissiya), equity×chegara − pozitsiya qiymati − shu tangadagi limitlar). */
@@ -1037,7 +1075,7 @@ function tvView(v,w){var a=w.acc,ex=w.ex,DF=ex=='dipfunded',T;if(!a){if(DF)dfxLo
  if(T.tab=='pos')h+=P.length?P.map(function(p){return DF?dfPosCard(p):cxPosCard(ex,p,tr)}).join(''):'<div class="empty glass rise">'+ic('orbit',40)+'<div>'+esc(t('cx_no_pos'))+'</div></div>';
  else if(T.tab=='hold')h+=A.length?A.map(function(x){return'<div class="row glass rise" onclick="tvSellAsset(\''+esc(x.a)+'\','+x.q+')">'+coinIc(x.a,28)+'<div class="rm"><div class="rn">'+esc(x.a)+'</div><div class="rs">'+(+x.q.toPrecision(8))+'</div></div><div class="rv">'+(x.usd!=null?'$'+mn(x.usd):'—')+(tr.spot?'<small style="color:#f6465d">Sell ›</small>':'')+'</div></div>'}).join(''):'<div class="empty glass rise">'+esc(t('cx_empty'))+'</div>';
  else h+=O.length?O.map(function(o){return'<div class="sig glass rise" style="padding:12px 14px"><div style="display:flex;align-items:center;gap:9px">'+coinIc(o.sym,26)
-   +'<div style="flex:1;min-width:0"><div style="font-weight:800">'+esc(o.sym)+' <span class="b '+(o.side=='buy'?'bl':'bs')+'">'+o.side.toUpperCase()+'</span> <span class="rs" style="display:inline">'+esc(String(o.type).replace(/_/g,' ').toUpperCase())+'</span></div><div class="rs">'+(o.trigger?'⚡ '+fp(o.trigger):fp(o.price))+(o.qty?' · '+(+o.qty):'')+(o.filled?' · '+esc(t('tv_filled'))+' '+(+o.filled):'')+'</div></div>'
+   +'<div style="flex:1;min-width:0"><div style="font-weight:800">'+esc(o.sym)+' <span class="b '+(o.side=='buy'?'bl':'bs')+'">'+o.side.toUpperCase()+'</span> <span class="rs" style="display:inline">'+esc(String(o.type).replace(/_/g,' ').toUpperCase())+'</span></div><div class="rs">'+(o.trigger?PI.ic('bolt',13)+' '+fp(o.trigger):fp(o.price))+(o.qty?' · '+(+o.qty):'')+(o.filled?' · '+esc(t('tv_filled'))+' '+(+o.filled):'')+'</div></div>'
    +(can?'<button class="btn" style="margin:0;color:var(--r);flex:none;width:42px;padding:8px 0" onclick="tvCancel(\''+esc(o.sym)+'\',\''+o.id+'\','+(o.algo?1:0)+')">✕</button>':'')+'</div></div>'}).join(''):'<div class="empty glass rise">'+ic('orbit',40)+'<div>'+esc(t('tv_no_orders'))+'</div></div>';
  v.innerHTML=h;phAll(v);tvPoll()}
 function tvOrders(){var T=S.tv,ex=T.ex;if(ex=='dipfunded')return((S.dfs||{}).orders||[]).map(function(o){return{sym:o.symbol+'USDT',id:o.id,side:'buy',type:'limit',price:+o.limit,qty:o.limit?+(+o.amount/+o.limit).toPrecision(6):0,df:1}});if(T.mkt=='fut')return((S.cxo||{})[ex]||[]);return T.sopen||[]}
@@ -1099,7 +1137,7 @@ function tvGo(){var T=S.tv,i=T.info,fut=T.mkt=='fut';if(!i)return;var amt=parseF
  var sum=(fut?(a.side=='long'?'LONG ':'SHORT ')+T.sym+' '+a.lev+'x · ≈ $'+n2(tot):(a.side=='buy'?'BUY ':'SELL ')+T.sym+' · '+(a.qty?a.qty:'$'+n2(a.quote)))+' · '+(T.type=='limit'?'Limit '+a.price:'Market')+(a.tp?' · TP '+a.tp:'')+(a.sl?' · SL '+a.sl:'');
  confirmBox(t('tr_confirm')+'\n\n'+sum,function(){var b=document.getElementById('tv_go');if(b){b.disabled=true;b.textContent=t('cx_check')}
   api('cextrade',{ex:T.ex,op:fut?'fut_order':'spot_order',a:a}).then(function(d){
-   if(d.ok){haptic('success');var r=d.r||{};toast('✅ '+esc(t('tr_sent'))+(r.status?' · '+esc(r.status):'')+((r.warn||[]).length?'<br><span class="r" style="font-size:12px">'+esc(r.warn.join('; '))+'</span>':''));T.amt='';T.total='';T.pct=0;T.info=null;cexLoad(1);tvLoad()}
+   if(d.ok){haptic('success');var r=d.r||{};toast(PI.ok+' '+esc(t('tr_sent'))+(r.status?' · '+esc(r.status):'')+((r.warn||[]).length?'<br><span class="r" style="font-size:12px">'+esc(r.warn.join('; '))+'</span>':''));T.amt='';T.total='';T.pct=0;T.info=null;cexLoad(1);tvLoad()}
    else{haptic('error');toast(esc(cexErr(d.err))+(d.msg?'<br><span style="opacity:.7;font-size:12px">'+esc(d.msg)+'</span>':''));tvRe()}})
   .catch(function(e){toast(esc(t(e==429?'cx_e_rate':'cx_e_net')));tvRe()})})}
 function cxTerm(ex,sym,mkt){tick();S.page={id:'term',cx:{ex:ex,sym:sym,mkt:mkt=='spot'?'spot':'fut'},tf:'1h',c:null,adds:[],drag:null,pend:null};var p=document.getElementById('page');p.scrollTop=0;termRender();if(!p.classList.contains('show'))pageShow();termLoad();cxOrders(ex);cxSpotOpen()}
@@ -1121,12 +1159,12 @@ function cxSave(){var g=S.page,i=termItem(),pd=g.pend;if(!pd||!i)return;
   if(S.tab!='signals')go('signals');else render();toast(esc(t('cx_nl_go')));return}
  if(pd.k.charAt(0)=='o'){var oid=pd.k.slice(1);toast(esc(t('wait')));
   api('cextrade',{ex:g.cx.ex,op:g.cx.mkt=='spot'?'spot_modify':'fut_modify',a:{sym:i.symbol,id:oid,price:termRound(+pd.to)}}).then(function(d){
-   if(d.ok){haptic('success');toast('✅ '+esc(t('cx_lim_ok')))}else{haptic('error');toast(esc(cexErr(d.err))+(d.msg?'<br><span style="opacity:.7;font-size:12px">'+esc(d.msg)+'</span>':''))}
+   if(d.ok){haptic('success');toast(PI.ok+' '+esc(t('cx_lim_ok')))}else{haptic('error');toast(esc(cexErr(d.err))+(d.msg?'<br><span style="opacity:.7;font-size:12px">'+esc(d.msg)+'</span>':''))}
    g.pend=null;cxOrders(g.cx.ex);cxSpotOpen();termRender()}).catch(function(){toast(esc(t('cx_e_net')))});return}
  if(!i.pos)return;var a={sym:i.symbol,ps:i.pos.ps};
  var tp=i.pos.tp,sl=i.pos.sl;if(pd.k=='tp')tp=pd.to;else if(pd.k=='sl')sl=pd.to;else{g.pend=null;termRender();return}
  if(tp!=null)a.tp=termRound(+tp);if(sl!=null)a.sl=termRound(+sl);toast(esc(t('wait')));
- api('cextrade',{ex:g.cx.ex,op:'fut_tpsl',a:a}).then(function(d){if(d.ok){var w=(d.r||{}).warn||[];haptic(w.length?'warning':'success');toast(w.length?'⚠️ '+esc(w.join('; ')):'✅ '+esc(t('tr_tpsl_ok')))}
+ api('cextrade',{ex:g.cx.ex,op:'fut_tpsl',a:a}).then(function(d){if(d.ok){var w=(d.r||{}).warn||[];haptic(w.length?'warning':'success');toast(w.length?PI.warn+' '+esc(w.join('; ')):PI.ok+' '+esc(t('tr_tpsl_ok')))}
   else{haptic('error');toast(esc(cexErr(d.err))+(d.msg?'<br><span style="opacity:.7;font-size:12px">'+esc(d.msg)+'</span>':''))}g.pend=null;cxOrders(g.cx.ex);termRender()}).catch(function(){toast(esc(t('cx_e_net')))})}
 function cxTermRender(g){var i=termItem(),ex=g.cx.ex,a=cexAcc(ex)||{},p=document.getElementById('page');TER.W=Math.max(280,Math.min(560,(p.clientWidth||390)-28-12));
  var spot=g.cx.mkt=='spot',P=spot?[]:(a.pos||[]),can=cxCan(g);
@@ -1150,10 +1188,10 @@ function cxTermRender(g){var i=termItem(),ex=g.cx.ex,a=cexAcc(ex)||{},p=document
  var OO=cxOrdList(g).filter(function(o){return o.sym==i.symbol});
  if(OO.length)h+='<div class="sect">'+esc(t('tv_orders'))+' ('+OO.length+')</div>'+OO.map(function(o){var b=o.side=='buy',lim=!o.trigger&&/limit/.test(o.type);
    return'<div class="sig glass" style="padding:11px 13px"><div style="display:flex;align-items:center;gap:9px"><div style="flex:1;min-width:0"><div style="font-weight:800"><span class="b '+(b?'bl':'bs')+'">'+o.side.toUpperCase()+'</span> <span class="rs" style="display:inline">'+esc(String(o.type).replace(/_/g,' ').toUpperCase())+'</span></div>'
-    +'<div class="rs">'+(o.trigger?'⚡ '+fp(o.trigger):fp(o.price))+(o.qty?' · '+(+o.qty):(o.close?' · '+esc(t('cx_closepos')):''))+'</div></div>'
+    +'<div class="rs">'+(o.trigger?PI.ic('bolt',13)+' '+fp(o.trigger):fp(o.price))+(o.qty?' · '+(+o.qty):(o.close?' · '+esc(t('cx_closepos')):''))+'</div></div>'
     +(can&&lim?'<button class="btn" style="margin:0;flex:none;width:auto;padding:8px 10px" onclick="cxEditLim(\''+o.id+'\')">'+ic('pen',13)+'</button>':'')
     +(can?'<button class="btn" style="margin:0;color:var(--r);flex:none;width:42px;padding:8px 0" onclick="cxCancel(\''+ex+'\',\''+esc(o.sym)+'\',\''+o.id+'\','+(o.algo?1:0)+')">✕</button>':'')+'</div></div>'}).join('');
- if(can)h+='<div class="rs" style="margin:10px 4px 0;line-height:1.5">💡 '+esc(t(spot?'cx_drag_spot':'cx_drag'))+'</div>';
+ if(can)h+='<div class="rs" style="margin:10px 4px 0;line-height:1.5">'+PI.tip+' '+esc(t(spot?'cx_drag_spot':'cx_drag'))+'</div>';
  h+='<div class="endsp"></div>';p.innerHTML=h;termBind()}
 function cxCancel(ex,sym,id,algo){var g=S.page,spot=g&&g.cx&&g.cx.mkt=='spot';confirmBox(t('tr_cancel_q'),function(){api('cextrade',{ex:ex,op:spot?'spot_cancel':'fut_cancel',a:{sym:sym,id:id,algo:!!algo}}).then(function(d){
  if(d.ok){toast(esc(t('tr_cancelled')));cxOrders(ex);cxSpotOpen()}else toast(esc(cexErr(d.err))+(d.msg?'<br><span style="opacity:.7;font-size:12px">'+esc(d.msg)+'</span>':''))}).catch(function(){toast(esc(t('cx_e_net')))})})}
@@ -1163,8 +1201,8 @@ function cxLineX(k,ok){var g=S.page,i=termItem();if(!g||!i)return;
  /* 410: ✕ bir marta bosilganda — «Ha / Yo'q» */
  if(!ok){xAsk(k,i,function(){cxLineX(k,1)});return}
  g.xarm=null;var ex=g.cx.ex;
- if(k=='entry'&&i.pos){toast(esc(t('wait')));api('cextrade',{ex:ex,op:'fut_close',a:{sym:i.symbol,ps:i.pos.ps||'BOTH',frac:1}}).then(function(d){if(d.ok){haptic('success');toast('✅ '+esc(t('tr_closed')));S.cex=null;cexLoad(1)}else{haptic('error');toast(esc(cexErr(d.err))+(d.msg?'<br><span style="opacity:.7;font-size:12px">'+esc(d.msg)+'</span>':''))}}).catch(function(){toast(esc(t('cx_e_net')))});return}
- var done=function(d,ok){if(d.ok){haptic('success');toast('✅ '+esc(ok))}else{haptic('error');toast(esc(cexErr(d.err))+(d.msg?'<br><span style="opacity:.7;font-size:12px">'+esc(d.msg)+'</span>':''))}cxOrders(ex);cxSpotOpen();termRender()};
+ if(k=='entry'&&i.pos){toast(esc(t('wait')));api('cextrade',{ex:ex,op:'fut_close',a:{sym:i.symbol,ps:i.pos.ps||'BOTH',frac:1}}).then(function(d){if(d.ok){haptic('success');toast(PI.ok+' '+esc(t('tr_closed')));S.cex=null;cexLoad(1)}else{haptic('error');toast(esc(cexErr(d.err))+(d.msg?'<br><span style="opacity:.7;font-size:12px">'+esc(d.msg)+'</span>':''))}}).catch(function(){toast(esc(t('cx_e_net')))});return}
+ var done=function(d,ok){if(d.ok){haptic('success');toast(PI.ok+' '+esc(ok))}else{haptic('error');toast(esc(cexErr(d.err))+(d.msg?'<br><span style="opacity:.7;font-size:12px">'+esc(d.msg)+'</span>':''))}cxOrders(ex);cxSpotOpen();termRender()};
  if(k.charAt(0)=='o'){api('cextrade',{ex:ex,op:g.cx.mkt=='spot'?'spot_cancel':'fut_cancel',a:{sym:i.symbol,id:k.slice(1),algo:false}}).then(function(d){done(d,t('tr_cancelled'))}).catch(function(){toast(esc(t('cx_e_net')))});return}
  if((k=='tp'||k=='sl')&&i.pos){var a={sym:i.symbol,ps:i.pos.ps},o2=k=='tp'?'sl':'tp';if(i.pos[o2]!=null)a[o2]=termRound(+i.pos[o2]);toast(esc(t('wait')));
   api('cextrade',{ex:ex,op:'fut_tpsl',a:a}).then(function(d){done(d,t('tr_tpsl_ok'))}).catch(function(){toast(esc(t('cx_e_net')))})}}
@@ -1200,11 +1238,11 @@ function cxStRender(){var g=S.page;if(!g||g.id!='cxst')return;var p=document.get
  if(!d.df)h+='<div class="chips" style="margin-bottom:10px">'+ch('mkt','all',t('cx_st_all'))+ch('mkt','fut','Futures')+ch('mkt','spot','Spot')+'</div>';
  else h+='<div class="rs" style="margin:0 4px 10px">#'+dfCur()+' · Spot</div>';
  var sy=d.sync||{};
- if(sy.running)h+='<div class="rs" style="margin:0 4px 10px">⏳ '+esc(t('cx_st_sync'))+'</div>';
- if(sy.old=='pending'||sy.old=='none'&&sy.year_from&&sy.cutoff&&sy.year_from<sy.cutoff)h+='<div class="rs" style="margin:0 4px 10px;line-height:1.5">⏳ '+esc(t('cx_st_old_pending',{y:yr}))+'</div>';
+ if(sy.running)h+='<div class="rs" style="margin:0 4px 10px">'+PI.wait+' '+esc(t('cx_st_sync'))+'</div>';
+ if(sy.old=='pending'||sy.old=='none'&&sy.year_from&&sy.cutoff&&sy.year_from<sy.cutoff)h+='<div class="rs" style="margin:0 4px 10px;line-height:1.5">'+PI.wait+' '+esc(t('cx_st_old_pending',{y:yr}))+'</div>';
  if(ex!='binance'&&d.first&&sy.year_from&&d.first>sy.year_from+7*864e5&&!sy.running){var fd=new Date(d.first),z=function(n){return('0'+n).slice(-2)};
   h+='<div class="rs" style="margin:0 4px 10px;line-height:1.5">ℹ️ '+esc(t('cx_st_depth',{e:cexMeta(ex)[1],d:z(fd.getDate())+'.'+z(fd.getMonth()+1)+'.'+fd.getFullYear()}))+'</div>'}
- if(sy.old=='fail')h+='<div class="rs r" style="margin:0 4px 10px;line-height:1.5">⚠️ '+esc(t('cx_st_old_fail',{y:yr,e:sy.old_err||''}))+'</div>';
+ if(sy.old=='fail')h+='<div class="rs r" style="margin:0 4px 10px;line-height:1.5">'+PI.warn+' '+esc(t('cx_st_old_fail',{y:yr,e:sy.old_err||''}))+'</div>';
  var x=d[g.mkt]||d.all,net=x.net!=null?x.net:x.pnl;
  if(!x.n){p.innerHTML=h+'<div class="empty glass">'+ic('bars',40)+'<div>'+esc(t('cx_st_empty'))+'</div></div>'+(sy.running?'':'<button class="btn full" style="margin-top:10px" onclick="cxStGet(1)">'+esc(t('cx_tr_refresh'))+'</button>');return}
  h+='<div class="eq glass"><div class="k" style="font-size:12px;color:var(--mut);font-weight:700">'+esc(x.net!=null?t('cx_st_net'):'PnL')+'</div><div style="font-size:32px;font-weight:900;letter-spacing:-.03em" class="'+(net>=0?'g':'r')+'">'+fm(net)+'</div>'
@@ -1256,7 +1294,7 @@ function trRender(){var T=S.tr;if(!T)return;var i=T.info,fut=T.mkt=='fut',v=T.v|
  var O=T.open;if(O&&O.length){h+='<div class="rs" style="margin:14px 2px 6px;font-weight:700">'+esc(t('tr_open'))+' ('+O.length+')</div><div style="max-height:30vh;overflow-y:auto">'+O.map(function(o){
   var tp=o.type.replace(/_/g,' ').toUpperCase();return'<div style="display:flex;align-items:center;gap:8px;padding:8px 2px;border-bottom:1px solid rgba(255,255,255,.06)">'+coinIc(o.sym,20)
   +'<div style="flex:1;min-width:0"><div style="font-weight:700;font-size:13px">'+esc(o.sym)+' <span style="font-size:10.5px;color:'+(o.side=='buy'?'var(--g)':'var(--r)')+'">'+o.side.toUpperCase()+'</span> <span class="rs" style="display:inline">'+esc(tp)+'</span></div>'
-  +'<div class="rs">'+(o.trigger?'⚡ '+fp(o.trigger):fp(o.price))+(o.qty?' · '+(+o.qty)+'':'')+(o.close?' · close':'')+'</div></div>'
+  +'<div class="rs">'+(o.trigger?PI.ic('bolt',13)+' '+fp(o.trigger):fp(o.price))+(o.qty?' · '+(+o.qty)+'':'')+(o.close?' · close':'')+'</div></div>'
   +'<span class="chip glass" style="color:var(--r)" onclick="trCancel(\''+esc(o.sym)+'\',\''+o.id+'\','+(o.algo?1:0)+')">✕</span></div>'}).join('')+'</div>'}
  sheetOpen(h)}
 function trGo(){trKeep();var T=S.tr,i=T.info,v=T.v,fut=T.mkt=='fut';if(!i)return;var a={sym:T.sym,side:T.side,type:T.type},amt=parseFloat(v.tr_a);
@@ -1267,7 +1305,7 @@ function trGo(){trKeep();var T=S.tr,i=T.info,v=T.v,fut=T.mkt=='fut';if(!i)return
  var sum=(fut?(T.side=='long'?'LONG':'SHORT')+' '+T.sym+' '+a.lev+'x · '+t('tr_margin')+' $'+n2(amt):(T.side=='buy'?'BUY ':'SELL ')+T.sym+' · '+(T.side=='buy'?'$'+n2(amt):amt))+' · '+(T.type=='limit'?'Limit '+a.price:'Market')+(a.tp?' · TP '+a.tp:'')+(a.sl?' · SL '+a.sl:'');
  confirmBox(t('tr_confirm')+'\n\n'+sum,function(){var b=document.getElementById('tr_go');if(b){b.disabled=true;b.textContent=t('cx_check')}
   api('cextrade',{ex:T.ex,op:fut?'fut_order':'spot_order',a:a}).then(function(d){
-   if(d.ok){haptic('success');var r=d.r||{};toast('✅ '+esc(t('tr_sent'))+(r.status?' · '+esc(r.status):'')+((r.warn||[]).length?'<br><span class="r" style="font-size:12px">'+esc(r.warn.join('; '))+'</span>':''));T.v={};S.cex=null;cexLoad(1);trLoad()}
+   if(d.ok){haptic('success');var r=d.r||{};toast(PI.ok+' '+esc(t('tr_sent'))+(r.status?' · '+esc(r.status):'')+((r.warn||[]).length?'<br><span class="r" style="font-size:12px">'+esc(r.warn.join('; '))+'</span>':''));T.v={};S.cex=null;cexLoad(1);trLoad()}
    else{haptic('error');toast(esc(cexErr(d.err))+(d.msg?'<br><span style="opacity:.7;font-size:12px">'+esc(d.msg)+'</span>':''));trRender()}})
   .catch(function(e){toast(esc(t(e==429?'cx_e_rate':'cx_e_net')));trRender()})})}
 function trCancel(sym,id,algo){var T=S.tr;confirmBox(t('tr_cancel_q'),function(){api('cextrade',{ex:T.ex,op:T.mkt=='fut'?'fut_cancel':'spot_cancel',a:{sym:sym,id:id,algo:!!algo}}).then(function(d){
@@ -1275,11 +1313,11 @@ function trCancel(sym,id,algo){var T=S.tr;confirmBox(t('tr_cancel_q'),function()
 function trCloseSheet(sym,ps){tick();sheetOpen('<h4>'+coinIc(sym,20)+' '+esc(t('tr_close'))+' · '+esc(sym)+'</h4><p>'+esc(t('tr_close_txt'))+'</p><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px">'
  +[25,50,75,100].map(function(x){return'<button class="btn" style="margin:0'+(x==100?';background:rgba(255,92,92,.16);color:var(--r);border-color:rgba(255,92,92,.3)':'')+'" onclick="trClose(\''+esc(sym)+'\',\''+esc(ps||'BOTH')+'\','+(x/100)+')">'+x+'%</button>'}).join('')+'</div>')}
 function trClose(sym,ps,frac){confirmBox(t('tr_close_q',{p:Math.round(frac*100),s:sym}),function(){api('cextrade',{ex:cxEx(),op:'fut_close',a:{sym:sym,ps:ps,frac:frac}}).then(function(d){
- if(d.ok){haptic('success');sheetClose();toast('✅ '+esc(t('tr_closed')));S.cex=null;cexLoad(1)}else{haptic('error');toast(esc(cexErr(d.err))+(d.msg?'<br><span style="opacity:.7;font-size:12px">'+esc(d.msg)+'</span>':''))}}).catch(function(){toast(esc(t('cx_e_net')))})})}
+ if(d.ok){haptic('success');sheetClose();toast(PI.ok+' '+esc(t('tr_closed')));S.cex=null;cexLoad(1)}else{haptic('error');toast(esc(cexErr(d.err))+(d.msg?'<br><span style="opacity:.7;font-size:12px">'+esc(d.msg)+'</span>':''))}}).catch(function(){toast(esc(t('cx_e_net')))})})}
 function trTpslSheet(sym,ps){tick();sheetOpen('<h4>TP / SL · '+esc(sym)+'</h4><p>'+esc(t('df_tpsl_hint'))+'</p><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">'+dfIn('ts_tp','TP','')+dfIn('ts_sl','SL','')+'</div>'
  +'<button class="btn p full" style="width:100%" onclick="trTpsl(\''+esc(sym)+'\',\''+esc(ps||'BOTH')+'\')">'+esc(t('save'))+'</button>')}
 function trTpsl(sym,ps){var a={sym:sym,ps:ps},tp=parseFloat(dfV('ts_tp')),sl=parseFloat(dfV('ts_sl'));if(tp>0)a.tp=tp;if(sl>0)a.sl=sl;
- api('cextrade',{ex:cxEx(),op:'fut_tpsl',a:a}).then(function(d){if(d.ok){var w=(d.r||{}).warn||[];haptic(w.length?'warning':'success');sheetClose();toast((w.length?'⚠️ '+esc(w.join('; ')):'✅ '+esc(t('tr_tpsl_ok'))));cxOrders(cxEx())}
+ api('cextrade',{ex:cxEx(),op:'fut_tpsl',a:a}).then(function(d){if(d.ok){var w=(d.r||{}).warn||[];haptic(w.length?'warning':'success');sheetClose();toast((w.length?PI.warn+' '+esc(w.join('; ')):PI.ok+' '+esc(t('tr_tpsl_ok'))));cxOrders(cxEx())}
  else toast(esc(cexErr(d.err))+(d.msg?'<br><span style="opacity:.7;font-size:12px">'+esc(d.msg)+'</span>':''))}).catch(function(){toast(esc(t('cx_e_net')))})}
 /* 329: savdolar tarixi (Binance) */
 function ctrDate(ms){var d=new Date(ms),z=function(x){return('0'+x).slice(-2)};return z(d.getDate())+'.'+z(d.getMonth()+1)+(d.getFullYear()!=new Date().getFullYear()?'.'+String(d.getFullYear()).slice(2):'')+' '+z(d.getHours())+':'+z(d.getMinutes())}
@@ -1616,7 +1654,7 @@ function drAct(g){var u='<span data-u="1" class="chip glass lwun" onclick="lwUnd
   +'<span class="chip glass'+(g.tool=='al'?' on':'')+'" data-t="al" onclick="drTool(\'al\')" title="alert">'+ALI+'</span>'
   +'<span class="chip glass wd'+(g.rp||g.tool=='rp'?' on':'')+'" data-t="rp" onclick="rpTog()" title="replay">'+RPI.rp+'</span>'
   +'<span class="chip glass wd" data-t="mc" onclick="mcOpen()" title="layout">'+RPI.mc+'</span>'+u
-  +'<span class="chip glass wd" onclick="chSet()" title="settings">'+MTI.set+'</span>'+(g.sig?'<span class="chip glass wd" onclick="sigAttach()" title="attach">📎</span>':'')
+  +'<span class="chip glass wd" onclick="chSet()" title="settings">'+MTI.set+'</span>'+(g.sig?'<span class="chip glass wd" onclick="sigAttach()" title="attach">'+PI.clip+'</span>':'')
   +'<span class="chip glass nw" onclick="moreMenu(this)" title="more" style="font-weight:800;font-size:15px">⋯</span>'}
 /* 461: kompyuter — TradingView kabi yuqori qator: intervallar qatorda, matnli tugmalar, ↶↷ doim, sevimlilar paneli shu qatorga joylashadi */
 var DWL=[['Indikatorlar','Индикаторы','Indicators'],['Alert','Алерт','Alert'],['Replay','Replay','Replay']];
@@ -1627,7 +1665,7 @@ function drActW(g){var L=gxL(),u='<span data-u="1" class="chip glass lwun" oncli
   +'<span class="chip glass'+(indList().some(function(x){return x.on})?' on':'')+'" data-t="ind" onclick="indSet()" title="'+esc(stl('ind'))+'"><b class="dfx">ƒx</b><i class="dlb">'+DWL[0][L]+'</i></span><span class="lwsep"></span>'
   +'<span class="chip glass'+(g.tool=='al'?' on':'')+'" data-t="al" onclick="drTool(\'al\')" title="Alert">'+ALI+'<i class="dlb">'+DWL[1][L]+'</i></span>'
   +'<span class="chip glass'+(g.rp||g.tool=='rp'?' on':'')+'" data-t="rp" onclick="rpTog()" title="Replay">'+RPI.rp+'<i class="dlb">'+DWL[2][L]+'</i></span><span class="lwsep"></span>'+u+'<span class="lwsep"></span>'}
-function drActR(g){var L=gxL(),T=TRI;return'<span class="lwtb fsa dtr"><span class="chip glass" data-t="mc" onclick="mcOpen()" title="'+esc(stl('mc'))+'">'+RPI.mc+'</span>'+(g.sig?'<span class="chip glass" onclick="sigAttach()" title="'+esc(stl('sa'))+'">📎</span>':'')+'<span class="lwsep"></span>'
+function drActR(g){var L=gxL(),T=TRI;return'<span class="lwtb fsa dtr"><span class="chip glass" data-t="mc" onclick="mcOpen()" title="'+esc(stl('mc'))+'">'+RPI.mc+'</span>'+(g.sig?'<span class="chip glass" onclick="sigAttach()" title="'+esc(stl('sa'))+'">'+PI.clip+'</span>':'')+'<span class="lwsep"></span>'
   +'<span class="chip glass" onclick="chSet()" title="'+esc(stl('cs'))+'">'+T.set+'</span>'
   +'<span class="chip glass" onclick="dtFs()" title="'+esc(TRT[L][0])+'">'+T.fs+'</span>'
   +'<span class="chip glass" onclick="dtShot(this)" title="'+esc(TRT[L][1])+'">'+T.cam+'</span>'
@@ -1743,7 +1781,7 @@ function rpDraw(){var f=document.getElementById('lwfsb'),p=document.getElementBy
  if(LW.rp=='al'){var A=(g&&g.al||[]).filter(function(a){return a.sym===(g.alS||'')}),cur=LW.rlast||0;
   h='<div class="rph"><b>'+esc(TRT[L][5])+'</b><span class="rpa" data-ra="add">+ '+esc(TRT[L][10])+'</span></div><div class="rpl">'+(A.length?A.map(function(a){var d=cur?(a.p-cur)/cur*100:0;return'<div class="rpr'+(a.hit?' hit':'')+'">'+TRI.al.replace(/22/g,'16')+'<span class="rpn"><b>'+esc(g.alS||'')+'</b> '+(a.p>=cur?'≥':'≤')+' '+fp(a.p)+(a.note?'<small>'+esc(a.note)+'</small>':'')+'</span><span class="'+(d>=0?'u':'d')+'">'+(d>=0?'+':'')+d.toFixed(2)+'%</span><i data-rd="'+a.id+'">✕</i></div>'}).join(''):'<div class="rpe">'+esc(TRT[L][11])+'</div>')+'</div>'}
  else{var D=drGet(),I=indList().filter(function(x){return x.on});
-  h='<div class="rph"><b>'+esc(TRT[L][6])+'</b></div><div class="rpl"><div class="rps">'+esc(cmT('drs'))+' ('+D.length+')</div>'+(D.length?D.map(function(d){return'<div class="rpr'+(LW.sel==d.id?' on':'')+'" data-rs="'+d.id+'">'+(DRI[d.k]||'')+'<span class="rpn">'+esc(gxName(d.k))+(d.lk?' 🔒':'')+'</span><i data-rx="'+d.id+'">✕</i></div>'}).join(''):'<div class="rpe">'+esc(cmT('none'))+'</div>')
+  h='<div class="rph"><b>'+esc(TRT[L][6])+'</b></div><div class="rpl"><div class="rps">'+esc(cmT('drs'))+' ('+D.length+')</div>'+(D.length?D.map(function(d){return'<div class="rpr'+(LW.sel==d.id?' on':'')+'" data-rs="'+d.id+'">'+(DRI[d.k]||'')+'<span class="rpn">'+esc(gxName(d.k))+(d.lk?' '+PI.ic('lock',13):'')+'</span><i data-rx="'+d.id+'">✕</i></div>'}).join(''):'<div class="rpe">'+esc(cmT('none'))+'</div>')
    +'<div class="rps">'+esc(cmT('inds'))+' ('+I.length+')</div>'+(I.length?I.map(function(z){return'<div class="rpr" data-ri="'+esc(z.id)+'">'+CMI.ind+'<span class="rpn">'+esc(indName(z))+'</span></div>'}).join(''):'<div class="rpe">'+esc(cmT('none'))+'</div>')+'</div>'}
  p.innerHTML=h}
 function rpClick(e){var g=LW.g,x;if((x=e.target.closest('[data-ra]'))){drTool('al');return}if((x=e.target.closest('[data-rd]'))){alDel(g,'al'+x.getAttribute('data-rd'));setTimeout(rpDraw,50);return}
@@ -1751,7 +1789,7 @@ function rpClick(e){var g=LW.g,x;if((x=e.target.closest('[data-ra]'))){drTool('a
 var DWI={un:'<svg viewBox="0 0 18 18" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4L2.5 7.5 6 11"/><path d="M2.5 7.5H11a4.5 4.5 0 0 1 0 9H8"/></svg>',
  re:'<svg viewBox="0 0 18 18" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4l3.5 3.5L12 11"/><path d="M15.5 7.5H7a4.5 4.5 0 0 0 0 9h3"/></svg>'};
 function moreMenu(el){var g=LW.g;if(!g)return;var it=function(ic,n,f){return'<div class="fi" onclick="flyClose();'+f+'">'+ic+'<span>'+esc(n)+'</span></div>'};
- flyOpen(el,it(RPI.rp,'Replay','rpTog()')+it(RPI.mc,stl('mc'),'mcOpen()')+it(MTI.set,stl('cs'),'chSet()')+(g.sig?it('<b style="width:17px;text-align:center">📎</b>',stl('sa'),'sigAttach()'):'')+(LW.fs?it(FSI.dl,stl('dl'),'lwShot(\'dl\')')+it(FSI.sh,stl('shr'),'lwShot(\'share\')'):''),false)}
+ flyOpen(el,it(RPI.rp,'Replay','rpTog()')+it(RPI.mc,stl('mc'),'mcOpen()')+it(MTI.set,stl('cs'),'chSet()')+(g.sig?it('<b style="width:17px;text-align:center">'+PI.clip+'</b>',stl('sa'),'sigAttach()'):'')+(LW.fs?it(FSI.dl,stl('dl'),'lwShot(\'dl\')')+it(FSI.sh,stl('shr'),'lwShot(\'share\')'):''),false)}
 function drBar(g,fs){var d='<span class="chip glass lwdl" data-t="del" onclick="drDel()">'+DRI.del+'</span>';
  if(fs)return'<div class="lwtb fsl">'+drTools(g)+d+'</div>';
  return'<div class="chips lwtb" id="lwtb">'+drAct(g)+'<span class="lwsep"></span>'+drTools(g)+d+'</div>'}
@@ -2194,7 +2232,7 @@ function tplMenu(){var b=document.getElementById('stp');if(!b||!SET||!SET.tp)ret
 function tplDraw(){var b=document.getElementById('stp');if(!b||!SET||!SET.tp)return;var k=SET.tp.k,A=tplAll()[k]||{},D=tplDef()[k],N=Object.keys(A);
  b.innerHTML='<div class="tpa"><input id="tpln" class="nm" type="text" maxlength="40" placeholder="'+esc(stl('tpl_name'))+'"><button class="btn p" onclick="tplSaveCur()">'+esc(stl('tpl_save'))+'</button></div>'
   +(N.length?N.map(function(n){return'<div class="tpr"><span class="tpn" data-tn="'+esc(n)+'" onclick="tplApply(this.getAttribute(\'data-tn\'))">'+esc(n)+'</span>'
-   +'<span class="tps'+(D===n?' on':'')+'" title="'+esc(stl('tpl_def'))+'" data-tn="'+esc(n)+'" onclick="tplStar(this.getAttribute(\'data-tn\'))">★</span><span class="tps" title="share" data-tn="'+esc(n)+'" onclick="tplShare(this.getAttribute(\'data-tn\'))">🔗</span><span class="tpx" data-tn="'+esc(n)+'" onclick="tplDel(this.getAttribute(\'data-tn\'))">✕</span></div>'}).join('')
+   +'<span class="tps'+(D===n?' on':'')+'" title="'+esc(stl('tpl_def'))+'" data-tn="'+esc(n)+'" onclick="tplStar(this.getAttribute(\'data-tn\'))">★</span><span class="tps" title="share" data-tn="'+esc(n)+'" onclick="tplShare(this.getAttribute(\'data-tn\'))">'+PI.link+'</span><span class="tpx" data-tn="'+esc(n)+'" onclick="tplDel(this.getAttribute(\'data-tn\'))">✕</span></div>'}).join('')
    +'<div class="tph">★ — '+esc(stl('tpl_def'))+'</div>':'<div class="tph">'+esc(stl('tpl_none'))+'</div>')}
 function tplSaveCur(){var i=document.getElementById('tpln');if(!SET||!i)return;var n=String(i.value||'').trim().slice(0,40);if(!n){i.focus();return}var a=tplAll(),k=SET.tp.k;a[k]=a[k]||{};
  a[k][n]=JSON.parse(JSON.stringify(SET.tp.get(SET.W)));if(a[k][n].vis)delete a[k][n].vis;tplPut(a);haptic('success');tplDraw()}
@@ -2397,7 +2435,7 @@ function cmPaste(){if(!LW.clip||!LW.g)return;var c=JSON.parse(LW.clip),sh=5*drSe
 function cmRmD(){if(!drGet().length)return;LW.D=[];LW.sel=null;drSave();drTb()}
 function cmRmI(){var L=indList().map(function(x){x.on=0;return x});indLSave(L);indApply(true);lwVdRefresh();indLayout();indChip()}
 function cmTree(){var D=drGet(),I=indList().filter(function(x){return x.on}),x=Math.round(window.innerWidth/2-150),y=90;
- var h='<div class="cmx cmt"><div class="gxh">'+esc(cmT('drs').toUpperCase())+' ('+D.length+')</div>'+(D.length?D.map(function(d){return'<div class="fi'+(LW.sel==d.id?' on':'')+'" onclick="LW.sel=\''+d.id+'\';LW.dv++;drTb()">'+(DRI[d.k]||'')+'<span class="cmn">'+esc(gxName(d.k))+(d.lk?' 🔒':'')+'</span><i class="cms cmd" onclick="event.stopPropagation();LW.sel=\''+d.id+'\';drDel();cmTree()">✕</i></div>'}).join(''):'<div class="cme">'+esc(cmT('none'))+'</div>')
+ var h='<div class="cmx cmt"><div class="gxh">'+esc(cmT('drs').toUpperCase())+' ('+D.length+')</div>'+(D.length?D.map(function(d){return'<div class="fi'+(LW.sel==d.id?' on':'')+'" onclick="LW.sel=\''+d.id+'\';LW.dv++;drTb()">'+(DRI[d.k]||'')+'<span class="cmn">'+esc(gxName(d.k))+(d.lk?' '+PI.ic('lock',13):'')+'</span><i class="cms cmd" onclick="event.stopPropagation();LW.sel=\''+d.id+'\';drDel();cmTree()">✕</i></div>'}).join(''):'<div class="cme">'+esc(cmT('none'))+'</div>')
   +'<hr><div class="gxh">'+esc(cmT('inds').toUpperCase())+' ('+I.length+')</div>'+(I.length?I.map(function(z){return'<div class="fi" onclick="flyClose();indSet()">'+CMI.ind+'<span class="cmn">'+esc(indName(z))+'</span></div>'}).join(''):'<div class="cme">'+esc(cmT('none'))+'</div>')+'</div>';
  flyOpen({getBoundingClientRect:function(){return{left:x,right:x,top:y,bottom:y}}},h,false)}
 document.addEventListener('mousemove',function(e){if(LW.el&&LW.el.contains(e.target))cmPt(e)},true);
@@ -2782,7 +2820,7 @@ var MTI={set:'<svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke
  cp:'<svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5" y="5" width="8.5" height="8.5" rx="1.2"/><path d="M3 10.5V3.8A1.3 1.3 0 0 1 4.3 2.5H10.5"/></svg>'};
 function drMt(P){var mt=LW.mt;if(!mt)return;var d=LW.sel&&drGet().filter(function(x){return x.id==LW.sel})[0],H=LW.selH;
  if(!d||!H||!H.length||LW.drg){mt.style.display='none';return}var x=1e9,y=1e9;H.forEach(function(h){x=Math.min(x,h[1]);y=Math.min(y,h[2])});
- mt.innerHTML='<span onclick="drSet(\''+d.id+'\')" title="'+esc(stl('set'))+'">'+MTI.set+'</span><span onclick="drLock(\''+d.id+'\')" class="'+(d.lk?'on':'')+'" title="'+esc(stl(d.lk?'unlock':'lock'))+'">'+(d.lk?MTI.lk:MTI.ul)+'</span><span onclick="drClone(\''+d.id+'\')" title="'+esc(stl('clone'))+'">'+MTI.cp+'</span><span onclick="drDel()" title="'+esc(stl('del'))+'">'+DRI.del+'</span>'+((d.k=='lp'||d.k=='sp')&&lpCan()?'<span onclick="lpOrd(\''+d.id+'\')" style="color:#c2f23a;font-weight:800;font-size:12.5px;padding:0 8px;width:auto;white-space:nowrap">⚡ '+esc(stl('ord'))+'</span>':'');
+ mt.innerHTML='<span onclick="drSet(\''+d.id+'\')" title="'+esc(stl('set'))+'">'+MTI.set+'</span><span onclick="drLock(\''+d.id+'\')" class="'+(d.lk?'on':'')+'" title="'+esc(stl(d.lk?'unlock':'lock'))+'">'+(d.lk?MTI.lk:MTI.ul)+'</span><span onclick="drClone(\''+d.id+'\')" title="'+esc(stl('clone'))+'">'+MTI.cp+'</span><span onclick="drDel()" title="'+esc(stl('del'))+'">'+DRI.del+'</span>'+((d.k=='lp'||d.k=='sp')&&lpCan()?'<span onclick="lpOrd(\''+d.id+'\')" style="color:#c2f23a;font-weight:800;font-size:12.5px;padding:0 8px;width:auto;white-space:nowrap">'+PI.bolt+' '+esc(stl('ord'))+'</span>':'');
  mt.style.display='flex';var W2=mt.offsetWidth||150;mt.style.left=Math.max(4,Math.min(P.w-W2-4,x-10))+'px';mt.style.top=Math.max(4,Math.min(P.h-40,y-46))+'px'}
 /* 419: Long/Short asbobidan to'g'ridan-to'g'ri order: hajm — risk % dan (zarar = |kirish − SL| × hajm), birja futures yoki Dip Funded (faqat Long) */
 function lpCan(){var g=LW.g;return!!(g&&(g.df||g.cx&&g.cx.mkt=='fut'))}
@@ -2805,7 +2843,7 @@ function lpDraw(){var O=S.lpo;if(!O)return;var c=lpCalc(O),R=function(a,b,cl){re
  if(O.err)v+='<p class="r">'+esc(t('cx_e_net'))+'</p>';else if(O.bal==null)v+='<p style="opacity:.6">'+esc(t('wait'))+'</p>';
  else{v+=R(stl('ord_bal'),'$'+n2(O.bal))+R(stl('ord_rk'),'$'+n2(c.rk),'r')+R(stl('ord_qty'),(+c.q.toPrecision(5))+' · $'+n2(c.n))+(O.g.df?'':R(stl('ord_mg'),'$'+n2(c.m)));
   if(c.m>(O.av||0))v+='<p class="r" style="font-size:12.5px">'+esc(stl('ord_nofund'))+'</p>'}
- v+='<button class="btn p full" style="width:100%;margin-top:10px" '+(O.bal>0&&c.q>0?'':'disabled ')+'onclick="lpGo()">⚡ '+(O.L?'LONG':'SHORT')+' · $'+n2(c.n)+'</button>';
+ v+='<button class="btn p full" style="width:100%;margin-top:10px" '+(O.bal>0&&c.q>0?'':'disabled ')+'onclick="lpGo()">'+PI.bolt+' '+(O.L?'LONG':'SHORT')+' · $'+n2(c.n)+'</button>';
  var sh=document.getElementById('sheet'),box=sh&&sh.classList.contains('show')&&sh.querySelector('#lpo');
  if(!box||O.full){O.full=0;sheetOpen('<div id="lpo">'+h+'</div>')}document.getElementById('lpv').innerHTML=v}
 function lpExN(ex){return({binance:'Binance',bitget:'Bitget',mexc:'MEXC',bingx:'BingX',bitunix:'Bitunix',bybit:'Bybit'})[ex]||ex}
@@ -2815,7 +2853,7 @@ function lpGo(){var O=S.lpo;if(!O)return;var c=lpCalc(O);if(!(c.q>0))return;
   confirmBox(t('tr_confirm')+'\n\nBUY '+O.sym+' · $'+n2(a.amount)+' · '+(a.limit?'Limit '+a.limit:'Market')+' · TP '+a.tp+' · SL '+a.sl,function(){dfAct(a,function(){sheetClose();S.lpo=null})});return}
  var lv=Math.max(1,Math.round(O.lev||10)),b={sym:O.sym,type:O.type,side:O.L?'long':'short',lev:lv,margin:Math.round(c.n/lv*100)/100,tp:O.tp,sl:O.sl};if(O.type=='limit')b.price=O.e;
  confirmBox(t('tr_confirm')+'\n\n'+(O.L?'LONG ':'SHORT ')+O.sym+' '+lv+'x · ≈ $'+n2(c.n)+' · '+(O.type=='limit'?'Limit '+O.e:'Market')+' · TP '+O.tp+' · SL '+O.sl,function(){toast(esc(t('wait')));
-  api('cextrade',{ex:O.g.cx.ex,op:'fut_order',a:b}).then(function(d){if(d.ok){haptic('success');var r=d.r||{};toast('✅ '+esc(t('tr_sent'))+((r.warn||[]).length?'<br><span class="r" style="font-size:12px">'+esc(r.warn.join('; '))+'</span>':''));sheetClose();S.lpo=null;S.cex=null;cexLoad(1);cxOrders(O.g.cx.ex)}
+  api('cextrade',{ex:O.g.cx.ex,op:'fut_order',a:b}).then(function(d){if(d.ok){haptic('success');var r=d.r||{};toast(PI.ok+' '+esc(t('tr_sent'))+((r.warn||[]).length?'<br><span class="r" style="font-size:12px">'+esc(r.warn.join('; '))+'</span>':''));sheetClose();S.lpo=null;S.cex=null;cexLoad(1);cxOrders(O.g.cx.ex)}
    else{haptic('error');toast(esc(cexErr(d.err))+(d.msg?'<br><span style="opacity:.7;font-size:12px">'+esc(d.msg)+'</span>':''))}}).catch(function(e){toast(esc(t(e==429?'cx_e_rate':'cx_e_net')))})})}
 function drLock(id){var d=drGet().filter(function(x){return x.id==id})[0];if(!d)return;d.lk=d.lk?0:1;drSave();LW.dsig=''}
 function drClone(id){var d=drGet().filter(function(x){return x.id==id})[0];if(!d)return;var c=JSON.parse(JSON.stringify(d)),sh=5*drSec();c.id=Date.now().toString(36)+Math.random().toString(36).slice(2,6);delete c.lk;
@@ -2925,9 +2963,9 @@ function lwFs(on){var g=LW.g;if(!LW.el||!g)return;on=!!on;if(on===!!LW.fs)return
  [].forEach.call(document.querySelectorAll('.lwfb'),function(b){b.innerHTML=on?FSI.out:FSI.in});LW.dsig='';drTb()}
 /* 458: kompyuter ilovasi grafigi — TradingView kabi savdo: tiker ostida SELL/BUY, birjalar oynasi («Birjangiz bilan savdo»),
    grafik ostida pastki savdo paneli (hisob, pozitsiyalar, orderlar, aktivlar, savdo tarixi) — yashiriladi, tepasidan sudrab kattalashtiriladi. */
-var BPT={uz:{sim:'Simulyator',simd:'Virtual pul',reset:'Qayta tiklash',resetq:'Simulyator hisobi qayta tiklansinmi? Boshlang\'ich balans (USDT):',eq:'Kapital',res:'Natija',why_tp:'TP',why_sl:'SL',why_liq:'Likvidatsiya',why_manual:'Qo\'lda',bal2:'Erkin balans',nobal:'Balans yetarli emas',tw:'Birjangiz bilan savdo',conn:'Ulangan',add:'Ulash',key:'API kalit',sec:'Secret',pas:'Passphrase (Bitget/OKX)',addr:'Hamyon manzili (0x…)',ro:'Pul yechish huquqisiz API kalit yarating: faqat o\'qish va savdo.',pos:'Pozitsiyalar',ord:'Orderlar',ast:'Aktivlar',his:'Savdo tarixi',bal:'Balans',spot:'Spot',fut:'Futures',upnl:'uPnL',none:'Hozircha hech narsa yo\'q. Hisob faoliyati shu yerda chiqadi.',close:'Yopish',cancel:'Bekor',side:'Yo\'nalish',qty:'Miqdor',entry:'Kirish',mark:'Mark',liq:'Liq',price:'Narx',type:'Turi',time:'Vaqt',sym:'Juftlik',amt:'Summa (USDT)',lev:'Leveraj',lim:'Limit',mkt:'Market',tp:'Take profit',sl:'Stop loss',buy:'Sotib olish',sell:'Sotish',lng:'Long',sht:'Short',send:'Order yuborish',conf:'Order yuborilsinmi?',confc:'Pozitsiya yopilsinmi?',ok:'✅ Bajarildi',err:'Xato',nohist:'Bu birja uchun tarix hali yo\'q',pick:'Birjani tanlang',df:'Dip Funded — alohida tabda',chg:'Birjani almashtirish',disc:'Uzish',nobrk:'Birja tanlanmagan'},
- ru:{sim:'Симулятор',simd:'Виртуальные деньги',reset:'Сбросить',resetq:'Сбросить счёт симулятора? Начальный баланс (USDT):',eq:'Капитал',res:'Результат',why_tp:'TP',why_sl:'SL',why_liq:'Ликвидация',why_manual:'Вручную',bal2:'Свободный баланс',nobal:'Недостаточно баланса',tw:'Торговля через биржу',conn:'Подключено',add:'Подключить',key:'API ключ',sec:'Secret',pas:'Passphrase (Bitget/OKX)',addr:'Адрес кошелька (0x…)',ro:'Создайте API ключ без права вывода: только чтение и торговля.',pos:'Позиции',ord:'Ордера',ast:'Активы',his:'История сделок',bal:'Баланс',spot:'Спот',fut:'Фьючерсы',upnl:'uPnL',none:'Пока пусто. Здесь появится активность счёта.',close:'Закрыть',cancel:'Отменить',side:'Сторона',qty:'Кол-во',entry:'Вход',mark:'Mark',liq:'Liq',price:'Цена',type:'Тип',time:'Время',sym:'Пара',amt:'Сумма (USDT)',lev:'Плечо',lim:'Лимит',mkt:'Рынок',tp:'Take profit',sl:'Stop loss',buy:'Купить',sell:'Продать',lng:'Long',sht:'Short',send:'Отправить ордер',conf:'Отправить ордер?',confc:'Закрыть позицию?',ok:'✅ Готово',err:'Ошибка',nohist:'Для этой биржи истории пока нет',pick:'Выберите биржу',df:'Dip Funded — в отдельной вкладке',chg:'Сменить биржу',disc:'Отключить',nobrk:'Биржа не выбрана'},
- en:{sim:'Paper trading',simd:'Virtual money',reset:'Reset',resetq:'Reset the paper account? Starting balance (USDT):',eq:'Equity',res:'Result',why_tp:'TP',why_sl:'SL',why_liq:'Liquidation',why_manual:'Manual',bal2:'Free balance',nobal:'Insufficient balance',tw:'Trade with your exchange',conn:'Connected',add:'Connect',key:'API key',sec:'Secret',pas:'Passphrase (Bitget/OKX)',addr:'Wallet address (0x…)',ro:'Create an API key without withdrawal rights: read and trade only.',pos:'Positions',ord:'Orders',ast:'Assets',his:'Trade history',bal:'Balance',spot:'Spot',fut:'Futures',upnl:'uPnL',none:'Nothing to show yet. Your account activity will appear here.',close:'Close',cancel:'Cancel',side:'Side',qty:'Qty',entry:'Entry',mark:'Mark',liq:'Liq',price:'Price',type:'Type',time:'Time',sym:'Pair',amt:'Amount (USDT)',lev:'Leverage',lim:'Limit',mkt:'Market',tp:'Take profit',sl:'Stop loss',buy:'Buy',sell:'Sell',lng:'Long',sht:'Short',send:'Place order',conf:'Place the order?',confc:'Close the position?',ok:'✅ Done',err:'Error',nohist:'No history for this exchange yet',pick:'Choose an exchange',df:'Dip Funded — in a separate tab',chg:'Change exchange',disc:'Disconnect',nobrk:'No exchange selected'}};
+var BPT={uz:{sim:'Simulyator',simd:'Virtual pul',reset:'Qayta tiklash',resetq:'Simulyator hisobi qayta tiklansinmi? Boshlang\'ich balans (USDT):',eq:'Kapital',res:'Natija',why_tp:'TP',why_sl:'SL',why_liq:'Likvidatsiya',why_manual:'Qo\'lda',bal2:'Erkin balans',nobal:'Balans yetarli emas',tw:'Birjangiz bilan savdo',conn:'Ulangan',add:'Ulash',key:'API kalit',sec:'Secret',pas:'Passphrase (Bitget/OKX)',addr:'Hamyon manzili (0x…)',ro:'Pul yechish huquqisiz API kalit yarating: faqat o\'qish va savdo.',pos:'Pozitsiyalar',ord:'Orderlar',ast:'Aktivlar',his:'Savdo tarixi',bal:'Balans',spot:'Spot',fut:'Futures',upnl:'uPnL',none:'Hozircha hech narsa yo\'q. Hisob faoliyati shu yerda chiqadi.',close:'Yopish',cancel:'Bekor',side:'Yo\'nalish',qty:'Miqdor',entry:'Kirish',mark:'Mark',liq:'Liq',price:'Narx',type:'Turi',time:'Vaqt',sym:'Juftlik',amt:'Summa (USDT)',lev:'Leveraj',lim:'Limit',mkt:'Market',tp:'Take profit',sl:'Stop loss',buy:'Sotib olish',sell:'Sotish',lng:'Long',sht:'Short',send:'Order yuborish',conf:'Order yuborilsinmi?',confc:'Pozitsiya yopilsinmi?',ok:'Bajarildi',err:'Xato',nohist:'Bu birja uchun tarix hali yo\'q',pick:'Birjani tanlang',df:'Dip Funded — alohida tabda',chg:'Birjani almashtirish',disc:'Uzish',nobrk:'Birja tanlanmagan'},
+ ru:{sim:'Симулятор',simd:'Виртуальные деньги',reset:'Сбросить',resetq:'Сбросить счёт симулятора? Начальный баланс (USDT):',eq:'Капитал',res:'Результат',why_tp:'TP',why_sl:'SL',why_liq:'Ликвидация',why_manual:'Вручную',bal2:'Свободный баланс',nobal:'Недостаточно баланса',tw:'Торговля через биржу',conn:'Подключено',add:'Подключить',key:'API ключ',sec:'Secret',pas:'Passphrase (Bitget/OKX)',addr:'Адрес кошелька (0x…)',ro:'Создайте API ключ без права вывода: только чтение и торговля.',pos:'Позиции',ord:'Ордера',ast:'Активы',his:'История сделок',bal:'Баланс',spot:'Спот',fut:'Фьючерсы',upnl:'uPnL',none:'Пока пусто. Здесь появится активность счёта.',close:'Закрыть',cancel:'Отменить',side:'Сторона',qty:'Кол-во',entry:'Вход',mark:'Mark',liq:'Liq',price:'Цена',type:'Тип',time:'Время',sym:'Пара',amt:'Сумма (USDT)',lev:'Плечо',lim:'Лимит',mkt:'Рынок',tp:'Take profit',sl:'Stop loss',buy:'Купить',sell:'Продать',lng:'Long',sht:'Short',send:'Отправить ордер',conf:'Отправить ордер?',confc:'Закрыть позицию?',ok:'Готово',err:'Ошибка',nohist:'Для этой биржи истории пока нет',pick:'Выберите биржу',df:'Dip Funded — в отдельной вкладке',chg:'Сменить биржу',disc:'Отключить',nobrk:'Биржа не выбрана'},
+ en:{sim:'Paper trading',simd:'Virtual money',reset:'Reset',resetq:'Reset the paper account? Starting balance (USDT):',eq:'Equity',res:'Result',why_tp:'TP',why_sl:'SL',why_liq:'Liquidation',why_manual:'Manual',bal2:'Free balance',nobal:'Insufficient balance',tw:'Trade with your exchange',conn:'Connected',add:'Connect',key:'API key',sec:'Secret',pas:'Passphrase (Bitget/OKX)',addr:'Wallet address (0x…)',ro:'Create an API key without withdrawal rights: read and trade only.',pos:'Positions',ord:'Orders',ast:'Assets',his:'Trade history',bal:'Balance',spot:'Spot',fut:'Futures',upnl:'uPnL',none:'Nothing to show yet. Your account activity will appear here.',close:'Close',cancel:'Cancel',side:'Side',qty:'Qty',entry:'Entry',mark:'Mark',liq:'Liq',price:'Price',type:'Type',time:'Time',sym:'Pair',amt:'Amount (USDT)',lev:'Leverage',lim:'Limit',mkt:'Market',tp:'Take profit',sl:'Stop loss',buy:'Buy',sell:'Sell',lng:'Long',sht:'Short',send:'Place order',conf:'Place the order?',confc:'Close the position?',ok:'Done',err:'Error',nohist:'No history for this exchange yet',pick:'Choose an exchange',df:'Dip Funded — in a separate tab',chg:'Change exchange',disc:'Disconnect',nobrk:'No exchange selected'}};
 function bt(k){var d=BPT[S.lang]||BPT.uz;return d[k]||k}
 var BP={ex:null,open:0,h:260,tab:'pos',acc:null,ord:[],tr:null,tm:null,min:0};
 try{BP.ex=localStorage.getItem('tcd_brk')||null;BP.open=+(localStorage.getItem('tcd_bp')||0);BP.h=+(localStorage.getItem('tcd_bph')||260)||260}catch(e){}
@@ -2996,12 +3034,12 @@ function sgT(i){return(SGT[S.lang]||SGT.uz)[i]}
 try{var _sg=JSON.parse(localStorage.getItem('tc_otsig')||'null');if(_sg){OT.sig=!!_sg.on;OT.sws=_sg.ws||[]}}catch(e){}
 function sgSave(){try{localStorage.setItem('tc_otsig',JSON.stringify({on:!!OT.sig,ws:OT.sws||[]}))}catch(e){}}
 function sgWs(){return(S.ws||[]).filter(function(w){return w.type!='personal'})}
-function otSigH(){var W=sgWs(),sel=OT.sws||[];return'<div class="otsg"><div class="otsk'+(OT.sig?' on':'')+'" data-o="sig"><b>'+(OT.sig?'✓':'')+'</b><span>📣 '+esc(sgT(0))+'</span></div>'
-  +(OT.sig?(W.length?'<div class="otsw">'+W.map(function(w){return'<span class="'+(sel.indexOf(w.id)>=0?'on':'')+'" data-sw="'+w.id+'">'+(w.channel?'📢 ':'👥 ')+esc(wsName(w))+'</span>'}).join('')+'</div>':'<div class="otse">'+esc(sgT(2))+'</div>'):'')+'</div>'}
+function otSigH(){var W=sgWs(),sel=OT.sws||[];return'<div class="otsg"><div class="otsk'+(OT.sig?' on':'')+'" data-o="sig"><b>'+(OT.sig?'✓':'')+'</b><span>'+PI.mega+' '+esc(sgT(0))+'</span></div>'
+  +(OT.sig?(W.length?'<div class="otsw">'+W.map(function(w){return'<span class="'+(sel.indexOf(w.id)>=0?'on':'')+'" data-sw="'+w.id+'">'+(w.channel?PI.chan+' ':PI.grp+' ')+esc(wsName(w))+'</span>'}).join('')+'</div>':'<div class="otse">'+esc(sgT(2))+'</div>'):'')+'</div>'}
 function otSigSend(a,tot){var W=sgWs().map(function(w){return w.id}),ids=(OT.sws||[]).filter(function(x){return W.indexOf(x)>=0});if(!OT.sig||!ids.length)return;
  var tps=String(OT.tp||'').split(/[,;\s]+/).map(function(x){return parseFloat(x)}).filter(function(x){return x>0}),sl=parseFloat(OT.sl);
  ids.forEach(function(id){var A={ws:id,sym:bpSym(),kind:'fut',lev:a.lev,side:a.side=='long'?'LONG':'SHORT',mode:a.price?'limit':'market',tf:LW.g&&LW.g.tf||'1h',entry:a.price||null,sl:sl,tps:tps,amount:a.margin};
-  api('act',{action:'newsig',args:A}).then(function(r){if(r.pending){toast(esc(t('slow')));return}var w=sgWs().filter(function(x){return x.id==id})[0];toast(esc((r.ok?'📣 '+sgT(5):'⚠ '+sgT(6))+' · '+(w?wsName(w):'')+(r.ok?'':': '+noEmoji(String(r.msg||'').replace(/<[^>]+>/g,'')))))}).catch(function(){toast(esc(sgT(6)))})})}
+  api('act',{action:'newsig',args:A}).then(function(r){if(r.pending){toast(esc(t('slow')));return}var w=sgWs().filter(function(x){return x.id==id})[0];toast((r.ok?PI.mega:PI.warn)+' '+esc((r.ok?sgT(5):sgT(6))+' · '+(w?wsName(w):'')+(r.ok?'':': '+noEmoji(String(r.msg||'').replace(/<[^>]+>/g,'')))))}).catch(function(){toast(esc(sgT(6)))})})}
 function otClick(e){var l=e.target.closest('[data-lev]');if(l){OT.lev=+l.getAttribute('data-lev');otDraw();return}var sw=e.target.closest('[data-sw]');if(sw){var id=+sw.getAttribute('data-sw'),L=OT.sws||[];OT.sws=L.indexOf(id)>=0?L.filter(function(x){return x!==id}):L.concat([id]);sgSave();otDraw();return}var x=e.target.closest('[data-o]');if(!x)return;var k=x.getAttribute('data-o');
  if(k=='x'){var o=document.getElementById('ot');if(o)o.remove();return}if(k=='buy'||k=='sell')OT.side=k;else if(k=='fut'||k=='spot')OT.mkt=k;else if(k=='market'||k=='limit')OT.type=k;else if(k=='sig'){OT.sig=!OT.sig;sgSave()}else if(k=='go'){otGo();return}otDraw()}
 function otGo(){var sym=bpSym()+'USDT',fut=OT.mkt=='fut',tot=parseFloat(String(OT.amt).replace(',','.')),a={sym:sym,type:OT.type};if(!(tot>0)){toast(esc(bt('amt')));return}
@@ -3010,7 +3048,7 @@ function otGo(){var sym=bpSym()+'USDT',fut=OT.mkt=='fut',tot=parseFloat(String(O
  var sgo=BP.ex=='paper'&&OT.sig&&(OT.sws||[]).length&&sgWs().length;if(sgo&&!(a.sl&&a.tp)){toast(esc(sgT(3)));return}
  var sm=(fut?(a.side=='long'?'LONG ':'SHORT ')+sym+' '+a.lev+'x':(a.side.toUpperCase()+' '+sym))+' · $'+tot+' · '+(a.price?'Limit '+a.price:'Market')+(a.tp?' · TP '+OT.tp:'')+(a.sl?' · SL '+a.sl:'')+(sgo?'\n\n📣 '+sgWs().filter(function(w){return OT.sws.indexOf(w.id)>=0}).map(wsName).join(', '):'');
  confirmBox(bt('conf')+'\n\n'+exN(BP.ex)+': '+sm,function(){var b=document.querySelector('#ot .otgo');if(b)b.disabled=true;
-  (BP.ex=='paper'?api('paper',{op:'order',sym:a.sym,side:a.side,type:a.type,price:a.price,margin:a.margin,lev:a.lev,tp:a.tp,sl:a.sl}).then(function(r){if(!r.ok&&r.msg=='balance')r.msg=bt('nobal');return r}):api('cextrade',{ex:BP.ex,op:fut?'fut_order':'spot_order',a:a})).then(function(r){if(b)b.disabled=false;if(!r.ok){toast(esc(bt('err')+': '+(r.msg||r.err||'')));return}toast(esc(bt('ok')));if(sgo)otSigSend(a,tot);OT.amt='';otDraw();BP.open=1;BP.min=0;bpSave();bpMount();setTimeout(function(){bpLoad(1)},800)}).catch(function(){if(b)b.disabled=false;toast('Error')})})}
+  (BP.ex=='paper'?api('paper',{op:'order',sym:a.sym,side:a.side,type:a.type,price:a.price,margin:a.margin,lev:a.lev,tp:a.tp,sl:a.sl}).then(function(r){if(!r.ok&&r.msg=='balance')r.msg=bt('nobal');return r}):api('cextrade',{ex:BP.ex,op:fut?'fut_order':'spot_order',a:a})).then(function(r){if(b)b.disabled=false;if(!r.ok){toast(esc(bt('err')+': '+(r.msg||r.err||'')));return}toast(PI.ok+' '+esc(bt('ok')));if(sgo)otSigSend(a,tot);OT.amt='';otDraw();BP.open=1;BP.min=0;bpSave();bpMount();setTimeout(function(){bpLoad(1)},800)}).catch(function(){if(b)b.disabled=false;toast('Error')})})}
 /* ---- pastki panel ---- */
 function bpMount(){if(!bpOn()){bpUnmount();return}var f=document.getElementById('lwfs');if(!f)return;var p=document.getElementById('lwbp');
  if(!BP.open||!BP.ex){if(p)p.remove();return}
@@ -3036,8 +3074,8 @@ function bpDraw(){var p=document.getElementById('lwbp');if(!p)return;if(BP.ex=='
 function bpClick(e){var pc=e.target.closest('[data-pc]');if(pc){var f2=+pc.getAttribute('data-f');confirmBox(bt('confc'),function(){bpPaper('close',{id:+pc.getAttribute('data-pc'),frac:f2})});return}var po=e.target.closest('[data-po]');if(po){bpPaper('cancel',{id:+po.getAttribute('data-po')});return}
  var b=e.target.closest('[data-b]');if(b){var k=b.getAttribute('data-b');if(k=='reset'){var v=window.prompt(bt('resetq'),'10000');if(v!=null&&+v>0)bpPaper('reset',{bal:+v});return}if(k=='brk')brkOpen();else if(k=='ref')bpLoad(1);else if(k=='min'){BP.min=BP.min?0:1;bpMount()}else if(k=='max'){var f=document.getElementById('lwfs');BP.h=BP.h>f.clientHeight*.6?260:f.clientHeight*.7;BP.min=0;bpSave();bpMount()}else if(k=='x'){BP.open=0;bpSave();bpUnmount();bsbDraw()}return}
  var t2=e.target.closest('[data-t]');if(t2){BP.tab=t2.getAttribute('data-t');if(BP.tab=='his'&&BP.tr==null)bpHist();bpDraw();return}
- var cl=e.target.closest('[data-cl]');if(cl){var sy=cl.getAttribute('data-cl'),ps=cl.getAttribute('data-ps');confirmBox(bt('confc')+'\n'+sy,function(){api('cextrade',{ex:BP.ex,op:'fut_close',a:{sym:sy,ps:ps,frac:1}}).then(function(r){toast(esc(r.ok?bt('ok'):bt('err')+': '+(r.msg||r.err||'')));setTimeout(function(){bpLoad(1)},700)}).catch(function(){toast('Error')})});return}
- var cn=e.target.closest('[data-cn]');if(cn){var sp=cn.getAttribute('data-cm')=='spot';api('cextrade',{ex:BP.ex,op:sp?'spot_cancel':'fut_cancel',a:{sym:cn.getAttribute('data-cs'),id:cn.getAttribute('data-cn'),algo:cn.getAttribute('data-ca')=='1'}}).then(function(r){toast(esc(r.ok?bt('ok'):bt('err')+': '+(r.msg||r.err||'')));setTimeout(bpLoad,600)}).catch(function(){toast('Error')});return}
+ var cl=e.target.closest('[data-cl]');if(cl){var sy=cl.getAttribute('data-cl'),ps=cl.getAttribute('data-ps');confirmBox(bt('confc')+'\n'+sy,function(){api('cextrade',{ex:BP.ex,op:'fut_close',a:{sym:sy,ps:ps,frac:1}}).then(function(r){toast((r.ok?PI.ok:PI.err)+' '+esc(r.ok?bt('ok'):bt('err')+': '+(r.msg||r.err||'')));setTimeout(function(){bpLoad(1)},700)}).catch(function(){toast('Error')})});return}
+ var cn=e.target.closest('[data-cn]');if(cn){var sp=cn.getAttribute('data-cm')=='spot';api('cextrade',{ex:BP.ex,op:sp?'spot_cancel':'fut_cancel',a:{sym:cn.getAttribute('data-cs'),id:cn.getAttribute('data-cn'),algo:cn.getAttribute('data-ca')=='1'}}).then(function(r){toast((r.ok?PI.ok:PI.err)+' '+esc(r.ok?bt('ok'):bt('err')+': '+(r.msg||r.err||'')));setTimeout(bpLoad,600)}).catch(function(){toast('Error')});return}
  var r=e.target.closest('tr[data-sym]');if(r&&!e.target.closest('button')){var s=wlBase(r.getAttribute('data-sym'));if(s)wlGo(s)}}
 function bpLoad(fresh){clearTimeout(BP.tm);if(!bpOn()||!BP.open||!BP.ex||BP.ex=='dipfunded')return;if(BP.ex=='paper'){api('paper',{op:'state'}).then(function(d){BP.pp=d;bpDraw()}).catch(function(){});BP.tm=setTimeout(function(){if(!document.hidden)bpLoad();else BP.tm=setTimeout(bpLoad,10000)},10000);return}var ex=BP.ex,acc=cexAcc(ex)||{},tr=acc.trade||{};
  api('cex',{fresh:!!fresh}).then(function(d){S.cex={acc:d.acc||[],at:Date.now()};BP.acc=cexAcc(ex);bpDraw()}).catch(function(){});
@@ -3085,7 +3123,7 @@ function wlRender(){if(S.page&&S.page.id=='wl')wpDraw();var f=document.getElemen
  var O=wlAll(),so=O.so||'m',L=wlGet(),own=termOwnSym(),g=LW.g,cur=g&&g.view?g.view:own,P=LW.wlp||{},L2=L.filter(function(x){return x!==own}),ch_=function(x){return P[x]?P[x][1]:-1e9};
  if(so=='cd')L2.sort(function(a,b){return ch_(b)-ch_(a)});else if(so=='ca')L2.sort(function(a,b){return(P[a]?P[a][1]:1e9)-(P[b]?P[b][1]:1e9)});else if(so=='nm')L2.sort();
  var rows=(own?[own]:[]).concat(L2),SOL={m:'⇅',cd:'%↓',ca:'%↑',nm:'A–Z'};
- p.innerHTML='<div class="wlh"><b class="wln" onclick="wlLists(this)">'+esc(O.n)+' ▾</b><span class="wlso" onclick="wlSort()" title="sort">'+SOL[so]+'</span><span class="wlx" onclick="wlTog()">✕</span></div><div class="wla"><input id="wlin" autocomplete="off" autocapitalize="characters" placeholder="🔍 '+esc(stl('wl_find'))+'" oninput="wlFind(this.value)" onkeydown="if(event.key==\'Enter\')wlAdd()">'+(LW.wlq?'<span onclick="wlFind(\'\',1)">✕</span>':'<span onclick="wlAdd()">+</span>')+'</div><div class="wll">'
+ p.innerHTML='<div class="wlh"><b class="wln" onclick="wlLists(this)">'+esc(O.n)+' ▾</b><span class="wlso" onclick="wlSort()" title="sort">'+SOL[so]+'</span><span class="wlx" onclick="wlTog()">✕</span></div><div class="wla"><input id="wlin" autocomplete="off" autocapitalize="characters" placeholder="'+esc(stl('wl_find'))+'" oninput="wlFind(this.value)" onkeydown="if(event.key==\'Enter\')wlAdd()">'+(LW.wlq?'<span onclick="wlFind(\'\',1)">✕</span>':'<span onclick="wlAdd()">+</span>')+'</div><div class="wll">'
   +(LW.wlq?wlRes():rows.map(function(s){var t=P[s],ch=t?t[1]:null;return'<div class="wlr'+(s==cur?' on':'')+'" onclick="wlGo(\''+s+'\')">'+coinIc(s,18)+'<span class="wls">'+esc(s)+(s==own?' •':'')+'</span><span class="wlq"><span class="wlp">'+(t?fp(t[0]):'—')+'</span><span class="wlc" style="color:'+(ch==null?'inherit':ch>=0?'#c2f23a':'#ff5c5c')+'">'+(ch==null?'':(ch>=0?'+':'')+ch.toFixed(2)+'%')+'</span></span>'
    +(s==own||so!='m'?'':'<span class="wld" onclick="event.stopPropagation();wlUp(\''+s+'\')">▴</span>')+(s==own?'<span class="wld"></span>':'<span class="wld" onclick="event.stopPropagation();wlDel(\''+s+'\')">×</span>')+'</div>'}).join(''))+'</div>';
  if(ae){var ni=document.getElementById('wlin');ni.value=iv;ni.focus()}}
@@ -3100,7 +3138,7 @@ function wlAllList(){var c=null;try{c=JSON.parse(localStorage.getItem('tc_wlall'
 function wlRes(){var R=LW.wlr,L=wlGet();if(!R)return'<div class="wle">…</div>';if(!R.length)return'<div class="wle">'+esc(stl('wl_nf'))+'</div>';
  return R.map(function(r){var s=r[0],ch=r[2],inL=L.indexOf(s)>=0;return'<div class="wlr" onclick="wlGo(\''+s+'\')">'+coinIc(s,18)+'<span class="wls">'+esc(s)+(r[3]?' <i class="wlf">F</i>':'')+'</span><span class="wlq"><span class="wlp">'+(r[1]!=null?fp(r[1]):'—')+'</span><span class="wlc" style="color:'+(ch==null?'inherit':ch>=0?'#c2f23a':'#ff5c5c')+'">'+(ch==null?'':(ch>=0?'+':'')+ch.toFixed(2)+'%')+'</span></span>'
   +(inL?'<span class="wlad on">✓</span>':'<span class="wlad" onclick="event.stopPropagation();wlAddS(\''+s+'\')">+</span>')+'</div>'}).join('')}
-function wlAddS(s){var L=wlGet();if(L.indexOf(s)<0){L.unshift(s);wlSet(L)}haptic('success');toast('✅ '+esc(s)+' · '+esc(wlAll().n));wlPoll();wlRender()}
+function wlAddS(s){var L=wlGet();if(L.indexOf(s)<0){L.unshift(s);wlSet(L)}haptic('success');toast(PI.ok+' '+esc(s)+' · '+esc(wlAll().n));wlPoll();wlRender()}
 function wlAdd(){if(LW.wlr&&LW.wlr.length){wlAddS(LW.wlr[0][0]);return}var i=document.getElementById('wlin');if(!i)return;var v=wlBase(i.value);if(!v)return;var L=wlGet();if(L.indexOf(v)<0){L.unshift(v);wlSet(L)}i.value='';i.blur();wlPoll();wlRender()}
 function wlDel(s){wlSet(wlGet().filter(function(x){return x!==s}));wlRender()}
 function wlGo(s){var g=LW.g;if(!g)return;try{tg.HapticFeedback.selectionChanged()}catch(e){}
@@ -3184,7 +3222,7 @@ function rpSpeed(g){if(!g.rp)return;var L=[1,3,10],i=L.indexOf(g.rp.sp);g.rp.sp=
 function rpStop(g){if(g.rp)clearInterval(g.rp.tm);g.rp=null;LW.dk='';lwData(g);var u=LW.el&&LW.el.querySelector('.rpui');if(u)u.remove();drTb()}
 function rpUi(g){var el=LW.el;if(!el)return;var u=el.querySelector('.rpui');if(!g.rp){if(u)u.remove();return}if(!u){u=document.createElement('div');u.className='rpui';el.appendChild(u)}
  var d=new Date(g.rp.t*1000),ds=d.toLocaleString(S.lang=='ru'?'ru-RU':'en-GB',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'});
- u.innerHTML='<span onclick="rpPlay(LW.g,'+(g.rp.on?0:1)+')">'+(g.rp.on?'⏸':'▶')+'</span><span onclick="rpPlay(LW.g,0);rpStep(LW.g)">⏭</span><span onclick="rpSpeed(LW.g)" style="font-size:12px;font-weight:800">'+g.rp.sp+'x</span><i>'+esc(ds)+'</i><span onclick="rpStop(LW.g)">✕</span>'}
+ u.innerHTML='<span onclick="rpPlay(LW.g,'+(g.rp.on?0:1)+')">'+(g.rp.on?PI.pause:PI.play)+'</span><span onclick="rpPlay(LW.g,0);rpStep(LW.g)">'+PI.next+'</span><span onclick="rpSpeed(LW.g)" style="font-size:12px;font-weight:800">'+g.rp.sp+'x</span><i>'+esc(ds)+'</i><span onclick="rpStop(LW.g)">✕</span>'}
 /* 425: Ko'p grafik — shu tanga 4 xil TF da (2×2, telefonda 1 ustun), har katakda TF tanlovi; katak sarlavhasini bosish — asosiy grafik shu TF ga o'tadi.
    Tartib localStorage tc_mc; ochiq turganda har 15 s yangilanadi */
 var MC=null;
@@ -3224,7 +3262,7 @@ document.addEventListener('keydown',function(e){var g=S.page;if(!g||g.id!='term'
 /* ===== 492: Watchlist sahifasi (TradingView mobil uslubida) — yuqori paneldagi tugmadan; ro'yxatlar grafikdagi watchlist bilan umumiy (tc_wls).
    Qator: logo, TIKERUSDT, to'liq nom / TetherUS, narx, o'zgarish (qiymat va %); bosilsa — grafik; qidiruv (+ qo'shish), tahrirlash (▴ ×), saralash. */
 var WP={P:{},N:{},q:'',r:null,ed:0,T:0,old:{}};
-var WPT=[['Watchlist','Список','Watchlist'],['Tahrirlash','Изменить','Edit'],['Tayyor','Готово','Done'],['Tanga qidirish yoki qo\'shish','Поиск или добавление монеты','Search or add a coin'],['Ro\'yxat bo\'sh — yuqoridagi 🔍 orqali tanga qo\'shing','Список пуст — добавьте монету через 🔍','The list is empty — add a coin with 🔍'],['bugun','сегодня','today']];
+var WPT=[['Watchlist','Список','Watchlist'],['Tahrirlash','Изменить','Edit'],['Tayyor','Готово','Done'],['Tanga qidirish yoki qo\'shish','Поиск или добавление монеты','Search or add a coin'],['Ro\'yxat bo\'sh — yuqoridagi qidiruv orqali tanga qo\'shing','Список пуст — добавьте монету через поиск','The list is empty — add a coin with search'],['bugun','сегодня','today']];
 function wpL(i){return WPT[i][gxL()]}
 var WPI={ed:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></svg>',ls:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1.2" fill="currentColor"/><circle cx="3.5" cy="12" r="1.2" fill="currentColor"/><circle cx="3.5" cy="18" r="1.2" fill="currentColor"/></svg>',
  sr:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>'};
@@ -3253,7 +3291,7 @@ function wpFind(v){WP.q=wlBase(v);var q=WP.q;if(!q){WP.r=null;wpDraw(1);return}c
 function wpRes(){var R=WP.r,L=wlGet();if(!R)return'<div class="wpz">…</div>';if(!R.length)return'<div class="wpz">'+esc(stl('wl_nf'))+'</div>';
  return R.map(function(r){var s=r[0],pc=r[2],inL=L.indexOf(s)>=0;return'<div class="wpr" onclick="wpGo(\''+s+'\')">'+coinIc(s,36)+'<div class="wpm"><b>'+esc(s)+'USDT</b><span>'+(r[3]?'Futures':'Spot')+'</span></div><div class="wpv"><b>'+(r[1]!=null?fp(r[1]):'—')+'</b><span class="'+(pc==null?'':pc>=0?'u':'d')+'">'+(pc==null?'':(pc>=0?'+':'−')+Math.abs(pc).toFixed(2)+'%')+'</span></div>'
   +'<i class="wpa'+(inL?' on':'')+'" onclick="event.stopPropagation();'+(inL?'':'wpAdd(\''+s+'\')')+'">'+(inL?'✓':'+')+'</i></div>'}).join('')}
-function wpAdd(s){var L=wlGet();if(L.indexOf(s)<0){L.unshift(s);wlSet(L)}haptic('success');toast('✅ '+esc(s)+' · '+esc(wlAll().n));WP.sr=0;WP.q='';WP.r=null;wpDraw();wpPoll()}
+function wpAdd(s){var L=wlGet();if(L.indexOf(s)<0){L.unshift(s);wlSet(L)}haptic('success');toast(PI.ok+' '+esc(s)+' · '+esc(wlAll().n));WP.sr=0;WP.q='';WP.r=null;wpDraw();wpPoll()}
 function wpGo(s){try{tg.HapticFeedback.selectionChanged()}catch(e){}clearTimeout(WP.T);navPush();chTerm(s)}
 function wpLists(){var o=wlAll();sheetOpen('<h4>'+esc(wpL(0))+'</h4>'+Object.keys(o.L).map(function(n){return'<div class="wpli'+(n==o.n?' on':'')+'" onclick="wpUse(this.dataset.n)" data-n="'+esc(n)+'"><span>'+esc(n)+'</span><small>'+o.L[n].length+'</small></div>'}).join('')
   +'<div class="wpli" onclick="sheetClose();wlNew()"><span>+ '+esc(stl('wl_new'))+'</span></div>'+(Object.keys(o.L).length>1?'<div class="wpli" style="color:#ff5c5c" onclick="sheetClose();wlRm()"><span>✕ '+esc(stl('wl_rm'))+': '+esc(o.n)+'</span></div>':''))}
@@ -3264,19 +3302,19 @@ function chTermRender(g){var i=g.chi,p=document.getElementById('page');TER.W=Mat
  var h='<div class="ghd"><div class="bk glass" onclick="closeGroup()">'+ic('back',18)+'</div><div class="av">'+coinIc(i.symbol,30)+'</div><div style="flex:1;min-width:0"><h2>'+esc(i.symbol)+'</h2><div class="rs">'+(i.price!=null?'<b>'+fp(i.price)+'</b>':'')+'</div></div></div>';
  h+=drBar(g);h+='<div class="eq glass" id="tbox" style="padding:8px 6px;position:relative">'+(g.c?termSvg(i,g):'<div class="spk" style="height:'+(TER.H+TER.AX)+'px;margin:0"><div class="sk"></div></div>')+'</div><div id="tctl"></div>';
  if(g.sh){var n=(g.sh.d||[]).length,ni=(g.sh.inds||[]).filter(function(x){return x.on}).length;
-  h+='<div class="eq glass" style="margin-top:10px"><div style="font-weight:800">📊 '+esc(stl(g.sh.kind=='sig'?'sh_sig':'sh_title'))+'</div><div class="rs" style="margin:4px 0 10px">'+n+' '+esc(stl('sh_dr'))+(ni?' · '+ni+' '+esc(stl('sh_ind')):'')+'</div>'
+  h+='<div class="eq glass" style="margin-top:10px"><div style="font-weight:800">'+PI.chart+' '+esc(stl(g.sh.kind=='sig'?'sh_sig':'sh_title'))+'</div><div class="rs" style="margin:4px 0 10px">'+n+' '+esc(stl('sh_dr'))+(ni?' · '+ni+' '+esc(stl('sh_ind')):'')+'</div>'
    +'<div class="mcb" style="margin:0">'+(n?'<button class="btn" onclick="shCopy()">'+esc(stl('sh_copy'))+'</button>':'')+(ni?'<button class="btn" onclick="shInds()">'+esc(stl('sh_apply'))+'</button>':'')
    +'<button class="btn" onclick="shHide()">'+esc(stl(g.sh.off?'sh_show':'sh_hide'))+'</button></div></div>'}
  h+='<div class="endsp"></div>';p.innerHTML=h;termBind()}
 function shSvg(P){var g=LW.g;if(!g||!g.sh||g.sh.off||!g.sh.d||!g.sh.d.length)return'';var o='';g.sh.d.forEach(function(d){try{if(drVisible(d))o+=drOne(d,P,true)}catch(e){}});return o}
-function shCopy(){var g=S.page;if(!g||!g.sh)return;var D=drGet();(g.sh.d||[]).forEach(function(d){var c=JSON.parse(JSON.stringify(d));c.id=Date.now().toString(36)+Math.random().toString(36).slice(2,6);D.push(c)});LW.D=D;drSave();g.sh.off=1;LW.dsig='';haptic('success');toast('✅ '+esc(stl('sh_copied')));termRender()}
-function shInds(){var g=S.page;if(!g||!g.sh)return;indLSave(JSON.parse(JSON.stringify(g.sh.inds||[])));indApply(true);lwVdRefresh();indLayout();indChip();haptic('success');toast('✅ '+esc(stl('ind')))}
+function shCopy(){var g=S.page;if(!g||!g.sh)return;var D=drGet();(g.sh.d||[]).forEach(function(d){var c=JSON.parse(JSON.stringify(d));c.id=Date.now().toString(36)+Math.random().toString(36).slice(2,6);D.push(c)});LW.D=D;drSave();g.sh.off=1;LW.dsig='';haptic('success');toast(PI.ok+' '+esc(stl('sh_copied')));termRender()}
+function shInds(){var g=S.page;if(!g||!g.sh)return;indLSave(JSON.parse(JSON.stringify(g.sh.inds||[])));indApply(true);lwVdRefresh();indLayout();indChip();haptic('success');toast(PI.ok+' '+esc(stl('ind')))}
 function shHide(){var g=S.page;if(!g||!g.sh)return;g.sh.off=g.sh.off?0:1;LW.dsig='';termRender()}
 function chOpenKey(key){api('chartpub',{op:'get',key:key}).then(function(r){if(!r.ok){toast(esc(stl('sh_none')));return}
- if(r.kind=='tpl'){var v=r.data||{},a=tplAll();if(!v.k||!v.v)return;a[v.k]=a[v.k]||{};var n=v.n||'Shablon',m=n,q=2;while(a[v.k][m])m=n+' '+(q++);a[v.k][m]=v.v;tplPut(a);haptic('success');toast('✅ '+esc(stl('tpl'))+': '+esc(m));return}
+ if(r.kind=='tpl'){var v=r.data||{},a=tplAll();if(!v.k||!v.v)return;a[v.k]=a[v.k]||{};var n=v.n||'Shablon',m=n,q=2;while(a[v.k][m])m=n+' '+(q++);a[v.k][m]=v.v;tplPut(a);haptic('success');toast(PI.ok+' '+esc(stl('tpl'))+': '+esc(m));return}
  var d=r.data||{};chTerm(r.sym||'BTC',{key:key,kind:r.kind,d:d.d||[],inds:d.inds||[]},r.tf)}).catch(function(){toast(esc(stl('sh_none')))})}
 /* signal muallifi: joriy chizmalar va indikatorlarni signalga biriktirish (obunachilar «Birjamda ochish» oynasida ko'radi) */
-function sigAttach(){var g=LW.g;if(!g||!g.sig)return;var D=drGet();confirmBox(stl(D.length?'sa_q':'sa_rm'),function(){api('chartpub',{op:'sig',sig:g.sig,d:D,inds:indList(),tf:g.tf}).then(function(r){haptic('success');toast('✅ '+esc(stl(r.key?'sa_ok':'sa_off')))}).catch(function(){toast(esc(t('err')))})})}
+function sigAttach(){var g=LW.g;if(!g||!g.sig)return;var D=drGet();confirmBox(stl(D.length?'sa_q':'sa_rm'),function(){api('chartpub',{op:'sig',sig:g.sig,d:D,inds:indList(),tf:g.tf}).then(function(r){haptic('success');toast(PI.ok+' '+esc(stl(r.key?'sa_ok':'sa_off')))}).catch(function(){toast(esc(t('err')))})})}
 function tplShare(n){if(!SET||!SET.tp)return;var k=SET.tp.k,v=(tplAll()[k]||{})[n];if(!v)return;api('chartpub',{op:'tpl',k:k,n:n,v:v}).then(function(r){if(!r.key)return;var u='https://t.me/'+(S.bot||BOT)+'?startapp=tp_'+r.key;
  try{tg.openTelegramLink('https://t.me/share/url?url='+encodeURIComponent(u)+'&text='+encodeURIComponent('📐 '+n))}catch(e){openLink(u)}}).catch(function(){toast(esc(t('err')))})}
 function lwLines(force){var g=LW.g,se=LW.se;if(!g||!se||LW.drag&&!force)return;var i=termItem();if(!i)return;var L=(g.view?[]:termLines(i,g)).concat(alLines(g));LW.L=L;
@@ -3399,7 +3437,7 @@ function termActs(i){var sid=i.id,pend=i.status=='PENDING',B=function(cls,on,txt
  else{var canAdd=i.filled==0&&i.sl!=null,canSell=true;
   h+='<div style="display:flex;gap:8px">'+B('p',"askAdd("+sid+")",'BUY · '+esc(t('add_btn')),!canAdd,big)+B('d',"sellSheet("+sid+")",'SELL · '+esc(t('close')),!canSell,big)+'</div>';
   if(i.can_size)h+='<div class="acts" style="margin-top:8px">'+B('',"askSize("+sid+")",'$ '+esc(t('size_btn')))+'</div>'}
- if(i.market=='crypto'||i.market=='futures'||!i.market)h+='<div class="acts" style="margin-top:8px">'+B('',"sgOpen("+sid+")",'🏦 '+esc(t('sg_btn')))+'</div>';
+ if(i.market=='crypto'||i.market=='futures'||!i.market)h+='<div class="acts" style="margin-top:8px">'+B('',"sgOpen("+sid+")",PI.bank+' '+esc(t('sg_btn')))+'</div>';
  return h+cpb+'</div>'}
 /* 360: signalni egasining ikkinchi joyiga (guruh ↔ kanal) ham qo'shish */
 function cpAsk(id){var i=S.items.filter(function(x){return x.id==id})[0];if(!i||!i.cp)return;
@@ -3451,7 +3489,7 @@ function pickWs(id){S.cur=id;S.items=[];S.spark={};try{localStorage.setItem('tc_
 function profile(v,w){var u=(tg&&tg.initDataUnsafe&&tg.initDataUnsafe.user)||{};var nm=((u.first_name||'')+' '+(u.last_name||'')).trim()||'Trader';
  var av=u.photo_url?'<img src="'+esc(u.photo_url)+'" style="width:100%;height:100%;object-fit:cover;border-radius:inherit">':'<span style="font-size:26px;font-weight:800">'+esc(nm.charAt(0).toUpperCase())+'</span>';
  var h='<div class="rise" style="text-align:center;margin:26px 0 18px"><div class="logo glass" style="margin:0 auto 12px;width:84px;height:84px;border-radius:50%;color:var(--ink)">'+av+'</div>'
-  +'<div style="font-size:18px;font-weight:800;letter-spacing:-.02em">'+esc(nm)+'</div>'+(u.username?'<div class="m" style="font-size:12px;margin-top:2px">@'+esc(u.username)+'</div>':'')+(DESK?'<button class="btn glass" style="margin-top:10px;padding:6px 14px;font-size:12px" onclick="deskOut()">⎋ '+esc(S.lang=='ru'?'Выйти':S.lang=='en'?'Sign out':'Chiqish')+'</button>':'<button class="btn glass" style="margin-top:10px;padding:6px 14px;font-size:12px" onclick="deskGet2()">💻 '+esc(S.lang=='ru'?'Приложение для компьютера':S.lang=='en'?'Desktop app':'Kompyuter uchun ilova')+'</button>')+'</div>';
+  +'<div style="font-size:18px;font-weight:800;letter-spacing:-.02em">'+esc(nm)+'</div>'+(u.username?'<div class="m" style="font-size:12px;margin-top:2px">@'+esc(u.username)+'</div>':'')+(DESK?'<button class="btn glass" style="margin-top:10px;padding:6px 14px;font-size:12px" onclick="deskOut()">⎋ '+esc(S.lang=='ru'?'Выйти':S.lang=='en'?'Sign out':'Chiqish')+'</button>':'<button class="btn glass" style="margin-top:10px;padding:6px 14px;font-size:12px" onclick="deskGet2()">'+PI.pc+' '+esc(S.lang=='ru'?'Приложение для компьютера':S.lang=='en'?'Desktop app':'Kompyuter uchun ilova')+'</button>')+'</div>';
  h+='<h3 class="rise" style="font-size:15px">'+esc(t('journals'))+'</h3>';
  h+=S.ws.map(function(x){var on=x.id==S.cur;return'<div class="card glass rise'+(on?' acc':'')+'" style="min-height:0;display:flex;align-items:center;gap:12px" onclick="pickWs('+x.id+')">'
   +'<span style="color:'+(on?'var(--g)':'var(--mut)')+'">'+wsIc(x)+'</span><div style="flex:1;min-width:0"><div style="font-weight:700;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(wsName(x))+'</div>'
@@ -3681,7 +3719,7 @@ function dfHome(v){var x=S.dfx,s=S.dfs;
  var L=x.accs||[];
  if(!L.length){v.innerHTML='<div class="empty glass rise">'+dfLogo(44)+'<div style="margin:10px 0 14px">'+esc(t('df_none'))+'</div><button class="btn p full" style="width:100%" onclick="openLink(S.dfbuy)">'+esc(t('df_buy'))+'</button></div>'+tourAd();return}
  var h='';
- if(L.length>1)h+='<div class="chips rise" style="margin-bottom:10px;flex-wrap:nowrap;overflow-x:auto">'+L.map(function(a){return'<span class="chip glass'+(a.id==x.cur?' on':'')+'" style="white-space:nowrap" onclick="dfSwitch('+a.id+')">'+(a.tour?'🏆 ':'')+'#'+a.id+' · $'+mn(+a.equity||0)+'</span>'}).join('')+'</div>';
+ if(L.length>1)h+='<div class="chips rise" style="margin-bottom:10px;flex-wrap:nowrap;overflow-x:auto">'+L.map(function(a){return'<span class="chip glass'+(a.id==x.cur?' on':'')+'" style="white-space:nowrap" onclick="dfSwitch('+a.id+')">'+(a.tour?PI.cup+' ':'')+'#'+a.id+' · $'+mn(+a.equity||0)+'</span>'}).join('')+'</div>';
  if(!s||s.id!=x.cur){if(!s)dfOneLoad();v.innerHTML=h+'<div class="spk"><div class="sk"></div></div><div class="spk"><div class="sk"></div></div>';return}
  var P=s.positions||[],up=0;P.forEach(function(p){up+=+p.upnl||0});var st=(S.cxst||{}).dipfunded;if(!st)cxStatLoad('dipfunded','ytd');var sy=st&&st.ytd;
  var sl=[];
@@ -3734,7 +3772,7 @@ function dfShare(sym){var p=((S.dfs||{}).positions||[]).filter(function(x){retur
 /* Sahifasiz amallar (Bosh/Savdo ekranidan): holat qaytadi → S.dfs */
 function dfAct(args,ok){args.acc=dfCur();toast(esc(t('wait')));
  return api('act',{action:'dftrade',args:args}).then(function(r){if(r.pending){toast(esc(t('slow')));return}var d=null;try{d=JSON.parse(r.msg||'null')}catch(e){}
-  if(r.ok&&d){S.dfs=d;toast('✅ '+esc(noEmoji(d.msg||'OK')));haptic('success');if(ok)ok();if(S.cxst)S.cxst.dipfunded=null;tick();var y=window.scrollY;render();window.scrollTo(0,y);return true}
+  if(r.ok&&d){S.dfs=d;toast(PI.ok+' '+esc(noEmoji(d.msg||'OK')));haptic('success');if(ok)ok();if(S.cxst)S.cxst.dipfunded=null;tick();var y=window.scrollY;render();window.scrollTo(0,y);return true}
   toast(esc(noEmoji((d&&d.text)||t('df_unav'))));haptic('error')}).catch(function(){toast('Error')})}
 function dfPTpsl(sym){var p=((S.dfs||{}).positions||[]).filter(function(x){return x.symbol==sym})[0];if(!p)return;
  sheetOpen('<h4>TP / SL · '+esc(sym)+'</h4><p>'+esc(t('df_tpsl_hint'))+'</p><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">'+dfIn('dfp_sl','SL',p.sl)+dfIn('dfp_tp','TP',p.tp)+'</div>'
@@ -3756,7 +3794,7 @@ function sgOpen(id){tick();S.sg={id:id,s:null,dest:null,type:null,amt:'',av:null
  sheetOpen('<div id="sgbox"><div class="spk"><div class="sk"></div></div></div>');
  api('sig',{id:id}).then(function(d){var g=S.sg;if(!g||g.id!=id)return;g.s=d;g.type=d.status=='PENDING'?'limit':'market';sgRender()}).catch(function(){var b=document.getElementById('sgbox');if(b)b.innerHTML='<p>'+esc(t('sg_none'))+'</p>'});
  var n=0,iv=setInterval(function(){var g=S.sg;if(!g||g.id!=id||++n>8){clearInterval(iv);return}if(g.s&&!g.dest)sgRender()},1000)}
-function sgRender(){var g=S.sg,b=document.getElementById('sgbox');if(!g||!g.s||!b)return;var x=g.s,lg=x.side=='LONG',D=sgDests(g);setTimeout(function(){var bb=document.getElementById('sgbox');if(x.an&&bb&&!bb.querySelector('.sgan')){var e=document.createElement('button');e.className='btn sgan';e.style.cssText='width:100%;margin:0 0 10px';e.textContent='📊 '+stl('sh_sig');e.onclick=function(){sheetClose();chOpenKey('sig'+x.id)};bb.insertBefore(e,bb.children[1]||null)}},0);
+function sgRender(){var g=S.sg,b=document.getElementById('sgbox');if(!g||!g.s||!b)return;var x=g.s,lg=x.side=='LONG',D=sgDests(g);setTimeout(function(){var bb=document.getElementById('sgbox');if(x.an&&bb&&!bb.querySelector('.sgan')){var e=document.createElement('button');e.className='btn sgan';e.style.cssText='width:100%;margin:0 0 10px';e.innerHTML=PI.chart+' '+esc(stl('sh_sig'));e.onclick=function(){sheetClose();chOpenKey('sig'+x.id)};bb.insertBefore(e,bb.children[1]||null)}},0);
  if(!g.dest&&D.length){g.dest=D[0].k;sgAvail()}var dd=D.filter(function(z){return z.k==g.dest})[0];
  var row=function(l,v,c){return'<div style="display:flex;justify-content:space-between;padding:7px 2px;border-bottom:1px solid rgba(255,255,255,.06)"><span class="rs" style="margin:0">'+esc(l)+'</span><b class="'+(c||'')+'">'+v+'</b></div>'};
  var h='<h4 style="display:flex;align-items:center;gap:9px">'+coinIc(x.sym,24)+esc(x.sym)+' <span class="b '+(lg?'bl':'bs')+'">'+x.side+'</span>'+(x.lev&&x.market=='futures'?'<span class="b bx">'+x.lev+'x</span>':'')+'</h4>'
@@ -3789,7 +3827,7 @@ function sgGo(){var g=S.sg,x=g&&g.s;if(!x)return;sgKeep();var amt=num(g.amt),D=s
   var A={sym:x.sym,type:lim?'limit':'market'};if(lim)A.price=x.entry;
   if(dd.mkt=='fut'){A.side=lg?'long':'short';A.lev=x.lev||10;A.margin=Math.round(amt*100)/100;if(sl!=null)A.sl=sl;if(tp!=null)A.tp=tp}else{A.side='buy';A.quote=Math.round(amt*100)/100}
   toast(esc(t('wait')));api('cextrade',{ex:dd.ex,op:dd.mkt=='fut'?'fut_order':'spot_order',a:A}).then(function(d){
-   if(d.ok){haptic('success');var r=d.r||{};toast('✅ '+esc(t('tr_sent'))+((r.warn||[]).length?'<br><span class="r" style="font-size:12px">'+esc(r.warn.join('; '))+'</span>':''));sheetClose();cexLoad(1)}
+   if(d.ok){haptic('success');var r=d.r||{};toast(PI.ok+' '+esc(t('tr_sent'))+((r.warn||[]).length?'<br><span class="r" style="font-size:12px">'+esc(r.warn.join('; '))+'</span>':''));sheetClose();cexLoad(1)}
    else{haptic('error');toast(esc(cexErr(d.err))+(d.msg?'<br><span style="opacity:.7;font-size:12px">'+esc(d.msg)+'</span>':''))}}).catch(function(e){toast(esc(t(e==429?'cx_e_rate':'cx_e_net')))})})}
 /* ===== 310: Dip Funded terminali — botdan chiqmay savdo (grafik signal terminalidan) ===== */
 function dfTerm(acc,sym){tick();S.page={id:'term',df:{acc:acc,sym:sym||'BTC'},tf:'1h',c:null,adds:[],drag:null,pend:null};
@@ -3898,7 +3936,7 @@ function dfTermRender(g){var i=termItem(),s=S.dfs,p=document.getElementById('pag
  g.ttab=g.ttab||'pos';
  h+=dfInfo(i,g,s);
  if(tr&&(s.daily||s.max)){h+='<div class="eq glass" style="margin-top:10px">';if(s.daily)h+=bar(t('df_daily'),s.daily.used_pct,f0(+s.daily.left));if(s.max)h+=bar(t('df_maxdd'),s.max.used_pct,f0(+s.max.left));h+='</div>'}
- if(tr)h+='<div class="rs" style="margin:10px 4px 0;line-height:1.5">💡 '+esc(t('cx_drag'))+'</div>';
+ if(tr)h+='<div class="rs" style="margin:10px 4px 0;line-height:1.5">'+PI.tip+' '+esc(t('cx_drag'))+'</div>';
  h+='<div class="endsp"></div>';p.innerHTML=h;termBind()}
 setInterval(function(){var g=S.page;if(!g||!g.df||g.drag||g.pend||document.hidden)return;dfRefresh()},12000);
 /* ===== 258: yangi signal (ilova ichida) ===== */
@@ -3949,8 +3987,8 @@ function nsPrev(){var d=NS.prev,p=document.getElementById('page');if(!d||!p)retu
   +row('SL',fp(d.sl)+sm(pcH(d.sl,e,dir,lev)),'r');
  d.tps.forEach(function(x,k){h+=row('TP'+(k+1),fp(x)+sm(pcH(x,e,dir,lev)+(risk?' · R:R '+(Math.abs(x-e)/risk).toFixed(2):'')),'g')});
  var am=NS.args&&NS.args.amount;if(am){var rk=am*Math.abs(d.sl/e-1)*lev;h+=row(esc(t('ns_amount')),'$'+n2(am)+sm('<span class="r">'+esc(t('nsp_risk'))+' −$'+n2(rk)+'</span>'))}
- h+='</div><div style="display:grid;grid-template-columns:1fr 1.4fr;gap:8px;margin-top:12px"><button class="btn" style="margin:0;padding:14px" onclick="nsRender()">✏️ '+esc(t('nsp_edit'))+'</button>'
-  +'<button class="btn p" id="nsp_go" style="margin:0;padding:14px;font-size:15px" onclick="nsPost()">✅ '+esc(t('ns_send'))+'</button></div><div class="endsp"></div>';
+ h+='</div><div style="display:grid;grid-template-columns:1fr 1.4fr;gap:8px;margin-top:12px"><button class="btn" style="margin:0;padding:14px" onclick="nsRender()">'+PI.pen+' '+esc(t('nsp_edit'))+'</button>'
+  +'<button class="btn p" id="nsp_go" style="margin:0;padding:14px;font-size:15px" onclick="nsPost()">'+PI.ok+' '+esc(t('ns_send'))+'</button></div><div class="endsp"></div>';
  p.innerHTML=h;window.scrollTo(0,0);nspChart(d)}
 function nspChart(d){lwLoad(function(){var el=document.getElementById('nspc');if(!el||NS.prev!==d)return;try{if(NS.ch)NS.ch.remove()}catch(e){}
  var ch=LightweightCharts.createChart(el,{autoSize:true,layout:{background:{type:'solid',color:'rgba(0,0,0,0)'},textColor:'rgba(200,205,194,.62)',fontSize:10},
