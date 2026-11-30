@@ -116,6 +116,67 @@ async def pro_status(uid: int, fresh: bool = False) -> dict:
     return st
 
 
+# 530: real vaqt order flow (relay WebSocket dvigateli): daqiqalik haqiqiy footprint va voqealar (aysberg, absorbsiya).
+# Kesh: juftlik bo'yicha, 15 s da bir marta yangilanadi (faqat oxirgi daqiqadan keyingisi so'raladi).
+_OFL: dict = {}
+
+
+async def of_live(sym: str) -> dict:
+    h = _OFL.get(sym)
+    if h and time.time() - h["at"] < 15:
+        return h
+    url = os.getenv("CEX_RELAY_URL", "").rstrip("/")
+    since = (max(h["m"]) if h and h["m"] else int(time.time() * 1000) - 86_400_000)
+    try:
+        if url:
+            import httpx
+            async with httpx.AsyncClient(timeout=20) as c:
+                r_ = await c.post(f"{url}/mkt", json={"kind": "of", "sym": sym, "period": str(since)},
+                                  headers={"X-Relay-Token": os.getenv("RELAY_TOKEN", "")})
+            d = r_.json().get("d") or {}
+        else:
+            import cexrelay
+            d = await cexrelay.mkt_fetch("of", sym, str(since))
+    except Exception as e:
+        log.info("Order flow (relay) olinmadi (%s): %s", sym, type(e).__name__)
+        if h:
+            h["at"] = time.time()
+            return h
+        d = {}
+    if h is None or (d.get("st") and h.get("st") and d["st"] != h["st"]):
+        h = _OFL[sym] = {"at": 0.0, "m": {}, "ev": [], "st": d.get("st") or 0, "on": False}
+    for rec in d.get("m") or []:
+        h["m"][rec[0]] = rec
+    cut = int(time.time() * 1000) - 86_400_000
+    for t in [t for t in h["m"] if t < cut]:
+        h["m"].pop(t, None)
+    seen = {(e["k"], e["t"], e["p"], e.get("x")) for e in h["ev"]}
+    for e in d.get("ev") or []:
+        if (e["k"], e["t"], e["p"], e.get("x")) not in seen:
+            h["ev"].append(e)
+    h["ev"] = [e for e in h["ev"] if e["t"] >= cut][-500:]
+    h["st"] = d.get("st") or h["st"]
+    h["on"] = bool(d.get("on"))
+    h["at"] = time.time()
+    if len(_OFL) > 40:
+        for k in sorted(_OFL, key=lambda k: _OFL[k]["at"])[:10]:
+            _OFL.pop(k, None)
+    return h
+
+
+async def api_oflive(request):
+    """530: avtomatik aysberglar va absorbsiya voqealari (Pro). {sym}"""
+    body, uid = await _body(request)
+    sym = re.sub(r"[^A-Z0-9]", "", str(body.get("sym") or "").upper())
+    sym = re.sub(r"(USDT|USDC|FDUSD)$", "", sym) + "USDT"
+    if not re.fullmatch(r"[A-Z0-9]{2,20}USDT", sym):
+        raise web.HTTPBadRequest()
+    if not (await pro_status(uid))["on"]:
+        return web.json_response({"pro": False}, headers=NO_CACHE)
+    h = await of_live(sym)
+    return web.json_response({"pro": True, "on": h["on"], "ev": h["ev"], "n": len(h["m"])}, headers=NO_CACHE)
+
+
 async def api_pro(request):
     """529: Pro holati va bepul tarif cheklovlari."""
     body, uid = await _body(request)
@@ -3998,6 +4059,7 @@ def routes() -> list:
         web.post("/api/app/alerts", api_alerts),
         web.post("/api/app/wallalert", api_wallalert),
         web.post("/api/app/pro", api_pro),
+        web.post("/api/app/oflive", api_oflive),
         web.post("/api/app/chart", api_chart),
         web.post("/api/app/chartpub", api_chartpub),
         web.post("/api/app/desk", api_desk),
