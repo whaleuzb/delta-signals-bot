@@ -820,6 +820,8 @@ CREATE TABLE IF NOT EXISTS dom_hist (
     d    BYTEA NOT NULL,
     PRIMARY KEY (sym, ts)
 );
+-- 521: w — nechta 15 daqiqalik yozuv birlashtirilgan (7 kundan eskilari 4 soatlik qilib siqiladi, 1 yil saqlanadi)
+ALTER TABLE dom_hist ADD COLUMN IF NOT EXISTS w SMALLINT NOT NULL DEFAULT 1;
 """
 
 

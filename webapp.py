@@ -1035,14 +1035,48 @@ async def _dh_save() -> None:
     if time.time() - _DH["clean"] > 6 * 3600:
         _DH["clean"] = time.time()
         try:
-            async with db.pool().acquire() as c:
-                await c.execute("DELETE FROM dom_hist WHERE ts < $1", now - 30 * 86_400_000)
+            await _dh_compact(now)
         except Exception:
-            pass
+            log.info("dom_hist siqilmadi", exc_info=True)
+
+
+async def _dh_compact(now: int) -> None:
+    """521: serverga yuk bo'lmasligi uchun — 1 yildan eskisi o'chiriladi; 7 kundan eski 15 daqiqalik yozuvlar
+    4 soatlik bitta yozuvga birlashtiriladi (o'rtacha, eng katta 300 bin; w — birlashgan yozuvlar soni)."""
+    import zlib
+    async with db.pool().acquire() as c:
+        await c.execute("DELETE FROM dom_hist WHERE ts < $1", now - 365 * 86_400_000)
+        cut = now - 7 * 86_400_000
+        cut -= cut % 14_400_000                  # 4 soat chegarasiga — bo'lak ikkiga bo'linib, yarmi keyin ustidan yozilmasin
+        rows = await c.fetch("SELECT sym, ts, st, d, w FROM dom_hist WHERE w = 1 AND ts < $1 ORDER BY sym, ts LIMIT 20000", cut)
+    G: dict = {}
+    for rw in rows:
+        k = (rw["sym"], rw["ts"] - rw["ts"] % 14_400_000)
+        G.setdefault(k, []).append(rw)
+    if len(rows) >= 20000 and rows:              # chegaraga tushgan oxirgi guruh to'liq bo'lmasligi mumkin — keyingi safar
+        G.pop((rows[-1]["sym"], rows[-1]["ts"] - rows[-1]["ts"] % 14_400_000), None)
+    for (sym, t4), rs in G.items():
+        st = rs[-1]["st"]
+        acc: dict = {}
+        ms = 0.0
+        for rw in rs:
+            j = json.loads(zlib.decompress(rw["d"]))
+            ms += j.get("m") or 0
+            for bi, x in j.get("b") or []:
+                q = int((bi + .5) * rw["st"] // st)
+                acc[q] = acc.get(q, 0.0) + x
+        n = len(rs)
+        big = sorted(((q, x / n) for q, x in acc.items()), key=lambda z: -z[1])[:300]
+        blob = zlib.compress(json.dumps({"m": round(ms / n, 2), "b": [[q, round(x)] for q, x in big]}, separators=(",", ":")).encode())
+        async with db.pool().acquire() as c:
+            async with c.transaction():
+                await c.execute("DELETE FROM dom_hist WHERE sym=$1 AND ts=ANY($2::bigint[])", sym, [rw["ts"] for rw in rs])
+                await c.execute("INSERT INTO dom_hist (sym, ts, st, d, w) VALUES ($1,$2,$3,$4,$5) "
+                                "ON CONFLICT (sym, ts) DO UPDATE SET st=EXCLUDED.st, d=EXCLUDED.d, w=EXCLUDED.w", sym, t4, st, blob, n)
 
 
 async def _dh_load(sym: str, since: int, until: int) -> list:
-    """519: bazadagi 15 daqiqalik yozuvlar [(ts, st, mean, [[bin, usd], ...]), ...] — 5 daqiqa kesh."""
+    """519: bazadagi yozuvlar [(ts, st, mean, [[bin, usd], ...], w), ...] (w>1 — 4 soatlik siqilgan) — 5 daqiqa kesh."""
     import zlib
     key = (sym, since // 300_000, until // 300_000)
     hit = _DH_C.get(key)
@@ -1051,10 +1085,10 @@ async def _dh_load(sym: str, since: int, until: int) -> list:
     out = []
     try:
         async with db.pool().acquire() as c:
-            rows = await c.fetch("SELECT ts, st, d FROM dom_hist WHERE sym=$1 AND ts >= $2 AND ts < $3 ORDER BY ts", sym, since, until)
+            rows = await c.fetch("SELECT ts, st, d, w FROM dom_hist WHERE sym=$1 AND ts >= $2 AND ts < $3 ORDER BY ts", sym, since, until)
         for rw in rows:
             j = json.loads(zlib.decompress(rw["d"]))
-            out.append((rw["ts"], rw["st"], j.get("m") or 0, j.get("b") or []))
+            out.append((rw["ts"], rw["st"], j.get("m") or 0, j.get("b") or [], rw["w"] or 1))
     except Exception:
         log.info("dom_hist o'qilmadi (%s)", sym, exc_info=True)
     if len(_DH_C) > 60:
@@ -1125,7 +1159,7 @@ async def api_heatmap(request):
         live = [ts, b0, [round(x) for x in v]]
         return web.json_response({"step": h["step"], "cols": cols, "live": live, "since": h["S"][0][0]}, headers=NO_CACHE)
     # 519: siyrak javob — har ustun [t, o'rtacha (nolmas bin), [[bin, usd], ...]] (o'rtachadan 1.2× katta, ≤150 ta);
-    # 15m va kattaroq TF uchun xotiradan oldingi davr bazadan (dom_hist, 30 kungacha) qo'shiladi
+    # 15m va kattaroq TF uchun xotiradan oldingi davr bazadan (dom_hist, 1 yilgacha; 7 kundan eskisi 4 soatlik) qo'shiladi
     st = h["step"]
 
     def sp(m: dict, cnt: int):
@@ -1148,15 +1182,18 @@ async def api_heatmap(request):
             DA = hit[1]
         else:
             DA = {}
-            for t, st0, mean0, bb in await _dh_load(sym, int(time.time() * 1000) - min(30 * 86_400_000, 400 * tms), S0):
+            for t, st0, mean0, bb, w in await _dh_load(sym, int(time.time() * 1000) - min(365 * 86_400_000, 400 * tms), S0):
                 k = t - (t - off) % tms
+                wt = 15 * w                      # bitta yozuv ≈ 15 ta daqiqalik snapshot (siqilgan — w marta ko'p)
+                if tms < 14_400_000 and w > 1:   # 4 soatlik siqilgan yozuv kichik TF ustunlariga to'g'ri kelmaydi
+                    continue
                 a = DA.setdefault(k, [{}, 0, 0.0])
-                a[1] += 15                       # bitta yozuv ≈ 15 ta daqiqalik snapshot
-                a[2] += mean0 * 15
+                a[1] += wt
+                a[2] += mean0 * wt
                 m = a[0]
                 for bi, x in bb:
                     j = int((bi + .5) * st0 // st)
-                    m[j] = m.get(j, 0.0) + x * 15
+                    m[j] = m.get(j, 0.0) + x * wt
             for k in DA:                         # har ustunda eng kattalari (≤300) qoladi
                 m = DA[k][0]
                 if len(m) > 300:
