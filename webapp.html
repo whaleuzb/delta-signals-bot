@@ -1899,9 +1899,9 @@ function obwSvg(P){var x=indList().filter(function(z){return z.on&&z.t=='obw'})[
  if(!R.length)return'';var mx=0;R.forEach(function(r){if(r.v>mx)mx=r.v});
  var ww=P.w*Math.max(6,Math.min(40,+p.wp||16))/100,up=p.up||'#5fae6e',dn=p.dn||'#e2626b',o='',xe=P.w-1;
  var aK=function(v){return v>=1e6?(v/1e6).toFixed(1).replace(/\.0$/,'')+'M':v>=1e3?(v/1e3).toFixed(1).replace(/\.0$/,'')+'k':v>=10?String(Math.round(v)):v>=1?v.toFixed(1):v.toPrecision(2)};
- R.forEach(function(r){var ask=(r.g+.5)*gs>=mid,c=ask?dn:up,f=r.v/mx,st=f>=.35,w=Math.max(1.5,f*ww),hh=Math.max(1,r.h-(r.h>=4?1:0));
-  o+='<rect x="'+drN(xe-w)+'" y="'+drN(r.t+(r.h>=4?.5:0))+'" width="'+drN(w)+'" height="'+drN(hh)+'" fill="'+c+'" fill-opacity="'+(st?.82:.16+.3*f).toFixed(2)+'"/>';
-  if(r.h>=10){var fs=Math.min(11,r.h-2);o+='<text x="'+drN(xe-4)+'" y="'+drN(r.t+r.h/2+fs*.36)+'" fill="'+(st?'#f4f6f0':c)+'" font-size="'+fs.toFixed(1)+'" font-weight="600" font-family="ui-monospace,Menlo,monospace" text-anchor="end">'+aK(r.v)+'</text>'}});
+ R.forEach(function(r){var ask=(r.g+.5)*gs>=mid,c=ask?dn:up,f=r.v/mx,st=f>=.35,w=Math.max(1.5,f*ww),hh=Math.max(1,Math.min(7,r.h-(r.h>=4?1:0)));   /* 522b: ingichka chiziq (≤7px), qator o'rtasida */
+  o+='<rect x="'+drN(xe-w)+'" y="'+drN(r.t+(r.h-hh)/2)+'" width="'+drN(w)+'" height="'+drN(hh)+'" fill="'+c+'" fill-opacity="'+(st?.82:.16+.3*f).toFixed(2)+'"/>';
+  if(r.h>=10){var fs=Math.min(9.5,r.h-2);o+='<text x="'+drN(xe-4)+'" y="'+drN(r.t+r.h/2+fs*.36)+'" fill="'+(st?'#f4f6f0':c)+'" font-size="'+fs.toFixed(1)+'" font-weight="600" font-family="ui-monospace,Menlo,monospace" text-anchor="end">'+aK(r.v)+'</text>'}});
  return o}
 /* ===== 493: Footprint va likvidlik heatmap'i (canvas, chizmalar SVG'si ostida) ===== */
 /* 502: vaqt (s) ko'rinayotgan oraliqdami — drX ekrandan tashqaridagi vaqtlar uchun 0 qaytarishi mumkin (chap chetga yig'ilib qolardi) */
