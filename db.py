@@ -812,6 +812,14 @@ CREATE TABLE IF NOT EXISTS desk_login (
     uname   TEXT,
     at      TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+-- 519: DOM Levels tarixi — order book'ning 15 daqiqalik o'rtachasi (faqat katta binlar, siqilgan JSON), 30 kun
+CREATE TABLE IF NOT EXISTS dom_hist (
+    sym  TEXT NOT NULL,
+    ts   BIGINT NOT NULL,
+    st   DOUBLE PRECISION NOT NULL,
+    d    BYTEA NOT NULL,
+    PRIMARY KEY (sym, ts)
+);
 """
 
 

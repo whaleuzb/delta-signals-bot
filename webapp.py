@@ -964,9 +964,80 @@ async def _hm_snap(sym: str) -> None:
     h["S"].append((int(time.time() * 1000), b0, v, mid))
 
 
+_DH = {"last": 0, "clean": 0.0}
+_DH_C: dict = {}
+
+
+async def _dh_save() -> None:
+    """519: har 15 daqiqada xotiradagi oxirgi 15 daqiqa o'rtachasini bazaga yozadi (o'rtachadan 1.2× katta binlar, ≤400 ta)."""
+    import zlib
+    now = int(time.time() * 1000)
+    q = now - now % 900_000
+    if _DH["last"] == q:
+        return
+    first = _DH["last"] == 0
+    _DH["last"] = q
+    if first:                                   # deploydan keyingi birinchi aylanish — to'liq bo'lmagan oraliq yozilmaydi
+        return
+    t0 = q - 900_000
+    for sym, h in list(_HM.items()):
+        st = h["step"]
+        acc: dict = {}
+        n = 0
+        for ts, b0, v, _m in h["S"]:
+            if t0 <= ts < q:
+                n += 1
+                for i, x in enumerate(v):
+                    if x:
+                        acc[b0 + i] = acc.get(b0 + i, 0.0) + x
+        if n < 5 or not acc:
+            continue
+        mean = sum(acc.values()) / len(acc) / n
+        big = sorted(((k, x / n) for k, x in acc.items() if x / n >= mean * 1.2), key=lambda z: -z[1])[:400]
+        blob = zlib.compress(json.dumps({"m": round(mean, 2), "b": [[k, round(x)] for k, x in big]}, separators=(",", ":")).encode())
+        try:
+            async with db.pool().acquire() as c:
+                await c.execute("INSERT INTO dom_hist (sym, ts, st, d) VALUES ($1,$2,$3,$4) ON CONFLICT DO NOTHING", sym, t0, st, blob)
+        except Exception:
+            log.info("dom_hist yozilmadi (%s)", sym, exc_info=True)
+    if time.time() - _DH["clean"] > 6 * 3600:
+        _DH["clean"] = time.time()
+        try:
+            async with db.pool().acquire() as c:
+                await c.execute("DELETE FROM dom_hist WHERE ts < $1", now - 30 * 86_400_000)
+        except Exception:
+            pass
+
+
+async def _dh_load(sym: str, since: int, until: int) -> list:
+    """519: bazadagi 15 daqiqalik yozuvlar [(ts, st, mean, [[bin, usd], ...]), ...] — 5 daqiqa kesh."""
+    import zlib
+    key = (sym, since // 300_000, until // 300_000)
+    hit = _DH_C.get(key)
+    if hit and time.monotonic() - hit[0] < 300:
+        return hit[1]
+    out = []
+    try:
+        async with db.pool().acquire() as c:
+            rows = await c.fetch("SELECT ts, st, d FROM dom_hist WHERE sym=$1 AND ts >= $2 AND ts < $3 ORDER BY ts", sym, since, until)
+        for rw in rows:
+            j = json.loads(zlib.decompress(rw["d"]))
+            out.append((rw["ts"], rw["st"], j.get("m") or 0, j.get("b") or []))
+    except Exception:
+        log.info("dom_hist o'qilmadi (%s)", sym, exc_info=True)
+    if len(_DH_C) > 60:
+        _DH_C.clear()
+    _DH_C[key] = (time.monotonic(), out)
+    return out
+
+
 async def _hm_loop() -> None:
     while True:
         t0 = time.time()
+        try:
+            await _dh_save()
+        except Exception:
+            log.info("dom_hist", exc_info=True)
         live = [s for s, h in _HM.items() if s in _HM_ALWAYS or t0 - h["at"] < 24 * 3600]   # 515: 24 soat
         for s in set(live) | set(_HM_ALWAYS):
             try:
@@ -1018,8 +1089,65 @@ async def api_heatmap(request):
         lo_i, hi_i = min(m), max(m)
         cols.append([k, lo_i, [round(m.get(i, 0.0) / cnt) for i in range(lo_i, hi_i + 1)]])
     ts, b0, v, mid = h["S"][-1]
-    live = [ts, b0, [round(x) for x in v]]
-    return web.json_response({"step": h["step"], "cols": cols, "live": live, "since": h["S"][0][0]}, headers=NO_CACHE)
+    if not body.get("sp"):
+        live = [ts, b0, [round(x) for x in v]]
+        return web.json_response({"step": h["step"], "cols": cols, "live": live, "since": h["S"][0][0]}, headers=NO_CACHE)
+    # 519: siyrak javob — har ustun [t, o'rtacha (nolmas bin), [[bin, usd], ...]] (o'rtachadan 1.2× katta, ≤150 ta);
+    # 15m va kattaroq TF uchun xotiradan oldingi davr bazadan (dom_hist, 30 kungacha) qo'shiladi
+    st = h["step"]
+
+    def sp(m: dict, cnt: int):
+        if not m:
+            return None
+        vals = [x / cnt for x in m.values()]
+        mean = sum(vals) / len(vals)
+        big = sorted(((k, x / cnt) for k, x in m.items() if x / cnt >= mean * 1.2), key=lambda z: -z[1])[:150]
+        return round(mean, 2), [[k, round(x)] for k, x in big]
+
+    S0 = h["S"][0][0]
+    U: dict = {}                                 # k -> [bin yig'indisi, snapshot soni, o'rtacha yig'indisi]
+    for k, (m, cnt) in B.items():
+        r_ = sp(m, cnt)
+        if r_:
+            U[k] = [{j: x * cnt for j, x in r_[1]}, cnt, r_[0] * cnt]
+    if tms >= 900_000:
+        # bazadagi qism TF shamlari bo'yicha bir marta yig'iladi va 5 daqiqa keshlanadi (har so'rovda qayta hisoblanmaydi)
+        ck = ("agg", sym, tf, st, S0, int(time.time()) // 300)
+        hit = _DH_C.get(ck)
+        if hit:
+            DA = hit[1]
+        else:
+            DA = {}
+            for t, st0, mean0, bb in await _dh_load(sym, int(time.time() * 1000) - min(30 * 86_400_000, 400 * tms), S0):
+                k = t - (t - off) % tms
+                a = DA.setdefault(k, [{}, 0, 0.0])
+                a[1] += 15                       # bitta yozuv ≈ 15 ta daqiqalik snapshot
+                a[2] += mean0 * 15
+                m = a[0]
+                for bi, x in bb:
+                    j = int((bi + .5) * st0 // st)
+                    m[j] = m.get(j, 0.0) + x * 15
+            for k in DA:                         # har ustunda eng kattalari (≤300) qoladi
+                m = DA[k][0]
+                if len(m) > 300:
+                    DA[k][0] = dict(sorted(m.items(), key=lambda z: -z[1])[:300])
+            _DH_C[ck] = (time.monotonic(), DA)
+        for k, (m, cnt, ms) in DA.items():
+            a = U.setdefault(k, [{}, 0, 0.0])
+            a[1] += cnt
+            a[2] += ms
+            for j, x in m.items():
+                a[0][j] = a[0].get(j, 0.0) + x
+    out = []
+    for k in sorted(U)[-400:]:
+        m, cnt, ms = U[k]
+        big = sorted(((j, x / cnt) for j, x in m.items()), key=lambda z: -z[1])[:150]
+        out.append([k, round(ms / cnt, 2), [[j, round(x)] for j, x in big]])
+    out = out[-400:]
+    lm = {b0 + i: x for i, x in enumerate(v) if x}
+    lr = sp(lm, 1) or (0, [])
+    since = out[0][0] if out else S0
+    return web.json_response({"step": st, "sp": 1, "cols": out, "live": [ts, lr[0], lr[1]], "since": min(since, S0)}, headers=NO_CACHE)
 
 
 # 495: TPO (Market Profile) — Binance spot 30 daqiqalik shamlari (oxirgi ≤20 kun): [[ochilish ms, yuqori, past], ...].
