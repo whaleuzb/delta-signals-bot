@@ -581,7 +581,8 @@ html.lwfs-on,html.lwfs-on body{overflow:hidden}html.lwfs-on #sheet{z-index:520}h
 .pi{display:inline-block;vertical-align:-3px;flex:none}
 #lwwl .wla input{padding-left:26px!important;background:rgba(255,255,255,.06) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23e8ecdf' stroke-opacity='.55' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cpath d='m20 20-4.2-4.2'/%3E%3C/svg%3E") no-repeat 8px center!important}
 /* 506: indikatorlar legendasi */
-#lwfsc>#ilg{position:absolute;left:8px;top:6px;z-index:7;display:flex;flex-direction:column;gap:1px;font-size:12px;max-width:60%}html.dwide #lwfsc>#ilg{left:10px;top:72px}
+/* MUHIM: #lwfsc>div{inset:0} qoidasi bor — inset:auto bo'lmasa quti butun grafikni yopib, sichqoncha/barmoq hodisalarini ushlab qolardi (505b) */
+#lwfsc>#ilg{position:absolute;inset:auto!important;left:8px!important;top:6px!important;right:auto!important;bottom:auto!important;width:auto!important;height:auto!important;z-index:7;display:flex;flex-direction:column;gap:1px;font-size:12px;max-width:60%;pointer-events:none;user-select:none}#ilg .ilr{pointer-events:auto}html.dwide #lwfsc>#ilg{left:10px!important;top:72px!important}
 #ilg .ilr{display:flex;align-items:center;gap:6px;padding:1px 6px 1px 4px;border-radius:5px;color:#e8ecdf;cursor:default;min-height:22px;width:max-content;max-width:100%}
 #ilg .ilr.off .iln{color:rgba(232,236,223,.42)}#ilg .iln{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 0 4px rgba(0,0,0,.9)}
 #ilg .ilb{display:none;gap:2px}#ilg .ilr:hover{background:rgba(20,21,18,.85);box-shadow:0 0 0 1px rgba(255,255,255,.1)}#ilg .ilr:hover .ilb,#ilg .ilr.off .ilb{display:flex}
