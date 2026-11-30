@@ -304,7 +304,14 @@ async def api_tickers(request):
         for b0 in miss:
             if b0 in fm:
                 out[b0] = [fm[b0], None]
-    return web.json_response({"t": out}, headers=NO_CACHE)
+    res = {"t": out}
+    if body.get("nm"):                          # 492: Watchlist sahifasi — tangalarning to'liq nomlari
+        nmap = {}
+        for r in _CGM["r"] or []:
+            if r[1] and r[2] and r[1] not in nmap:
+                nmap[r[1]] = r[2]
+        res["n"] = {b: nmap.get(b) or _CG_NAMES.get(b.lower()) for b in out if nmap.get(b) or _CG_NAMES.get(b.lower())}
+    return web.json_response(res, headers=NO_CACHE)
 
 
 async def _wl_fut() -> dict:
@@ -1993,6 +2000,7 @@ _CIMG_LOCK = asyncio.Lock()
 # marta tuziladi (bazada `cg_map`, 1 kun), rasmlar CDN'dan (assets.coingecko.com — API limiti yo'q).
 # Xaritada yo'qlari uchun `search` — navbat bilan (2.5 s oraliq), navbat 6 tadan oshsa darhol 404 (keshlanmaydi).
 _CG_MAP: dict = {}
+_CG_NAMES: dict = {}                            # 492: tiker (kichik harf) → to'liq nom (Watchlist uchun)
 _CG_MAP_AT = 0.0
 _CG_MAP_LOCK = asyncio.Lock()
 _CG_Q = {"n": 0, "last": 0.0}
@@ -2010,12 +2018,14 @@ async def _cg_map(cs) -> dict:
             v = await db.get_setting("cg_map")
             if v:
                 d = json.loads(v)
-                if time.time() - d.get("t", 0) < 86400:
+                if time.time() - d.get("t", 0) < 86400 and d.get("n"):
                     _CG_MAP, _CG_MAP_AT = d["m"], d["t"]
+                    _CG_NAMES.update(d["n"])
                     return _CG_MAP
         except Exception:
             pass
         m: dict = {}
+        nm: dict = {}
         for pg in range(1, 9):
             try:
                 async with cs.get("https://api.coingecko.com/api/v3/coins/markets",
@@ -2030,13 +2040,16 @@ async def _cg_map(cs) -> dict:
                 sy = str(x.get("symbol") or "").lower()
                 if sy and x.get("image") and sy not in m:
                     m[sy] = x["image"].replace("/small/", "/large/").replace("/thumb/", "/large/")
+                if sy and x.get("name") and sy not in nm:
+                    nm[sy] = str(x["name"])[:40]
             if len(rows or []) < 250:
                 break
             await asyncio.sleep(2.5)
         if m:
             _CG_MAP, _CG_MAP_AT = m, time.time()
+            _CG_NAMES.update(nm)
             try:
-                await db.set_setting("cg_map", json.dumps({"t": _CG_MAP_AT, "m": m}))
+                await db.set_setting("cg_map", json.dumps({"t": _CG_MAP_AT, "m": m, "n": nm}))
             except Exception:
                 pass
         else:

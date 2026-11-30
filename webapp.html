@@ -566,10 +566,21 @@ html.lwfs-on,html.lwfs-on body{overflow:hidden}html.lwfs-on #sheet{z-index:520}h
 .lwx{border:0;background:rgba(255,255,255,.08);color:#fff;width:16px;height:14px;border-radius:5px;font-size:9px;line-height:14px;padding:0;margin-left:1px;cursor:pointer}
 .lwx.on{background:#ff5c5c;color:#050506}
 #tlw a[href*="tradingview"]{opacity:.35;transform:scale(.75);transform-origin:left bottom}
+/* 492: Watchlist sahifasi */
+.wph{display:flex;align-items:center;gap:8px;padding:4px 0 10px}.wpn{padding:9px 16px;border-radius:999px;font-weight:700;font-size:15px;cursor:pointer;white-space:nowrap;max-width:52vw;overflow:hidden;text-overflow:ellipsis}.wpn i{font-style:normal;opacity:.6;font-size:12px}
+.wpb{min-width:40px;height:38px;padding:0 12px;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;cursor:pointer}.wpb.on{color:#0b0b0c;background:#c2f23a!important}
+.wps{margin:0 0 6px}.wps input{width:100%;height:42px;border-radius:14px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.05);color:inherit;padding:0 14px;font-size:15px;outline:none}.wps input:focus{border-color:rgba(194,242,58,.6)}
+.wpl{margin:0 -2px}.wpr{display:flex;align-items:center;gap:13px;padding:12px 2px;border-bottom:1px solid rgba(255,255,255,.08);cursor:pointer}.wpr:active{background:rgba(255,255,255,.04)}
+.wpr>img,.wpr>span:first-child{flex:none}.wpm{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}.wpm b{font-size:16.5px;font-weight:700;letter-spacing:.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.wpm span{font-size:13.5px;color:rgba(232,236,223,.5);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wpv{display:flex;flex-direction:column;align-items:flex-end;gap:3px;font-variant-numeric:tabular-nums;flex:none}.wpv b{font-size:16.5px;font-weight:700;padding:0 3px;border-radius:5px;transition:background .6s}.wpv span{font-size:13.5px;font-weight:600}.wpv .u{color:#22c55e}.wpv .d{color:#ff5c5c}
+.wpv b.fu{background:rgba(34,197,94,.28)}.wpv b.fd{background:rgba(255,92,92,.28)}
+.wpe,.wpa{font-style:normal;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.07);font-weight:800;flex:none}.wpe.x{color:#ff5c5c}.wpa{color:#c2f23a}.wpa.on{opacity:.55}
+.wpz{padding:40px 10px;text-align:center;color:rgba(232,236,223,.5);font-size:14px}
+.wpli{display:flex;justify-content:space-between;align-items:center;padding:14px 6px;border-bottom:1px solid rgba(255,255,255,.08);font-weight:600;cursor:pointer}.wpli.on{color:#c2f23a}.wpli small{opacity:.5}
 </style></head><body>
 <canvas id="bg"></canvas><div class="neb a"></div><div class="neb b"></div><div class="neb c"></div><div class="grain"></div>
 <i class="streak s1"></i><i class="streak s2"></i><i class="streak s3"></i>
-<div class="top"><div class="pill glass" id="wsPill">…</div><a class="pill glass" id="eyeBtn" href="#" onclick="event.preventDefault();hideTog()" style="margin-left:auto;padding-left:12px;padding-right:12px;display:none" aria-label="hide"></a><a class="pill glass" id="botLink" href="#"><span id="botIc"></span><span id="tBot"></span></a></div>
+<div class="top"><div class="pill glass" id="wsPill">…</div><a class="pill glass" id="eyeBtn" href="#" onclick="event.preventDefault();hideTog()" style="margin-left:auto;padding-left:12px;padding-right:12px;display:none" aria-label="hide"></a><a class="pill glass" id="wlBtn" href="#" onclick="event.preventDefault();wlPage()" aria-label="watchlist" style="margin-left:auto;padding-left:11px;padding-right:11px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1.2" fill="currentColor"/><circle cx="3.5" cy="12" r="1.2" fill="currentColor"/><circle cx="3.5" cy="18" r="1.2" fill="currentColor"/></svg></a><a class="pill glass" id="botLink" href="#"><span id="botIc"></span><span id="tBot"></span></a></div>
 <div id="view"></div>
 <div class="toast glass" id="toast"></div>
 <div class="shade" id="shade" onclick="sheetClose()"></div><div class="sheet glass" id="sheet"></div>
@@ -2953,7 +2964,7 @@ function termOwnSym(){var i=termItem();return i?wlBase(i.symbol):''}
 function wlTog(){LW.wl=!LW.wl;if(LW.wl)LW.rp=null;wlRender();lwFsHdr();if(LW.wl)wlPoll();else clearTimeout(LW.wlT)}
 function wlPoll(){clearTimeout(LW.wlT);if(!LW.wl||!LW.fs)return;var L=wlGet(),own=termOwnSym();if(own&&L.indexOf(own)<0)L=[own].concat(L);
  api('tickers',{syms:L}).then(function(d){LW.wlp=d.t||{};wlRender();deskPost()}).catch(function(){});LW.wlT=setTimeout(wlPoll,document.hidden?30000:12000)}
-function wlRender(){var f=document.getElementById('lwfsb');if(!f)return;var p=document.getElementById('lwwl');if(!LW.wl){if(p)p.remove();return}
+function wlRender(){if(S.page&&S.page.id=='wl')wpDraw();var f=document.getElementById('lwfsb');if(!f)return;var p=document.getElementById('lwwl');if(!LW.wl){if(p)p.remove();return}
  if(!p){p=document.createElement('div');p.id='lwwl';f.appendChild(p)}var ae=document.activeElement&&document.activeElement.id=='wlin',iv=ae?document.getElementById('wlin').value:'';
  var O=wlAll(),so=O.so||'m',L=wlGet(),own=termOwnSym(),g=LW.g,cur=g&&g.view?g.view:own,P=LW.wlp||{},L2=L.filter(function(x){return x!==own}),ch_=function(x){return P[x]?P[x][1]:-1e9};
  if(so=='cd')L2.sort(function(a,b){return ch_(b)-ch_(a)});else if(so=='ca')L2.sort(function(a,b){return(P[a]?P[a][1]:1e9)-(P[b]?P[b][1]:1e9)});else if(so=='nm')L2.sort();
@@ -3094,6 +3105,43 @@ document.addEventListener('keydown',function(e){var g=S.page;if(!g||g.id!='term'
  if(e.shiftKey&&!mod&&!e.altKey&&c=='KeyF'){lwFs(!LW.fs);e.preventDefault();return}
  if(LW.g.rp&&(k=='ArrowRight'||k==' ')){rpPlay(LW.g,0);rpStep(LW.g);e.preventDefault()}});
 /* 437: «faqat grafik» sahifa (istalgan tanga; pozitsiyasiz) + ulashilgan tahlil (chizmalar faqat ko'rish uchun, «Nusxa olish») */
+/* ===== 492: Watchlist sahifasi (TradingView mobil uslubida) — yuqori paneldagi tugmadan; ro'yxatlar grafikdagi watchlist bilan umumiy (tc_wls).
+   Qator: logo, TIKERUSDT, to'liq nom / TetherUS, narx, o'zgarish (qiymat va %); bosilsa — grafik; qidiruv (+ qo'shish), tahrirlash (▴ ×), saralash. */
+var WP={P:{},N:{},q:'',r:null,ed:0,T:0,old:{}};
+var WPT=[['Watchlist','Список','Watchlist'],['Tahrirlash','Изменить','Edit'],['Tayyor','Готово','Done'],['Tanga qidirish yoki qo\'shish','Поиск или добавление монеты','Search or add a coin'],['Ro\'yxat bo\'sh — yuqoridagi 🔍 orqali tanga qo\'shing','Список пуст — добавьте монету через 🔍','The list is empty — add a coin with 🔍'],['bugun','сегодня','today']];
+function wpL(i){return WPT[i][gxL()]}
+var WPI={ed:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></svg>',ls:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1.2" fill="currentColor"/><circle cx="3.5" cy="12" r="1.2" fill="currentColor"/><circle cx="3.5" cy="18" r="1.2" fill="currentColor"/></svg>',
+ sr:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>'};
+function wlPage(){tick();S.page={id:'wl'};WP.q='';WP.r=null;WP.ed=0;WP.old={};var p=document.getElementById('page');p.scrollTop=0;wpDraw();pageShow();wpPoll()}
+function wpPoll(){clearTimeout(WP.T);if(!S.page||S.page.id!='wl')return;var L=wlGet();if(L.length)api('tickers',{syms:L,nm:1}).then(function(d){if(!S.page||S.page.id!='wl')return;WP.old=WP.P;WP.P=d.t||{};var n=d.n||{};for(var k in n)WP.N[k]=n[k];wpDraw(1);setTimeout(function(){document.querySelectorAll('.wpv b.fu,.wpv b.fd').forEach(function(e){e.className=''})},900)}).catch(function(){});WP.T=setTimeout(wpPoll,document.hidden?30000:8000)}
+function wpChg(px,pc){if(px==null||pc==null)return null;var o=px/(1+pc/100);return px-o}
+/* TradingView kabi: ~4 qiymatli raqam (91,416.97 · 4.577 · 0.3059 · 0.007116) */
+function wpDg(px){var a=Math.abs(+px)||0;if(!a)return 2;return Math.max(2,Math.min(10,3-Math.floor(Math.log10(a))))}
+function wpFp(px){var dg=wpDg(px);return(+px).toLocaleString('en-US',{minimumFractionDigits:dg,maximumFractionDigits:dg})}
+function wpFmtD(d,px){var dg=wpDg(px);return(d>=0?'+':'−')+Math.abs(d).toLocaleString('en-US',{minimumFractionDigits:dg,maximumFractionDigits:dg})}
+function wpRow(s){var t=WP.P[s],px=t?t[0]:null,pc=t?t[1]:null,d=wpChg(px,pc),cl=pc==null?'':pc>=0?'u':'d',o=WP.old[s],fl=o&&px!=null&&o[0]!=null&&o[0]!==px?(px>o[0]?' fu':' fd'):'',nm=WP.N[s];
+ return'<div class="wpr" onclick="wpGo(\''+s+'\')">'+coinIc(s,44)+'<div class="wpm"><b>'+esc(s)+'USDT</b><span>'+esc(nm?nm+' / TetherUS':s+' / USDT')+'</span></div><div class="wpv"><b class="'+fl.trim()+'">'+(px!=null?wpFp(px):'—')+'</b><span class="'+cl+'">'+(d!=null?wpFmtD(d,px)+' '+(pc>=0?'+':'−')+Math.abs(pc).toFixed(2)+'%':'')+'</span></div>'
+  +(WP.ed?'<i class="wpe" onclick="event.stopPropagation();wlUp(\''+s+'\');wpDraw()">▴</i><i class="wpe x" onclick="event.stopPropagation();wlDel(\''+s+'\');wpDraw()">×</i>':'')+'</div>'}
+function wpDraw(soft){var p=document.getElementById('page');if(!S.page||S.page.id!='wl'||!p)return;var O=wlAll(),so=O.so||'m',L=wlGet(),P=WP.P,ch_=function(x){return P[x]&&P[x][1]!=null?P[x][1]:-1e9};
+ if(so=='cd')L.sort(function(a,b){return ch_(b)-ch_(a)});else if(so=='ca')L.sort(function(a,b){return(P[a]&&P[a][1]!=null?P[a][1]:1e9)-(P[b]&&P[b][1]!=null?P[b][1]:1e9)});else if(so=='nm')L.sort();
+ var SOL={m:'⇅',cd:'%↓',ca:'%↑',nm:'A–Z'},ae=document.activeElement&&document.activeElement.id=='wpin';
+ var body=WP.q!==''&&WP.sr?wpRes():(L.length?L.map(wpRow).join(''):'<div class="wpz">'+esc(wpL(4))+'</div>');
+ if(soft&&document.getElementById('wpl')){document.getElementById('wpl').innerHTML=body;return}
+ p.innerHTML='<div class="wph"><div class="bk glass" onclick="closeGroup()">'+ic('back',18)+'</div><span class="wpn glass" onclick="wpLists()">'+esc(O.n)+' <i>▾</i></span><span style="flex:1"></span>'
+  +'<span class="wpb glass" onclick="wlSort();wpDraw()">'+SOL[so]+'</span><span class="wpb glass'+(WP.ed?' on':'')+'" title="'+esc(wpL(1))+'" onclick="WP.ed=WP.ed?0:1;wpDraw()">'+(WP.ed?esc(wpL(2)):WPI.ed)+'</span><span class="wpb glass'+(WP.sr?' on':'')+'" onclick="wpSr()">'+WPI.sr+'</span></div>'
+  +(WP.sr?'<div class="wps"><input id="wpin" autocomplete="off" autocapitalize="characters" placeholder="'+esc(wpL(3))+'" value="'+esc(WP.q)+'" oninput="wpFind(this.value)" onkeydown="if(event.key==\'Enter\'&&WP.r&&WP.r.length)wpAdd(WP.r[0][0])"></div>':'')
+  +'<div id="wpl" class="wpl">'+body+'</div>';
+ if(ae||WP.foc){var i=document.getElementById('wpin');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}WP.foc=0}}
+function wpSr(){WP.sr=WP.sr?0:1;WP.q='';WP.r=null;WP.foc=WP.sr;wpDraw()}
+function wpFind(v){WP.q=wlBase(v);var q=WP.q;if(!q){WP.r=null;wpDraw(1);return}clearTimeout(WP.qT);WP.qT=setTimeout(function(){wlAllList().then(function(A){if(WP.q!==q)return;var pre=[],mid=[];A.forEach(function(r){var i=r[0].indexOf(q);if(i==0)pre.push(r);else if(i>0)mid.push(r)});pre.sort(function(a,b){return(a[0]==q?-1:0)-(b[0]==q?-1:0)});WP.r=pre.concat(mid).slice(0,30);wpDraw(1)})},150)}
+function wpRes(){var R=WP.r,L=wlGet();if(!R)return'<div class="wpz">…</div>';if(!R.length)return'<div class="wpz">'+esc(stl('wl_nf'))+'</div>';
+ return R.map(function(r){var s=r[0],pc=r[2],inL=L.indexOf(s)>=0;return'<div class="wpr" onclick="wpGo(\''+s+'\')">'+coinIc(s,36)+'<div class="wpm"><b>'+esc(s)+'USDT</b><span>'+(r[3]?'Futures':'Spot')+'</span></div><div class="wpv"><b>'+(r[1]!=null?fp(r[1]):'—')+'</b><span class="'+(pc==null?'':pc>=0?'u':'d')+'">'+(pc==null?'':(pc>=0?'+':'−')+Math.abs(pc).toFixed(2)+'%')+'</span></div>'
+  +'<i class="wpa'+(inL?' on':'')+'" onclick="event.stopPropagation();'+(inL?'':'wpAdd(\''+s+'\')')+'">'+(inL?'✓':'+')+'</i></div>'}).join('')}
+function wpAdd(s){var L=wlGet();if(L.indexOf(s)<0){L.unshift(s);wlSet(L)}haptic('success');toast('✅ '+esc(s)+' · '+esc(wlAll().n));WP.sr=0;WP.q='';WP.r=null;wpDraw();wpPoll()}
+function wpGo(s){try{tg.HapticFeedback.selectionChanged()}catch(e){}clearTimeout(WP.T);navPush();chTerm(s)}
+function wpLists(){var o=wlAll();sheetOpen('<h4>'+esc(wpL(0))+'</h4>'+Object.keys(o.L).map(function(n){return'<div class="wpli'+(n==o.n?' on':'')+'" onclick="wpUse(this.dataset.n)" data-n="'+esc(n)+'"><span>'+esc(n)+'</span><small>'+o.L[n].length+'</small></div>'}).join('')
+  +'<div class="wpli" onclick="sheetClose();wlNew()"><span>+ '+esc(stl('wl_new'))+'</span></div>'+(Object.keys(o.L).length>1?'<div class="wpli" style="color:#ff5c5c" onclick="sheetClose();wlRm()"><span>✕ '+esc(stl('wl_rm'))+': '+esc(o.n)+'</span></div>':''))}
+function wpUse(n){sheetClose();var o=wlAll();if(!o.L[n])return;o.n=n;wlPut(o);WP.P={};WP.old={};wpDraw();wpPoll()}
 function chTerm(base,sh,tf){base=wlBase(base);if(!base)return;tick();try{localStorage.setItem('tc_dsym',base)}catch(e){}S.page={id:'term',ch:base,chi:{symbol:base+'USDT',price:null,market:'crypto',ch:1},tf:tf&&TFS[tf]?tf:'1h',c:null,adds:[],drag:null,pend:null,sh:sh||null};
  var p=document.getElementById('page');p.scrollTop=0;termRender();if(!p.classList.contains('show'))pageShow();termLoad()}
 function chTermRender(g){var i=g.chi,p=document.getElementById('page');TER.W=Math.max(280,Math.min(560,(p.clientWidth||390)-28-12));
@@ -4042,7 +4090,7 @@ function checkVer(){var n=Date.now();if(n-verAt<15000)return;verAt=n;
 document.addEventListener('visibilitychange',function(){if(!document.hidden)checkVer()});
 try{tg&&tg.onEvent&&tg.onEvent('activated',checkVer)}catch(e){}
 setInterval(function(){if(!document.hidden)checkVer()},300000);
-navWrap(['openGroup','cxTerm','cxStats','openTerm','dfTrades','dfTerm','newSig','openRef'],1);navWrap(['dfGo','cexGoWs','pickWs'],0);
+navWrap(['openGroup','cxTerm','cxStats','openTerm','dfTrades','dfTerm','newSig','openRef','wlPage'],1);navWrap(['dfGo','cexGoWs','pickWs'],0);
 (function init(){if(tg){try{tg.ready();tg.expand();tg.setHeaderColor&&tg.setHeaderColor('#050506');tg.setBackgroundColor&&tg.setBackgroundColor('#050506');
  tg.disableVerticalSwipes&&tg.disableVerticalSwipes();try{tg.BackButton.hide();tg.BackButton.onClick(function(){navBack()});
   /* 379: Telegram ichida sahifadagi ‹ ortiqcha (tepada Telegram «Orqaga» bor) — faqat brauzerda ko'rinadi */
