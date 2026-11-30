@@ -1919,39 +1919,44 @@ function ofCv(P){var fp=ofOn('fp'),hm=ofOn('hm'),tp=ofOn('tpo'),x;
  if((x=ofCtx('hc',fp,P,''))){fpNeed();try{fpPaint(x,P,fp.p||{})}catch(e){}}}
 var HMR=[[0,[8,14,48]],[.18,[18,40,140]],[.38,[21,101,255]],[.58,[0,229,255]],[.76,[255,230,0]],[.9,[255,80,30]],[1,[255,255,255]]];
 function hmCol(n){for(var i=1;i<HMR.length;i++)if(n<=HMR[i][0]){var a=HMR[i-1],b=HMR[i],f=(n-a[0])/(b[0]-a[0]);return[0,1,2].map(function(k){return Math.round(a[1][k]+(b[1][k]-a[1][k])*f)})}return HMR[HMR.length-1][1]}
-function hmPaint(x,P,p){var D=LW.hmD,se=LW.se;if(!D||!D.step||!se)return;var st=D.step,bs=8;try{bs=LW.ch.timeScale().options().barSpacing}catch(e){}
+function hmPaint(x,P,p){var D=LW.hmD,se=LW.se;if(!se)return;if(!D||!D.step){x.font='600 10.5px sans-serif';x.textAlign='left';x.fillStyle='rgba(232,236,223,.6)';x.fillText(D&&D.err?['Heatmap: order book olinmadi','Heatmap: стакан недоступен','Heatmap: order book unavailable'][gxL()]:['Heatmap: yuklanmoqda…','Heatmap: загрузка…','Heatmap: loading…'][gxL()],10,P.h-24);return}var st=D.step,bs=8;try{bs=LW.ch.timeScale().options().barSpacing}catch(e){}
+/* holat yozuvi (ma'lumot yo'q bo'lsa ham) */
  var y0=se.coordinateToPrice(0),y1=se.coordinateToPrice(P.h);if(y0==null||y1==null)return;var pHi=Math.max(y0,y1),pLo=Math.min(y0,y1);
  var rowPx=Math.abs(se.priceToCoordinate(pLo+st)-se.priceToCoordinate(pLo)),gk=Math.max(1,Math.ceil(2/Math.max(.01,rowPx))),gs=st*gk;
  var cols=(D.cols||[]).map(function(c){return{x:drX(c[0]/1000),b0:c[1],v:c[2]}}).filter(function(c){return c.x!=null&&c.x>-bs&&c.x<P.w+bs});
  var lv=D.live?{x:null,b0:D.live[1],v:D.live[2],live:1}:null;
  /* qiymatlarni qatorlarga guruhlash va me'yor (ko'rinadigan qismning 97-persentili) */
  var all=[],G=function(c){var m={};for(var i=0;i<c.v.length;i++){var v=c.v[i];if(!v)continue;var pr=(c.b0+i)*st;if(pr<pLo-gs||pr>pHi+gs)continue;var k=Math.floor(pr/gs);m[k]=(m[k]||0)+v}c.m=m;for(var k in m)all.push(m[k])};
- cols.forEach(G);if(lv)G(lv);if(!all.length)return;all.sort(function(a,b){return a-b});var thr=all[Math.floor(all.length*(1-(+p.ct||3)/100))]||all[all.length-1],op=(+p.op||.75);
+ cols.forEach(G);if(lv)G(lv);
+ var L9=gxL(),st9=function(t9){x.font='600 10.5px sans-serif';x.textAlign='left';x.textBaseline='alphabetic';x.fillStyle='rgba(232,236,223,.6)';x.fillText(t9,10,P.h-24)};
+ if(D.since){var dd9=new Date(D.since),hh9=('0'+dd9.getHours()).slice(-2)+':'+('0'+dd9.getMinutes()).slice(-2);st9(['Heatmap: order book '+hh9+' dan yozilmoqda','Heatmap: стакан записывается с '+hh9,'Heatmap: order book recorded since '+hh9][L9])}
+ if(!all.length)return;all.sort(function(a,b){return a-b});var thr=all[Math.floor(all.length*(1-(+p.ct||3)/100))]||all[all.length-1],op=(+p.op||.75);
  var paint=function(c,xa,xb){for(var k in c.m){var n=Math.min(1,c.m[k]/thr);if(n<.04)continue;n=Math.sqrt(n);var ya=se.priceToCoordinate((+k+1)*gs),yb=se.priceToCoordinate(+k*gs);if(ya==null||yb==null)continue;var cl=hmCol(n);x.fillStyle='rgba('+cl[0]+','+cl[1]+','+cl[2]+','+(Math.min(1,.25+n)*op).toFixed(3)+')';x.fillRect(xa,Math.min(ya,yb),xb-xa,Math.max(1,Math.abs(yb-ya)))}};
  cols.forEach(function(c){paint(c,c.x-bs/2,c.x+bs/2)});
- if(lv){var lx=LW.rt&&LW.rt.length?drX(LW.rt[LW.rt.length-1]):null;if(lx!=null)paint(lv,lx+bs/2,P.w)}
+ /* 499b: joriy book — oxirgi sham yonida tor ustun (o'ng chet yon panellar ostida qolmasin) */
+ if(lv){var lx=LW.rt&&LW.rt.length?drX(LW.rt[LW.rt.length-1]):null;if(lx!=null)paint(lv,lx+bs/2,Math.min(P.w,lx+bs/2+Math.max(bs*4,28)))}
  if(D.since&&LW.rt&&LW.rt.length){var sx=drX(D.since/1000);if(sx!=null&&sx>40&&sx<P.w){x.strokeStyle='rgba(255,255,255,.25)';x.setLineDash([3,3]);x.beginPath();x.moveTo(sx,0);x.lineTo(sx,P.h);x.stroke();x.setLineDash([]);x.font='600 10px sans-serif';x.fillStyle='rgba(232,236,223,.55)';x.textAlign='left';x.fillText('Heatmap ▸',sx+4,14)}}}
 function fpV(v){v=+v||0;return v>=1e6?(v/1e6).toFixed(1)+'M':v>=1e4?(v/1e3).toFixed(0)+'K':v>=1e3?(v/1e3).toFixed(1)+'K':v>=100?v.toFixed(0):v>=10?v.toFixed(1):v>=1?v.toFixed(2):v.toFixed(3)}
 function fpPaint(x,P,p){var D=LW.fpD,se=LW.se,g=LW.g;if(!D||!se||!g)return;var L=gxL();
  if(D.err){x.font='600 11px sans-serif';x.fillStyle='rgba(232,236,223,.6)';x.textAlign='left';x.fillText([['Footprint: bu TF uchun yo\'q (3m dan 1W gacha)','Footprint: недоступен на этом ТФ (от 3m до 1W)','Footprint: not available on this TF (3m–1W)'],['Footprint: ma\'lumot yo\'q','Footprint: нет данных','Footprint: no data']][D.err=='tf'?0:1][L],10,16);return}
  var bs=8;try{bs=LW.ch.timeScale().options().barSpacing}catch(e){}var st=D.step,up=p.up||'#22c55e',dn=p.dn||'#ef4444',C={};(g.c||[]).forEach(function(r){C[r[0]]=r});
- if(bs<26){x.font='600 11px sans-serif';x.fillStyle='rgba(232,236,223,.6)';x.textAlign='left';x.fillText(['Footprint — kataklarni ko\'rish uchun grafikni yaqinlashtiring','Footprint — приблизьте график, чтобы увидеть ячейки','Footprint — zoom in to see the cells'][L],10,16);
+ if(bs<8){x.font='600 10.5px sans-serif';x.fillStyle='rgba(232,236,223,.6)';x.textAlign='left';x.fillText(['Footprint — kataklar uchun grafikni yaqinlashtiring','Footprint — приблизьте график','Footprint — zoom in to see the cells'][L],10,P.h-10);
   (D.c||[]).forEach(function(c){var xx=drX(c[0]/1000);if(xx==null||xx<-5||xx>P.w+5)return;var mi=0,mv=-1;c[2].forEach(function(r,i){if(r[0]+r[1]>mv){mv=r[0]+r[1];mi=i}});var yp=se.priceToCoordinate((c[1]+mi+.5)*st);if(yp==null)return;x.fillStyle='#ffc83d';x.fillRect(xx-Math.max(1.5,bs*.35),yp-1,Math.max(3,bs*.7),2)});return}
- var rp0=Math.abs(se.priceToCoordinate(1000*st)-se.priceToCoordinate(1001*st)),gk=Math.max(1,Math.ceil(12/Math.max(.01,rp0))),gs=st*gk,w=Math.min(bs*.92,220),txt=w>=58;
+ var rp0=Math.abs(se.priceToCoordinate(1000*st)-se.priceToCoordinate(1001*st)),sm=bs<26,gk=Math.max(1,Math.ceil((sm?4:12)/Math.max(.01,rp0))),gs=st*gk,w=Math.min(bs*.92,220),txt=w>=58,pad=sm?0:5;   /* 499b: tor shamlarda — raqamsiz rangli kataklar */
  (D.c||[]).forEach(function(c){var xx=drX(c[0]/1000);if(xx==null||xx<-w||xx>P.w+w)return;var M={},mx=0,tot=0,dl=0;
   c[2].forEach(function(r,i){var k=Math.floor(((c[1]+i)*st+st/2)/gs);var m=M[k]||(M[k]=[0,0]);m[0]+=r[0];m[1]+=r[1]});
   var ks=Object.keys(M).map(Number).sort(function(a,b){return a-b}),pk=ks[0],pv=-1;ks.forEach(function(k){var m=M[k],t=m[0]+m[1];tot+=t;dl+=m[1]-m[0];if(Math.abs(m[1]-m[0])>mx)mx=Math.abs(m[1]-m[0]);if(t>pv){pv=t;pk=k}});
   var yt=se.priceToCoordinate((ks[ks.length-1]+1)*gs),yb=se.priceToCoordinate(ks[0]*gs);if(yt==null||yb==null)return;var x0=xx-w/2;
-  x.fillStyle='rgba(11,11,12,.94)';x.fillRect(x0,yt,w,yb-yt);
+  x.fillStyle='rgba(11,11,12,'+(sm?.6:.94)+')';x.fillRect(x0,yt,w,yb-yt);
   ks.forEach(function(k){var m=M[k],ya=se.priceToCoordinate((k+1)*gs),yb2=se.priceToCoordinate(k*gs),h=yb2-ya,d=m[1]-m[0],a=mx?Math.abs(d)/mx:0;
-   x.fillStyle=hexA(d>=0?up:dn,(.12+.5*a).toFixed(2));x.fillRect(x0+5,ya+.5,w-5,Math.max(1,h-1));
-   if(k===pk){x.strokeStyle='#ffc83d';x.lineWidth=1.2;x.strokeRect(x0+5.5,ya+1,w-6,Math.max(1,h-2))}
+   x.fillStyle=hexA(d>=0?up:dn,((sm?.3:.12)+(sm?.6:.5)*a).toFixed(2));x.fillRect(x0+pad,ya+.5,w-pad,Math.max(1,h-1));
+   if(k===pk){x.strokeStyle='#ffc83d';x.lineWidth=sm?1:1.2;x.strokeRect(x0+pad+.5,ya+.5,w-pad-1,Math.max(1,h-1))}
    if(txt&&h>=10){var fs=Math.min(11,h-1.5);x.font='600 '+fs+'px ui-monospace,Menlo,monospace';x.textBaseline='middle';var ym=ya+h/2;
     x.textAlign='right';x.fillStyle=m[0]>m[1]*1.5?'#ff8f8f':'rgba(232,236,223,.85)';x.fillText(fpV(m[0]),x0+5+(w-5)/2-5,ym);
     x.textAlign='center';x.fillStyle='rgba(232,236,223,.35)';x.fillText('×',x0+5+(w-5)/2,ym);
     x.textAlign='left';x.fillStyle=m[1]>m[0]*1.5?'#7ef0a5':'rgba(232,236,223,.85)';x.fillText(fpV(m[1]),x0+5+(w-5)/2+5,ym)}});
   /* chapda ingichka sham */
-  var r=C[c[0]];if(r){var o=+r[1],h2=+r[2],l2=+r[3],cl=+r[4],col=cl>=o?up:dn,yo=se.priceToCoordinate(o),yc=se.priceToCoordinate(cl),yh=se.priceToCoordinate(h2),yl=se.priceToCoordinate(l2);
+  var r=sm?null:C[c[0]];if(r){var o=+r[1],h2=+r[2],l2=+r[3],cl=+r[4],col=cl>=o?up:dn,yo=se.priceToCoordinate(o),yc=se.priceToCoordinate(cl),yh=se.priceToCoordinate(h2),yl=se.priceToCoordinate(l2);
    if(yo!=null&&yc!=null&&yh!=null&&yl!=null){x.fillStyle=col;x.fillRect(x0+2,yh,1,yl-yh);x.fillRect(x0+.5,Math.min(yo,yc),4,Math.max(1,Math.abs(yc-yo)))}}
   if(txt){x.font='700 10px sans-serif';x.textAlign='center';x.textBaseline='top';x.fillStyle=dl>=0?up:dn;x.fillText('Δ '+(dl>=0?'+':'−')+fpV(Math.abs(dl)),xx,yb+3);x.fillStyle='rgba(232,236,223,.55)';x.fillText(fpV(tot),xx,yb+15)}});
  x.textBaseline='alphabetic'}
