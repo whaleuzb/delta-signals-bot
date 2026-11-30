@@ -1129,7 +1129,15 @@ async def api_liqmap(request):
     per = _LQ_PER.get(tf)
     if not per or not re.fullmatch(r"[A-Z0-9]{2,20}USDT", sym):
         return web.json_response({"cols": [], "err": "tf"}, headers=NO_CACHE)
-    key = (sym, tf)
+    # 514: tanlangan leverage'lar (vaznlar qayta me'yorlanadi)
+    try:
+        lv = sorted({int(x) for x in (body.get("levs") or []) if int(x) in (10, 25, 50, 100)})
+    except (TypeError, ValueError):
+        lv = []
+    LEV = [(l, w) for l, w in _LQ_LEV if not lv or l in lv]
+    ws = sum(w for _l, w in LEV) or 1
+    LEV = [(l, w / ws) for l, w in LEV]
+    key = (sym, tf, tuple(l for l, _w in LEV))
     hit = _LQ_C.get(key)
     if hit and time.monotonic() - hit[0] < 90:
         return web.json_response(hit[1], headers=NO_CACHE)
@@ -1167,7 +1175,7 @@ async def api_liqmap(request):
             if d > 0:
                 br = max(0.05, min(0.95, (c.tb or c.volume / 2) / c.volume)) if c.volume else 0.5
                 px = c.close
-                for lev, w in _LQ_LEV:
+                for lev, w in LEV:
                     lp = px * (1 - 1 / lev + 0.004)
                     sp = px * (1 + 1 / lev - 0.004)
                     LG[int(lp // st)] = LG.get(int(lp // st), 0.0) + d * br * w
@@ -1199,10 +1207,10 @@ async def api_liqmap(request):
             snap = None
     live = None
     if snap:
-        live = [snap[0], snap[1], snap[2]]
+        live = [snap[0], snap[1], snap[2], snap[3]]
         cols.append(snap)
-    res = {"step": st, "cols": [[x[0], x[1], x[2]] for x in cols[-300:]], "live": live,
-           "lg": cols[-1][3] if cols else [], "per": per}
+    # 514: har ustun [vaqt, b0, jami, long] — mijoz long/short ni ajrata oladi (short = jami − long)
+    res = {"step": st, "cols": cols[-300:], "live": live, "per": per}
     if len(_LQ_C) > 100:
         _LQ_C.clear()
     _LQ_C[key] = (time.monotonic(), res)
