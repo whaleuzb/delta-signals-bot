@@ -2788,7 +2788,10 @@ function dcNeed(){var g=LW.g,k=alKey(g||{});if(!g||!k)return;var key=k.s+'|'+g.t
 function ofNeed(t){var g=LW.g;if(!g)return;var k=alKey(g);if(!k||k.m!='crypto'){LW.of=LW.of||{};LW.of[t]=[];return}var key=k.s+'|'+g.tf;LW.ofK=LW.ofK||{};if(LW.ofK[t]===key)return;LW.ofK[t]=key;
  api('orderflow',{kind:t,sym:k.s,tf:g.tf}).then(function(d){if(LW.ofK[t]!==key)return;LW.of=LW.of||{};LW.of[t]=d.d||[];if(d.err)LW.ofK[t]=null;indApply(true)}).catch(function(){LW.ofK[t]=null})}
 /* seriyalar va panellar joylashuvi */
-function indApply(full,c,rows){var ch=LW.ch,g=LW.g;if(!ch||!g)return;c=c||g.c||[];if(!rows)rows=c.map(function(x){return{time:Math.floor(x[0]/1000),open:+x[1],high:+x[2],low:+x[3],close:+x[4]}});
+/* 509: pastki panel indikatori YANGI yoqilganda panellar yashirin bo'lsa (ikki marta bosish bilan) — ochiladi, aks holda «ishlamayapti» ko'rinardi */
+function paneAuto(){var on=indList().filter(function(x){return x.on&&INDC[x.t]&&!INDC[x.t].ov}).map(function(x){return x.id}).sort().join(',');var pv=LW.pnOn;LW.pnOn=on;
+ if(pv==null||!paneHid())return;var nw=on.split(',').filter(function(id){return id&&(','+pv+',').indexOf(','+id+',')<0});if(nw.length){try{localStorage.setItem('tc_ph','0')}catch(e){}indLayout();toast(esc(stl('ph_shw')))}}
+function indApply(full,c,rows){try{paneAuto()}catch(e){}var ch=LW.ch,g=LW.g;if(!ch||!g)return;c=c||g.c||[];if(!rows)rows=c.map(function(x){return{time:Math.floor(x[0]/1000),open:+x[1],high:+x[2],low:+x[3],close:+x[4]}});
  if(rows.length&&LW.rlast){rows=rows.slice();var lr=rows[rows.length-1];rows[rows.length-1]={time:lr.time,open:lr.open,high:Math.max(lr.high,LW.rlast),low:Math.min(lr.low,LW.rlast),close:LW.rlast}}
  var tu=indTfU(g.tf),L=indList().filter(function(x){return x.on&&INDC[x.t]&&x.t!='vd'&&indTfOk(x,tu)}),key=JSON.stringify(L)+tu;
  if(LW.indKey!==key){(LW.indSer||[]).forEach(function(z){z.s.forEach(function(s){try{ch.removeSeries(s)}catch(e){}})});LW.indSer=[];LW.indKey=key;full=true;
@@ -2812,7 +2815,7 @@ function indApply(full,c,rows){var ch=LW.ch,g=LW.g;if(!ch||!g)return;c=c||g.c||[
  (LW.indSer||[]).forEach(function(z){if(z.x.t=='dc')dcNeed();if(INDC[z.x.t].of)ofNeed(z.x.t);if(z.x.t=='cmp')cmpNeed(z.x.p)});
  (LW.indSer||[]).forEach(function(z){var D=indCalc(z.x,c,rows);z.s.forEach(function(s,i){var d=D[i]||[];if(full)s.setData(d);else if(d.length){try{s.update(d[d.length-1])}catch(e){}}})})}
 function paneHid(){try{return localStorage.getItem('tc_ph')==='1'}catch(e){return false}}
-function paneTog(){var h=!paneHid();try{localStorage.setItem('tc_ph',h?'1':'0')}catch(e){}indLayout();haptic('success');var n=(LW.indSer||[]).filter(function(z){return!INDC[z.x.t].ov}).length+(lwVdOn()?1:0);if(n)toast(esc(stl(h?'ph_hid':'ph_shw')))}
+function paneTog(){var h=!paneHid();try{localStorage.setItem('tc_ph',h?'1':'0')}catch(e){}indLayout();try{ilgDraw()}catch(e){}haptic('success');var n=(LW.indSer||[]).filter(function(z){return!INDC[z.x.t].ov}).length+(lwVdOn()?1:0);if(n)toast(esc(stl(h?'ph_hid':'ph_shw')))}
 function indLayout(){var ch=LW.ch;if(!ch)return;var PH=paneHid();try{if(LW.vd)LW.vd.applyOptions({visible:!PH})}catch(e){}(LW.indSer||[]).forEach(function(z){if(!INDC[z.x.t].ov)z.s.forEach(function(s2){try{s2.applyOptions({visible:!PH})}catch(e){}})});
  if(PH){ch.priceScale('right').applyOptions({scaleMargins:{top:.1,bottom:.08}});return}var vd=lwVdOn(),O=(LW.indSer||[]).filter(function(z){return!INDC[z.x.t].ov}),n=O.length+(vd?1:0),hb=n?Math.min(.17,.5/n):0,b=.01;
  if(vd){try{ch.priceScale('vd').applyOptions({scaleMargins:{top:1-b-hb,bottom:b},visible:false})}catch(e){}b+=hb}
@@ -3262,11 +3265,11 @@ function ilgDraw(){var c=document.getElementById('lwfsc');if(!c||!LW.g)return;va
  if(!L.length){if(b)b.remove();return}
  if(!b){b=document.createElement('div');b.id='ilg';c.appendChild(b);b.addEventListener('click',function(e){var t=e.target.closest('[data-ia]');if(!t)return;e.stopPropagation();var a=t.getAttribute('data-ia'),id=t.getAttribute('data-id');
    if(a=='col'){try{localStorage.setItem('tc_ilgc',ilgCol()?'0':'1')}catch(x){}ilgDraw();return}
-   if(a=='eye'){var L2=indList();L2.forEach(function(z){if(z.id==id)z.on=z.on?0:1});ilgApply(L2);return}
+   if(a=='eye'){var L2=indList(),z1=L2.filter(function(z){return z.id==id})[0];if(z1&&z1.on&&!INDC[z1.t].ov&&paneHid()){try{localStorage.setItem('tc_ph','0')}catch(x){}indLayout();ilgDraw();return}L2.forEach(function(z){if(z.id==id)z.on=z.on?0:1});ilgApply(L2);return}
    if(a=='rm'){ilgApply(indList().filter(function(z){return z.id!=id}));return}
    if(a=='set'){var z0=indList().filter(function(z){return z.id==id})[0];if(z0&&z0.t=='sess')indSet0();else indDlg(id)}})}
- var col=ilgCol(),k=JSON.stringify(L.map(function(x){return[x.id,x.on,indName(x)]}))+col+gxL();if(b.getAttribute('data-k')===k)return;b.setAttribute('data-k',k);
- b.innerHTML=(col?'':L.map(function(x){return'<div class="ilr'+(x.on?'':' off')+'"><span class="iln">'+esc(indName(x))+'</span><span class="ilb"><i data-ia="eye" data-id="'+esc(x.id)+'" title="'+esc(['Ko\'rsatish/yashirish','Показать/скрыть','Show/hide'][gxL()])+'">'+(x.on?ILI.eye:ILI.eyx)+'</i><i data-ia="set" data-id="'+esc(x.id)+'" title="'+esc(stl('cs'))+'">'+ILI.set+'</i><i data-ia="rm" data-id="'+esc(x.id)+'" title="✕">'+ILI.x+'</i></span></div>'}).join(''))
+ var col=ilgCol(),k=JSON.stringify(L.map(function(x){return[x.id,x.on,indName(x)]}))+col+gxL()+paneHid();if(b.getAttribute('data-k')===k)return;b.setAttribute('data-k',k);
+ var ph=paneHid();b.innerHTML=(col?'':L.map(function(x){var hp=ph&&x.on&&!INDC[x.t].ov;return'<div class="ilr'+(x.on&&!hp?'':' off')+'"'+(hp?' title="'+esc(stl('ph_hid'))+'"':'')+'><span class="iln">'+esc(indName(x))+(hp?' ⤓':'')+'</span><span class="ilb"><i data-ia="eye" data-id="'+esc(x.id)+'" title="'+esc(['Ko\'rsatish/yashirish','Показать/скрыть','Show/hide'][gxL()])+'">'+(x.on?ILI.eye:ILI.eyx)+'</i><i data-ia="set" data-id="'+esc(x.id)+'" title="'+esc(stl('cs'))+'">'+ILI.set+'</i><i data-ia="rm" data-id="'+esc(x.id)+'" title="✕">'+ILI.x+'</i></span></div>'}).join(''))
   +'<div class="ilr ilc" data-ia="col" title="'+esc(col?L.length+' ind':'')+'"><i style="transform:rotate('+(col?180:0)+'deg)">'+ILI.up+'</i>'+(col?'<span class="iln" style="opacity:.6">'+L.filter(function(x){return x.on}).length+'/'+L.length+'</span>':'')+'</div>'}
 function ilgApply(L){indLSave(L);indApply(true);try{lwVdRefresh()}catch(e){}indLayout();indChip();LW.dsig='';haptic('success');ilgDraw()}
 function lwLeg(pr){if(DESK)bsbDraw();ilgDraw();var o=document.getElementById('lwfso');if(!o||!LW.g)return;var c=LW.g.c||[];if(!c.length){o.innerHTML='';return}
