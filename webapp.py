@@ -783,12 +783,12 @@ async def _depth_fetch(sym: str) -> list | None:
         if url:
             import httpx
             async with httpx.AsyncClient(timeout=20) as c:
-                r = await c.post(f"{url}/mkt", json={"kind": "depth", "sym": sym, "period": ""},
+                r = await c.post(f"{url}/mkt", json={"kind": "depth", "sym": sym, "period": "big"},
                                  headers={"X-Relay-Token": os.getenv("RELAY_TOKEN", "")})
             r.raise_for_status()
             return r.json().get("d")
         import cexrelay
-        return await cexrelay.mkt_fetch("depth", sym, "")
+        return await cexrelay.mkt_fetch("depth", sym, "big")
     except Exception as e:
         log.info("Depth olinmadi (%s): %s", sym, type(e).__name__)
         return None
@@ -944,9 +944,9 @@ async def _hm_snap(sym: str) -> None:
     if h is None:
         h = _HM[sym] = {"step": _nice(mid * 0.0005), "S": deque(maxlen=1440), "at": 0.0}
     st = h["step"]
-    lo, hi = mid * 0.97, mid * 1.03
+    lo, hi = mid * 0.92, mid * 1.08                 # 510: ±8% (chuqur book bilan)
     b0, b1 = int(lo // st), int(hi // st)
-    if b1 - b0 > 600:
+    if b1 - b0 > 800:
         return
     v = array.array("f", bytes(4 * (b1 - b0 + 1)))
     for p_, q_, _s in d:

@@ -134,13 +134,33 @@ async def mkt_fetch(kind: str, sym: str, period: str) -> list:
         # 434: order book (spot, 1000 daraja) — grafikdagi «devorlar» uchun
         if not re.fullmatch(r"[A-Z0-9]{2,20}USDT", sym):
             raise ValueError("bad")
+        # 510: period="big" — heatmap uchun chuqurroq: spot 5000 daraja + USDⓈ-M futures 1000 daraja (bir narxda qo'shiladi)
+        big = period == "big"
         async with httpx.AsyncClient(timeout=15) as c:
-            r = await c.get("https://api.binance.com/api/v3/depth", params={"symbol": sym, "limit": 1000})
-        if r.status_code == 400:
+            r = await c.get("https://api.binance.com/api/v3/depth", params={"symbol": sym, "limit": 5000 if big else 1000})
+            rf = None
+            if big:
+                try:
+                    rf = await c.get("https://fapi.binance.com/fapi/v1/depth", params={"symbol": sym, "limit": 1000})
+                except httpx.HTTPError:
+                    rf = None
+        if r.status_code == 400 and not (rf is not None and rf.status_code == 200):
             return []
-        r.raise_for_status()
-        j = r.json() or {}
-        return [[float(p), float(q), 1] for p, q in j.get("bids") or []] + [[float(p), float(q), -1] for p, q in j.get("asks") or []]
+        books = [r.json() or {}] if r.status_code == 200 else []
+        if r.status_code not in (200, 400):
+            r.raise_for_status()
+        if rf is not None and rf.status_code == 200:
+            books.append(rf.json() or {})
+        if len(books) == 1:
+            j = books[0]
+            return [[float(p), float(q), 1] for p, q in j.get("bids") or []] + [[float(p), float(q), -1] for p, q in j.get("asks") or []]
+        agg: dict = {}
+        for j in books:
+            for side, sg in (("bids", 1), ("asks", -1)):
+                for p, q in j.get(side) or []:
+                    k = (float(p), sg)
+                    agg[k] = agg.get(k, 0.0) + float(q)
+        return [[p, q, sg] for (p, sg), q in agg.items()]
     if kind not in _MKT or not re.fullmatch(r"[A-Z0-9]{2,20}USDT", sym) or (kind != "fund" and period not in _MKT_P):
         raise ValueError("bad")
     q = {"symbol": sym, "limit": 1000} if kind == "fund" else {"symbol": sym, "period": period, "limit": 500}
