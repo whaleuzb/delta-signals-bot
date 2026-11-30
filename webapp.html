@@ -580,6 +580,14 @@ html.lwfs-on,html.lwfs-on body{overflow:hidden}html.lwfs-on #sheet{z-index:520}h
 /* 498: tizim ikonkalari */
 .pi{display:inline-block;vertical-align:-3px;flex:none}
 #lwwl .wla input{padding-left:26px!important;background:rgba(255,255,255,.06) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23e8ecdf' stroke-opacity='.55' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cpath d='m20 20-4.2-4.2'/%3E%3C/svg%3E") no-repeat 8px center!important}
+/* 506: indikatorlar legendasi */
+#lwfsc>#ilg{position:absolute;left:8px;top:6px;z-index:7;display:flex;flex-direction:column;gap:1px;font-size:12px;max-width:60%}html.dwide #lwfsc>#ilg{left:10px;top:72px}
+#ilg .ilr{display:flex;align-items:center;gap:6px;padding:1px 6px 1px 4px;border-radius:5px;color:#e8ecdf;cursor:default;min-height:22px;width:max-content;max-width:100%}
+#ilg .ilr.off .iln{color:rgba(232,236,223,.42)}#ilg .iln{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 0 4px rgba(0,0,0,.9)}
+#ilg .ilb{display:none;gap:2px}#ilg .ilr:hover{background:rgba(20,21,18,.85);box-shadow:0 0 0 1px rgba(255,255,255,.1)}#ilg .ilr:hover .ilb,#ilg .ilr.off .ilb{display:flex}
+#ilg .ilb i,#ilg .ilc>i{width:22px;height:22px;display:grid;place-items:center;border-radius:5px;cursor:pointer;color:rgba(232,236,223,.75);font-style:normal}#ilg .ilb i:hover,#ilg .ilc>i:hover{background:rgba(255,255,255,.1);color:#fff}
+#ilg .ilc{cursor:pointer;padding-left:2px}#ilg .ilc>i{border:1px solid rgba(255,255,255,.14);background:rgba(20,21,18,.75)}
+@media (hover:none){#ilg .ilb{display:flex}}
 </style></head><body>
 <canvas id="bg"></canvas><div class="neb a"></div><div class="neb b"></div><div class="neb c"></div><div class="grain"></div>
 <i class="streak s1"></i><i class="streak s2"></i><i class="streak s3"></i>
@@ -2862,7 +2870,7 @@ function indAct(el){var W=SET&&SET.W;if(!W||!W.L)return;var a=el.getAttribute('d
  if(a=='open'&&W.L[i]&&W.L[i].t!='sess'){var id=W.L[i].id;indLSave(W.L);SET.cancel=null;indApply(true);lwVdRefresh();indLayout();indChip();indDlg(id);return}
  if(a=='add'){var t=el.getAttribute('data-it'),x={id:t=='vd'?'vd':t+Date.now().toString(36),t:t,on:1,p:indLastP(t)};W.L.push(x);W.op=x.id}
  else if(a=='open'){var id=W.L[i]&&W.L[i].id;W.op=W.op===id?null:id}else if(a=='del')W.L.splice(i,1);SET.ap(W);setDraw()}
-function indChip(){var on=indList().some(function(x){return x.on});[].forEach.call(document.querySelectorAll('.lwtb [data-t=ind]'),function(b){b.classList.toggle('on',on)})}
+function indChip(){try{ilgDraw()}catch(e){}var on=indList().some(function(x){return x.on});[].forEach.call(document.querySelectorAll('.lwtb [data-t=ind]'),function(b){b.classList.toggle('on',on)})}
 function lwVdRefresh(){var g=LW.g;if(!g||!LW.vd)return;lwVdSet(g.c||[],(g.c||[]).map(function(x){return{time:Math.floor(x[0]/1000),open:+x[1],high:+x[2],low:+x[3],close:+x[4]}}),true)}
 /* tanlangan chizma ustidagi kichik panel (TradingView kabi): ⚙ · 🔒 · nusxa · 🗑 */
 var MTI={set:'<svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8" cy="8" r="2.2"/><path d="M8 1.8v1.6M8 12.6v1.6M1.8 8h1.6M12.6 8h1.6M3.6 3.6l1.1 1.1M11.3 11.3l1.1 1.1M3.6 12.4l1.1-1.1M11.3 4.7l1.1-1.1"/></svg>',
@@ -3212,7 +3220,25 @@ function lwFsCtl(){var f=document.getElementById('lwfsf');if(!f)return;var c=doc
  if(f.getAttribute('data-k')===key){var tmp=document.createElement('div');tmp.innerHTML=h;var A=tmp.querySelectorAll('.k,.v'),B=f.querySelectorAll('.k,.v');for(var q=0;q<A.length&&q<B.length;q++)if(B[q].innerHTML!==A[q].innerHTML)B[q].innerHTML=A[q].innerHTML}
  else{f.innerHTML=h;f.setAttribute('data-k',key)}f.style.display=h.replace(/<[^>]*>/g,'').trim()||/<button/.test(h)?'':'none'}
 /* OHLC qatori (TradingView kabi): kursor/barmoq ostidagi sham, bo'lmasa oxirgisi */
-function lwLeg(pr){if(DESK)bsbDraw();var o=document.getElementById('lwfso');if(!o||!LW.g)return;var c=LW.g.c||[];if(!c.length){o.innerHTML='';return}
+/* 506: indikatorlar legendasi (TradingView kabi) — SELL/BUY ostida: nom; ustiga borganda ko'z (yashirish), ⚙ (sozlamalar), ✕; pastda ^ — yig'ish */
+var ILI={eye:'<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg>',
+ eyx:'<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 3l18 18M10.6 6A9 9 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a16 16 0 0 1-2.8 3.5M6.6 7.6A16 16 0 0 0 2.5 12S6 18.5 12 18.5a9 9 0 0 0 4-.9"/></svg>',
+ set:'<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
+ x:'<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>',
+ up:'<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 15 6-6 6 6"/></svg>'};
+function ilgCol(){try{return localStorage.getItem('tc_ilgc')==='1'}catch(e){return false}}
+function ilgDraw(){var c=document.getElementById('lwfsc');if(!c||!LW.g)return;var L=indList().filter(function(x){return INDC[x.t]}),b=document.getElementById('ilg');
+ if(!L.length){if(b)b.remove();return}
+ if(!b){b=document.createElement('div');b.id='ilg';c.appendChild(b);b.addEventListener('click',function(e){var t=e.target.closest('[data-ia]');if(!t)return;e.stopPropagation();var a=t.getAttribute('data-ia'),id=t.getAttribute('data-id');
+   if(a=='col'){try{localStorage.setItem('tc_ilgc',ilgCol()?'0':'1')}catch(x){}ilgDraw();return}
+   if(a=='eye'){var L2=indList();L2.forEach(function(z){if(z.id==id)z.on=z.on?0:1});ilgApply(L2);return}
+   if(a=='rm'){ilgApply(indList().filter(function(z){return z.id!=id}));return}
+   if(a=='set'){var z0=indList().filter(function(z){return z.id==id})[0];if(z0&&z0.t=='sess')indSet0();else indDlg(id)}})}
+ var col=ilgCol(),k=JSON.stringify(L.map(function(x){return[x.id,x.on,indName(x)]}))+col+gxL();if(b.getAttribute('data-k')===k)return;b.setAttribute('data-k',k);
+ b.innerHTML=(col?'':L.map(function(x){return'<div class="ilr'+(x.on?'':' off')+'"><span class="iln">'+esc(indName(x))+'</span><span class="ilb"><i data-ia="eye" data-id="'+esc(x.id)+'" title="'+esc(['Ko\'rsatish/yashirish','Показать/скрыть','Show/hide'][gxL()])+'">'+(x.on?ILI.eye:ILI.eyx)+'</i><i data-ia="set" data-id="'+esc(x.id)+'" title="'+esc(stl('cs'))+'">'+ILI.set+'</i><i data-ia="rm" data-id="'+esc(x.id)+'" title="✕">'+ILI.x+'</i></span></div>'}).join(''))
+  +'<div class="ilr ilc" data-ia="col" title="'+esc(col?L.length+' ind':'')+'"><i style="transform:rotate('+(col?180:0)+'deg)">'+ILI.up+'</i>'+(col?'<span class="iln" style="opacity:.6">'+L.filter(function(x){return x.on}).length+'/'+L.length+'</span>':'')+'</div>'}
+function ilgApply(L){indLSave(L);indApply(true);try{lwVdRefresh()}catch(e){}indLayout();indChip();LW.dsig='';haptic('success');ilgDraw()}
+function lwLeg(pr){if(DESK)bsbDraw();ilgDraw();var o=document.getElementById('lwfso');if(!o||!LW.g)return;var c=LW.g.c||[];if(!c.length){o.innerHTML='';return}
  var k=c.length-1;if(pr&&pr.time!=null&&LW.rt){var t=pr.time,lo=0,hi=LW.rt.length-1;while(lo<hi){var m=(lo+hi+1)>>1;if(LW.rt[m]<=t)lo=m;else hi=m-1}k=lo}
  var x=c[k],op=+x[1],hh=+x[2],ll=+x[3],cl=k==c.length-1&&LW.rlast?LW.rlast:+x[4],ch=op?(cl-op)/op*100:0,col=cl>=op?'#c2f23a':'#ff5c5c',v=+x[5]||0;
  var dl=x[6]!=null&&v>0?2*x[6]-v:null;
