@@ -1602,10 +1602,14 @@ function lwMount(g){var host=document.getElementById('tlw');if(!host)return;if(L
   ch.timeScale().subscribeVisibleLogicalRangeChange(function(r){if(r&&LW.g===g&&!LW.busy&&LW.n){
    /* 377: grafik ichidagi "↶" — har surish/kattalashtirish seriyasidan oldingi ko'rinish yoziladi (700 ms jimlik = yangi qadam) */
    if(Date.now()>(LW.qu||0)&&!LW.vrT&&g.vr)lwUndoPush(g);clearTimeout(LW.vrT);LW.vrT=setTimeout(function(){LW.vrT=0},700);
-   g.vr={span:r.to-r.from,right:LW.n-1-r.to};if(r.from<40)termHist(g)}});
+   g.vr={span:r.to-r.from,right:LW.n-1-r.to};if(r.from<40)termHist(g);
+   /* 504: ekranda birorta sham qolmasa (ikki barmoq bilan yaqinlashtirganda iOS'da kelajakka surilib ketardi) — 350 ms dan keyin oxirgi shamlarga qaytadi, kattalashtirish saqlanadi */
+   clearTimeout(LW.fgT);if(r.from>LW.n-1||r.to<0){LW.fgT=setTimeout(function(){var ts=ch.timeScale(),r2=ts.getVisibleLogicalRange();if(LW.g!==g||!r2||(r2.from<=LW.n-1&&r2.to>=0))return;var sp=r2.to-r2.from;ts.setVisibleLogicalRange({from:LW.n-1-sp*.8,to:LW.n-1+sp*.2})},700)}}});
   (function loop(){if(LW.g!==g)return;lwPos();drDraw();lwCt();requestAnimationFrame(loop)})()}
  host.appendChild(LW.el);lwData(g);lwLines(true);drTb();if(LW.fs)lwFsHdr();lwLeg(null)}
 function lwData(g){var c=g.c||[],se=LW.se;if(!se)return;var i=termItem();if(g.rp){var rt=g.rp.t*1000;c=c.filter(function(x){return x[0]<=rt})}
+ /* 504: vaqt bo'yicha qat'iy o'sish shart — tarix/jonli birlashishda takror yoki tartibsiz sham qolsa setData xato beradi va grafik bo'shab qolardi */
+ for(var q=0;q<c.length;q++)if(!c[q]||!isFinite(+c[q][1])||!isFinite(+c[q][2])||!isFinite(+c[q][3])||!isFinite(+c[q][4])||q&&!(c[q][0]>c[q-1][0])){var M9={};c.forEach(function(x){if(x&&isFinite(+x[0])&&isFinite(+x[1])&&isFinite(+x[2])&&isFinite(+x[3])&&isFinite(+x[4]))M9[x[0]]=x});c=Object.keys(M9).map(Number).sort(function(a,b){return a-b}).map(function(k){return M9[k]});if(!g.rp)g.c=c;break}
  var dk=(g.tf||'')+'|'+(g.view||i&&i.symbol)+'|'+c.length+'|'+(c.length?c[0][0]:0);
  var rows=c.map(function(x){return{time:Math.floor(x[0]/1000),open:+x[1],high:+x[2],low:+x[3],close:+x[4]}});
  /* 401: jonli narx faqat joriy shamga (oxirgi sham eski bo'lsa — soxta ulkan sham chizilardi) */
