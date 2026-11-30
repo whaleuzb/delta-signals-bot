@@ -778,11 +778,11 @@ def _nice(x: float) -> float:
     return 10 * e
 
 
-async def _depth_fetch(sym: str, step: float = 0.0) -> list | None:
+async def _depth_fetch(sym: str, step: float = 0.0, lite: bool = False) -> list | None:
     """512: keng order book (relay `depthw`: Binance spot+futures, OKX, Coinbase; `step` bo'yicha yig'ilgan, ±15%).
     Relay eski bo'lsa yoki bo'sh qaytsa — Binance spot 5000 + futures 1000 (`depth` big)."""
     url = os.getenv("CEX_RELAY_URL", "").rstrip("/")
-    for kind, per in (("depthw", f"{step:.10g}"), ("depth", "big")):
+    for kind, per in ((("depthw", f"{step:.10g}|lite"),) if lite else (("depthw", f"{step:.10g}"), ("depth", "big"))):
         try:
             if url:
                 import httpx
@@ -1095,6 +1095,104 @@ async def _dh_load(sym: str, since: int, until: int) -> list:
         _DH_C.clear()
     _DH_C[key] = (time.monotonic(), out)
     return out
+
+
+# 523: top-100 coin (CoinGecko reytingi, stablecoinlarsiz) order book'i fonda har 5 daqiqada (yengil book) yoziladi —
+# xotirada saqlanmaydi, 15 daqiqalik yig'indi to'g'ridan-to'g'ri dom_hist ga. Ochilgan (daqiqalik yozilayotgan) coinlar o'tkazib yuboriladi.
+_BG = {"syms": [], "at": 0.0, "acc": {}, "st": {}, "bad": {}}
+_BG_STABLE = {"USDT", "USDC", "DAI", "FDUSD", "TUSD", "USDE", "USDS", "PYUSD", "USDD", "BUSD", "USD1", "RLUSD", "USDX", "SUSDE",
+              "USDTB", "USDF", "USDG", "EURC", "XAUT", "PAXG", "BSC-USD", "WBTC", "WETH", "STETH", "WSTETH", "WEETH", "CBBTC", "BTCB",
+              "WBETH", "RETH", "METH", "LBTC", "SOLVBTC", "JITOSOL", "MSOL", "BNSOL", "WBNB", "TBTC", "LSETH", "EZETH", "RSETH", "OSETH"}
+
+
+async def _bg_syms() -> list:
+    if _CGM["r"] is None or time.time() - _CGM["at"] > 86400:
+        try:
+            await _cg_refresh()
+        except Exception:
+            log.info("Top-100 ro'yxati yangilanmadi", exc_info=True)
+    out: list = []
+    for x in sorted((x for x in (_CGM["r"] or []) if x[0]), key=lambda x: x[0]):
+        b = str(x[1] or "").upper()
+        if not re.fullmatch(r"[A-Z0-9]{2,15}", b) or b in _BG_STABLE:
+            continue
+        sy = b + "USDT"
+        if sy not in out:
+            out.append(sy)
+        if len(out) >= 100:
+            break
+    return out
+
+
+async def _bg_flush(sym: str, a: dict) -> None:
+    import zlib
+    if not a["n"] or not a["m"]:
+        return
+    mean, big = _dom_pick({k: x / a["n"] for k, x in a["m"].items()}, 400)
+    if not big:
+        return
+    blob = zlib.compress(json.dumps({"m": mean, "b": big}, separators=(",", ":")).encode())
+    async with db.pool().acquire() as c:
+        await c.execute("INSERT INTO dom_hist (sym, ts, st, d) VALUES ($1,$2,$3,$4) ON CONFLICT DO NOTHING", sym, a["q"], a["st"], blob)
+
+
+async def _bg_snap(sym: str, q: int) -> None:
+    st0 = _BG["st"].get(sym, 0.0)
+    d = await _depth_fetch(sym, st0, lite=True)
+    if not d:
+        _BG["bad"][sym] = time.time()
+        return
+    bids = [r_[0] for r_ in d if r_[2] > 0]
+    asks = [r_[0] for r_ in d if r_[2] < 0]
+    if not bids or not asks:
+        return
+    mid = (max(bids) + min(asks)) / 2
+    st = _BG["st"].setdefault(sym, _nice(mid * 0.0005))
+    a = _BG["acc"].get(sym)
+    if a is None or a["q"] != q:
+        a = _BG["acc"][sym] = {"q": q, "st": st, "m": {}, "n": 0}
+    m = a["m"]
+    for p_, q_, _s in d:
+        if mid * 0.85 <= p_ <= mid * 1.15:
+            k = int(p_ // st)
+            m[k] = m.get(k, 0.0) + p_ * q_
+    a["n"] += 1
+
+
+async def dom_bg_loop(_app=None):
+    async def run():
+        await asyncio.sleep(90)
+        while True:
+            t0 = time.time()
+            try:
+                if not _BG["syms"] or time.time() - _BG["at"] > 6 * 3600:
+                    _BG["syms"] = await _bg_syms() or _BG["syms"]
+                    _BG["at"] = time.time()
+                now = int(time.time() * 1000)
+                q = now - now % 900_000
+                for sym, a in list(_BG["acc"].items()):
+                    if a["q"] < q:
+                        _BG["acc"].pop(sym, None)
+                        try:
+                            await _bg_flush(sym, a)
+                        except Exception:
+                            log.info("dom_hist (fon) yozilmadi (%s)", sym, exc_info=True)
+                sem = asyncio.Semaphore(4)
+
+                async def one(sy):
+                    async with sem:
+                        try:
+                            await _bg_snap(sy, q)
+                        except Exception:
+                            log.info("Fon order book olinmadi (%s)", sy, exc_info=True)
+                hot = {s for s, h in _HM.items() if s in _HM_ALWAYS or t0 - h["at"] < 24 * 3600}
+                todo = [s for s in _BG["syms"] if s not in hot and time.time() - _BG["bad"].get(s, 0) > 86400]
+                await asyncio.gather(*[one(s) for s in todo])
+                log.info("DOM fon yozuvi: %s ta coin, %.0f s", len(todo), time.time() - t0)
+            except Exception:
+                log.info("DOM fon yozuvi", exc_info=True)
+            await asyncio.sleep(max(30.0, 300 - (time.time() - t0)))
+    asyncio.get_running_loop().create_task(run())
 
 
 async def _hm_loop() -> None:

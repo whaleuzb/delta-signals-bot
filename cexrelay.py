@@ -127,16 +127,18 @@ _MKT = {"oi": "/futures/data/openInterestHist", "ls": "/futures/data/globalLongS
 _MKT_P = {"5m", "15m", "30m", "1h", "2h", "4h", "6h", "12h", "1d"}
 
 
-async def depth_wide(sym: str, step: float) -> list:
+async def depth_wide(sym: str, step: float, lite: bool = False) -> list:
     """512: keng order book — Binance spot (5000) + Binance USDⓈ-M futures (1000) + OKX spot (books-full 5000) +
     Coinbase (level2, to'liq; BASE-USD). `step` narx qadamiga yig'iladi, joriy narxdan ±15%: [[bin o'rtasi, base hajm, 1/-1], ...]."""
     import asyncio
     import math
     import httpx
     base = sym[:-4]
-    srcs = [("https://api.binance.com/api/v3/depth", {"symbol": sym, "limit": 5000}, "bn"),
+    # 523: lite — fonda 100 ta coin yozish uchun yengil (Binance og'irligi 250 → 50; OKX 400 qator)
+    srcs = [("https://api.binance.com/api/v3/depth", {"symbol": sym, "limit": 1000 if lite else 5000}, "bn"),
             ("https://fapi.binance.com/fapi/v1/depth", {"symbol": sym, "limit": 1000}, "bn"),
-            ("https://www.okx.com/api/v5/market/books-full", {"instId": f"{base}-USDT", "sz": 5000}, "okx"),
+            ("https://www.okx.com/api/v5/market/books" if lite else "https://www.okx.com/api/v5/market/books-full",
+             {"instId": f"{base}-USDT", "sz": 400 if lite else 5000}, "okx"),
             (f"https://api.exchange.coinbase.com/products/{base}-USD/book", {"level": 2}, "cb")]
     async with httpx.AsyncClient(timeout=15, headers={"User-Agent": "tc-relay"}) as c:
         async def one(u, q, kind):
@@ -182,11 +184,12 @@ async def mkt_fetch(kind: str, sym: str, period: str) -> list:
     if kind == "depthw":
         if not re.fullmatch(r"[A-Z0-9]{2,20}USDT", sym):
             raise ValueError("bad")
+        ps = str(period or "").split("|")
         try:
-            st = float(period or 0)
+            st = float(ps[0] or 0)
         except ValueError:
             st = 0.0
-        return await depth_wide(sym, st)
+        return await depth_wide(sym, st, lite=len(ps) > 1 and ps[1] == "lite")
     if kind == "depth":
         # 434: order book (spot, 1000 daraja) — grafikdagi «devorlar» uchun
         if not re.fullmatch(r"[A-Z0-9]{2,20}USDT", sym):
