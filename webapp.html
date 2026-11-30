@@ -582,6 +582,11 @@ html.lwfs-on,html.lwfs-on body{overflow:hidden}html.lwfs-on #sheet{z-index:520}h
 #lwwl .wla input{padding-left:26px!important;background:rgba(255,255,255,.06) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23e8ecdf' stroke-opacity='.55' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cpath d='m20 20-4.2-4.2'/%3E%3C/svg%3E") no-repeat 8px center!important}
 /* 506: indikatorlar legendasi */
 /* MUHIM: #lwfsc>div{inset:0} qoidasi bor — inset:auto bo'lmasa quti butun grafikni yopib, sichqoncha/barmoq hodisalarini ushlab qolardi (505b) */
+#prow{position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:16px}
+#prow .pwb{background:#121314;border:1px solid rgba(232,236,223,.14);border-radius:14px;max-width:380px;width:100%;padding:16px;color:#e8ecdf;font-size:13.5px}
+#prow .pwh{display:flex;justify-content:space-between;align-items:center;font-size:16px;margin-bottom:8px}#prow .pwh span{cursor:pointer;opacity:.6;padding:4px}
+#prow .pwm{opacity:.85;margin-bottom:8px}#prow ul{margin:0 0 10px;padding-left:18px;line-height:1.7}#prow .pwd{font-size:12.5px;opacity:.7;margin-bottom:10px}
+#prow .pwa{display:flex;gap:8px}#prow .pwa .btn{flex:1;margin:0}#prow .pwc{background:none;border:0;color:#e8ecdf;opacity:.55;font-size:12px;margin-top:10px;width:100%;cursor:pointer}
 #lwfsc>#tns{position:absolute;inset:auto!important;top:34px!important;height:auto!important;max-height:62%;overflow:hidden;z-index:6;pointer-events:none;background:rgba(14,15,16,.9);border:1px solid rgba(232,236,223,.12);border-radius:6px;font:500 10.5px/1.5 ui-monospace,Menlo,monospace;color:#d9ddd2}
 #tns .tnh{display:flex;flex-direction:column;padding:5px 7px 4px;border-bottom:1px solid rgba(232,236,223,.1)}#tns .tnh span{opacity:.55;font-size:9.5px}
 #tns .tne{padding:8px 7px;opacity:.55}
@@ -1774,7 +1779,7 @@ function ssDraw(keep){var l=document.getElementById('ssl'),m=document.getElement
  if(keep){var o=l.querySelector('.ssr.on');if(o)o.scrollIntoView({block:'nearest'})}
  clearTimeout(SS.pt);var need=R.slice(0,14).map(function(r){return r[0]}).filter(function(x){return!P[x]});if(need.length)SS.pt=setTimeout(function(){api('tickers',{syms:need}).then(function(d){LW.wlp=Object.assign(LW.wlp||{},d.t||{});ssDraw()}).catch(function(){})},350)}
 function ssPick(s){s=wlBase(s);if(!s)return;var rc=ssRec().filter(function(x){return x!==s});rc.unshift(s);try{localStorage.setItem('tc_ssr',JSON.stringify(rc.slice(0,8)))}catch(e){}ssClose();if(SS.cmp){ssCmp(s);return}wlGo(s)}
-function ssCmp(s){ssClose();var L=indList();L.push({id:'c'+Date.now().toString(36),t:'cmp',on:1,p:Object.assign(indDefP('cmp'),{sym:s})});indLSave(L);indApply(true);lwVdRefresh();indLayout();indChip();toast('⇄ '+esc(s))}
+function ssCmp(s){ssClose();var L=indList();if(!proIndOk(L))return;L.push({id:'c'+Date.now().toString(36),t:'cmp',on:1,p:Object.assign(indDefP('cmp'),{sym:s})});indLSave(L);indApply(true);lwVdRefresh();indLayout();indChip();toast('⇄ '+esc(s))}
 /* grafikda harf yozilsa — qidiruv oynasi shu harf bilan ochiladi */
 document.addEventListener('keydown',function(e){if(!dw()||!LW.fs||!LW.g||e.ctrlKey||e.metaKey||e.altKey||e.shiftKey)return;var a=document.activeElement;if(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)||a&&a.isContentEditable)return;
  if(document.getElementById('ssm')||document.getElementById('lwset')||document.getElementById('dsh')||document.getElementById('brk')||document.getElementById('ibm'))return;if(/^[a-zA-Z0-9]$/.test(e.key)){e.preventDefault();ssOpen(e.key.toUpperCase())}});
@@ -2010,8 +2015,11 @@ function domPaint(x,P,p){var D=LW.hmD,se=LW.se;if(!se)return;var L=gxL();try{wal
    if(!HMV&&hy>=9){var t=lbl(l),tw=x.measureText(t).width,lx0=lastX[l[0]];if((tw+6<=w||lx0==null||c.xa-lx0>=tw+26)&&c.xa+tw+3<P.w){TX.push([t,c.xa+3,Y[0]+Y[1]/2+.5,tw+6>w]);lastX[l[0]]=c.xa}}})});
  TX.forEach(function(q){if(q[3]){x.lineWidth=3;x.strokeStyle='rgba(11,11,12,.85)';x.strokeText(q[0],q[1],q[2])}x.fillStyle='#f2f4ee';x.fillText(q[0],q[1],q[2])});
  /* yozuv boshlangan joy */
- if(D.since){var xs=drX(D.since/1000);if(xs!=null&&ofVis(D.since/1000)&&xs>4&&xs<P.w-40){x.strokeStyle='rgba(232,236,223,.22)';x.setLineDash([3,4]);x.lineWidth=1;x.beginPath();x.moveTo(xs-bs/2,0);x.lineTo(xs-bs/2,P.h);x.stroke();x.setLineDash([]);
+ if(D.since&&!(D.lim&&!isPro()&&D.since<D.lim+86400000)){var xs=drX(D.since/1000);if(xs!=null&&ofVis(D.since/1000)&&xs>4&&xs<P.w-40){x.strokeStyle='rgba(232,236,223,.22)';x.setLineDash([3,4]);x.lineWidth=1;x.beginPath();x.moveTo(xs-bs/2,0);x.lineTo(xs-bs/2,P.h);x.stroke();x.setLineDash([]);
   x.font='600 9.5px sans-serif';x.textAlign='left';x.fillStyle='rgba(232,236,223,.5)';x.fillText(['DOM yozuvi shu yerdan','Запись стакана отсюда','DOM recording starts'][L],xs-bs/2+4,P.h-64)}}
+ /* 529: bepul tarifda 5 kundan eski tarix yo'q — o'sha qism xira, yozuv bilan */
+ if(D.lim&&!isPro()){var xlm=drX(D.lim/1000);if(xlm!=null&&ofVis(D.lim/1000,3)&&xlm>20){x.fillStyle='rgba(232,236,223,.035)';x.fillRect(0,0,xlm,P.h);x.strokeStyle='rgba(232,236,223,.25)';x.setLineDash([4,4]);x.beginPath();x.moveTo(xlm,0);x.lineTo(xlm,P.h);x.stroke();x.setLineDash([]);
+  x.font='600 10.5px sans-serif';x.textAlign='right';x.fillStyle='rgba(232,236,223,.6)';x.fillText(['DOM tarixi '+(S.domDays||5)+' kundan eski — Pro','История DOM старше '+(S.domDays||5)+' дн. — Pro','DOM history older than '+(S.domDays||5)+' days — Pro'][L],xlm-6,P.h-64)}}
  /* heat rejimi: o'ng chetda joriy DOM ustuni */
  var bw=Math.max(40,P.w*(dw()?.16:.26)),used=[];
  LV.forEach(function(l){var Y=yOf(l[0]);if(!Y||Y[0]>P.h||Y[0]+Y[1]<0)return;var y=Y[0]+Y[1]/2,th=Math.max(5,Math.min(13,Y[1])),r=Math.min(1,l[1]/mx),w=Math.max(18,bw*Math.sqrt(r)),xe=P.w-2,x0=xe-w;
@@ -2993,7 +3001,7 @@ function ibClick(e){var x;if(e.target.closest('[data-ix]')){ibClose();return}
  if((x=e.target.closest('[data-id2]'))){var id2=x.getAttribute('data-id2');L=L.filter(function(z){return z.id!=id2});upd();return}
  if((x=e.target.closest('[data-is]'))){var id3=x.getAttribute('data-is'),z0=L.filter(function(z){return z.id==id3})[0];ibClose();if(z0&&z0.t=='sess')indSet0();else indDlg(id3);return}
  if((x=e.target.closest('[data-it2]'))){var v=(tplAll().inds||{})[x.getAttribute('data-it2')];if(v){L=JSON.parse(JSON.stringify(v));upd();toast('✓ '+esc(x.getAttribute('data-it2')))}return}
- if((x=e.target.closest('[data-ia2]'))){var t2=x.getAttribute('data-ia2');if(t2=='vd'&&L.some(function(z){return z.t=='vd'})){L.forEach(function(z){if(z.t=='vd')z.on=1})}else L.push({id:t2=='vd'?'vd':t2+Date.now().toString(36),t:t2,on:1,p:indLastP(t2)});upd();toast('✓ '+esc((IBN[t2]||INDC[t2].n)+' '+ibT('add')));x.classList.add('flash')}}
+ if((x=e.target.closest('[data-ia2]'))){var t2=x.getAttribute('data-ia2');if(t2=='vd'&&L.some(function(z){return z.t=='vd'})){L.forEach(function(z){if(z.t=='vd')z.on=1})}else{if(!proIndOk(L))return;L.push({id:t2=='vd'?'vd':t2+Date.now().toString(36),t:t2,on:1,p:indLastP(t2)})}upd();toast('✓ '+esc((IBN[t2]||INDC[t2].n)+' '+ibT('add')));x.classList.add('flash')}}
 function indSet0(){var W={L:JSON.parse(JSON.stringify(indList())),op:null},o0=JSON.stringify(W.L);
  var tabs=[{n:stl('ind'),f:function(W){var h='<div class="ich">'+Object.keys(INDC).filter(function(t){return t!='hm'&&(t!='vd'||!W.L.some(function(x){return x.t=='vd'}))}).map(function(t){return'<span data-ia="add" data-it="'+t+'">+ '+esc(INDC[t].n)+'</span>'}).join('')+'</div>';
   /* 430: saqlangan indikator to'plamlari — bir bosishda almashtirish (Shablon ▾ → «Saqlash» bilan yaratiladi) */
@@ -3018,6 +3026,23 @@ var ICF={uz:'Bulut (Kumo) bo\'yash',ru:'Заливка облака (Kumo)',en:'
 function indTfU(tf){tf=String(tf||'');return/M$/.test(tf)?'M':/w$/.test(tf)?'w':/d$/.test(tf)?'d':/h$/.test(tf)?'h':'m'}
 function indTfOk(x,u){var p=x.p||{};return p['vt_'+u]!==0}
 function indEff(p){var o={};for(var k in p)o[k]=p[k];for(var k2 in p)if(k2.indexOf('v_')==0&&p[k2]===0&&o[k2.slice(2)]!=null)o[k2.slice(2)]='rgba(0,0,0,0)';return o}
+/* ===== 529: Pro tarif — bepulda grafikka 5 ta indikator, DOM Levels tarixi 5 kun; avto aysberg va avto tahlil — Pro.
+   Dip Funded'da faol hisobi bo'lganlarga hisob yakunlanguncha hammasi ochiq ===== */
+function isPro(){return !!(S.pro&&S.pro.on)}
+function proIndOk(L){if(isPro())return true;if((L||[]).length<(S.indMax||5))return true;proWall('ind');return false}
+var PROT={uz:{t:'Pro imkoniyat',ind:'Bepul tarifda bitta grafikka {n} tagacha indikator qo\'shish mumkin.',dom:'Bepul tarifda DOM Levels tarixi {n} kun. Undan eski tarix — Pro.',ice:'Avtomatik aysberglar — Pro imkoniyat.',ai:'Avtomatik order flow tahlili va signallar — Pro imkoniyat.',
+  f:['Cheksiz indikatorlar','DOM Levels — 1 yillik tarix','Avtomatik aysberglar','Avto tahlil: absorbsiya, delta, ochiq joylar, likvidlik','Ko\'p taymfreymli signallar (bot orqali)'],df:'Dip Funded hisobi bo\'lsa — hisob yakunlanguncha hammasi bepul',dfb:'Dip Funded hisob olish',buy:'Pro olish',soon:'To\'lov tez orada qo\'shiladi',chk:'Holatni yangilash',ok:'Pro faol',cls:'Yopish'},
+ ru:{t:'Функция Pro',ind:'В бесплатном тарифе на график можно добавить до {n} индикаторов.',dom:'В бесплатном тарифе история DOM Levels — {n} дней. Более старая — Pro.',ice:'Автоматические айсберги — функция Pro.',ai:'Автоматический анализ ордер-флоу и сигналы — функция Pro.',
+  f:['Неограниченные индикаторы','DOM Levels — история за 1 год','Автоматические айсберги','Автоанализ: абсорбция, дельта, незавершённые аукционы, ликвидность','Сигналы на разных таймфреймах (в боте)'],df:'Со счётом Dip Funded — всё бесплатно, пока счёт активен',dfb:'Получить счёт Dip Funded',buy:'Купить Pro',soon:'Оплата скоро появится',chk:'Обновить статус',ok:'Pro активен',cls:'Закрыть'},
+ en:{t:'Pro feature',ind:'The free plan allows up to {n} indicators per chart.',dom:'The free plan keeps {n} days of DOM Levels history. Older history is Pro.',ice:'Automatic icebergs are a Pro feature.',ai:'Automatic order flow analysis and signals are a Pro feature.',
+  f:['Unlimited indicators','DOM Levels — 1 year history','Automatic icebergs','Auto analysis: absorption, delta, unfinished auctions, liquidity','Multi-timeframe signals (via bot)'],df:'With a Dip Funded account everything is free while the account is active',dfb:'Get a Dip Funded account',buy:'Get Pro',soon:'Payment is coming soon',chk:'Refresh status',ok:'Pro is active',cls:'Close'}};
+function proWall(why){var T=PROT[S.lang]||PROT.uz,o=document.getElementById('prow');if(o)o.remove();o=document.createElement('div');o.id='prow';
+ var msg=(T[why]||T.ai).replace('{n}',why=='dom'?(S.domDays||5):(S.indMax||5));
+ o.innerHTML='<div class="pwb"><div class="pwh"><b>'+esc(T.t)+'</b><span data-pw="x">✕</span></div><div class="pwm">'+esc(msg)+'</div><ul>'+T.f.map(function(x){return'<li>'+esc(x)+'</li>'}).join('')+'</ul>'
+  +'<div class="pwd">'+esc(T.df)+'</div><div class="pwa">'+(S.dfbuy?'<button class="btn p" data-pw="df">'+esc(T.dfb)+'</button>':'')+'<button class="btn" data-pw="buy">'+esc(T.buy)+'</button></div><button class="pwc" data-pw="chk">'+esc(T.chk)+'</button></div>';
+ o.addEventListener('click',function(e){var b=e.target.closest('[data-pw]');if(e.target===o||(b&&b.getAttribute('data-pw')=='x')){o.remove();return}if(!b)return;var a=b.getAttribute('data-pw');
+  if(a=='df'){openLink(S.dfbuy)}else if(a=='buy'){toast(T.soon)}else if(a=='chk'){api('pro',{fresh:1}).then(function(d){S.pro=d;if(d.on){toast(T.ok);o.remove();LW.hmK='';LW.dv=(LW.dv||0)+1;try{drDraw()}catch(e){}}else toast(T.soon)}).catch(function(){})}});
+ document.body.appendChild(o)}
 function indDlg(id){var L=JSON.parse(JSON.stringify(indList())),i=L.findIndex(function(x){return x.id==id});if(i<0)return;var x=L[i],o0=JSON.stringify(indList()),F=INDF[x.t]||[],W={L:L,i:i};
  var isIn=function(f){return f[1]=='int'||f[1]=='num'||f[1]=='sel'||f[1]=='txt'||(f[1]=='ck'&&f[0]!='poc'&&f[0]!='cf')},P='L.'+i+'.p.';
  var row=function(lb,ctl){return'<div class="idr"><span>'+esc(lb)+'</span>'+ctl+'</div>'},ck=function(path,on){return'<label class="idc"><input type="checkbox" data-p="'+path+'"'+(on?' checked':'')+'><i></i></label>'};
@@ -3036,7 +3061,7 @@ function indDefMenu(el){var it=function(f,n){return'<div class="fi" onclick="fly
 function indDefSave(){if(!SET||!SET.W||!SET.W.L)return;var x=SET.W.L[SET.W.i];lastPut('tc_indlast',x.t,x.p);toast('✓ '+esc(idT(15)))}
 function indAct(el){var W=SET&&SET.W;if(!W||!W.L)return;var a=el.getAttribute('data-ia'),i=+el.getAttribute('data-ii');
  if(a=='open'&&W.L[i]&&W.L[i].t!='sess'){var id=W.L[i].id;indLSave(W.L);SET.cancel=null;indApply(true);lwVdRefresh();indLayout();indChip();indDlg(id);return}
- if(a=='add'){var t=el.getAttribute('data-it'),x={id:t=='vd'?'vd':t+Date.now().toString(36),t:t,on:1,p:indLastP(t)};W.L.push(x);W.op=x.id}
+ if(a=='add'){if(!proIndOk(W.L))return;var t=el.getAttribute('data-it'),x={id:t=='vd'?'vd':t+Date.now().toString(36),t:t,on:1,p:indLastP(t)};W.L.push(x);W.op=x.id}
  else if(a=='open'){var id=W.L[i]&&W.L[i].id;W.op=W.op===id?null:id}else if(a=='del')W.L.splice(i,1);SET.ap(W);setDraw()}
 function indChip(){try{ilgDraw()}catch(e){}var on=indList().some(function(x){return x.on});[].forEach.call(document.querySelectorAll('.lwtb [data-t=ind]'),function(b){b.classList.toggle('on',on)})}
 function lwVdRefresh(){var g=LW.g;if(!g||!LW.vd)return;lwVdSet(g.c||[],(g.c||[]).map(function(x){return{time:Math.floor(x[0]/1000),open:+x[1],high:+x[2],low:+x[3],close:+x[4]}}),true)}
@@ -4512,7 +4537,7 @@ navWrap(['openGroup','cxTerm','cxStats','openTerm','dfTrades','dfTerm','newSig',
   document.getElementById('botLink').onclick=function(e){e.preventDefault();openLink(botUrl())};
   S.tab=TABS.indexOf(q0.get('tab'))>=0?q0.get('tab'):'top';render();if(q0.get('g'))setTimeout(function(){openGroup(+q0.get('g'))},50);return}
  if(/^nws_\d+$/.test(sp))newsShare(+sp.slice(4));
- api('me').then(function(d){S.ws=d.ws;S.df=d.df;S.dfbuy=d.df_buy;S.dflink=d.df_link;S.dfoff=!!d.df_off;S.ntfoff=!!d.ntf_off;S.lang=d.lang||'uz';try{var sl=localStorage.getItem('tc_lang');if(sl&&T[sl])S.lang=sl}catch(e){}S.bot=d.bot;document.getElementById('tBot').textContent=t('bot');document.getElementById('botIc').innerHTML=ic('bot',16);eyeSync();
+ api('me').then(function(d){S.pro=d.pro||{on:false};S.indMax=d.ind_max||5;S.domDays=d.dom_days||5;S.ws=d.ws;S.df=d.df;S.dfbuy=d.df_buy;S.dflink=d.df_link;S.dfoff=!!d.df_off;S.ntfoff=!!d.ntf_off;S.lang=d.lang||'uz';try{var sl=localStorage.getItem('tc_lang');if(sl&&T[sl])S.lang=sl}catch(e){}S.bot=d.bot;document.getElementById('tBot').textContent=t('bot');document.getElementById('botIc').innerHTML=ic('bot',16);eyeSync();
   document.getElementById('botLink').onclick=function(e){e.preventDefault();toBot()};
   var saved=null;try{saved=localStorage.getItem('tc_ws')}catch(e){}
   S.cur=(S.ws.filter(function(x){return x.id==+saved})[0]||S.ws[0]||{}).id;if(saved&&String(saved).indexOf('cx:')==0)S.cur=saved;if(EMB&&DQ.get('ws')&&S.ws.some(function(x){return x.id==+DQ.get('ws')}))S.cur=+DQ.get('ws');if(EMB&&/^cx:[a-z]+$/.test(DQ.get('ws')||''))S.cur=DQ.get('ws');

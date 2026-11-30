@@ -820,6 +820,14 @@ CREATE TABLE IF NOT EXISTS dom_hist (
     d    BYTEA NOT NULL,
     PRIMARY KEY (sym, ts)
 );
+-- 529: Pro tarif — to'langan muddat (until); Dip Funded faol hisobi bo'lsa Pro avtomatik (bu jadvalga yozilmaydi)
+CREATE TABLE IF NOT EXISTS user_pro (
+    user_id BIGINT PRIMARY KEY,
+    until   TIMESTAMPTZ NOT NULL,
+    src     TEXT NOT NULL DEFAULT 'paid',
+    note    TEXT,
+    at      TIMESTAMPTZ NOT NULL DEFAULT now()
+);
 -- 527: devor xabarlari — foydalanuvchi coin bo'yicha obuna (min_usd 0 = avto), har foydalanuvchiga ≤5 coin
 CREATE TABLE IF NOT EXISTS wall_alerts (
     user_id BIGINT NOT NULL,
@@ -3530,3 +3538,19 @@ async def wall_alert_list(uid: int) -> list:
 async def wall_alerts_all() -> list:
     async with pool().acquire() as c:
         return await c.fetch("SELECT user_id, sym, min_usd FROM wall_alerts")
+
+
+# ─────────────────────────── 529: Pro tarif ───────────────────────────
+
+async def pro_get(uid: int):
+    async with pool().acquire() as c:
+        return await c.fetchrow("SELECT until, src FROM user_pro WHERE user_id=$1", uid)
+
+
+async def pro_extend(uid: int, days: int, src: str = "paid", note: str | None = None):
+    """Muddatni uzaytiradi (tugagan bo'lsa — hozirdan). Yangi tugash vaqtini qaytaradi."""
+    async with pool().acquire() as c:
+        return await c.fetchval(
+            "INSERT INTO user_pro (user_id, until, src, note) VALUES ($1, now() + make_interval(days => $2), $3, $4) "
+            "ON CONFLICT (user_id) DO UPDATE SET until = GREATEST(user_pro.until, now()) + make_interval(days => $2), "
+            "src = EXCLUDED.src, note = EXCLUDED.note, at = now() RETURNING until", uid, days, src, note)

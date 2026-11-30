@@ -80,6 +80,49 @@ def _f(x):
     return float(x) if x is not None else None
 
 
+# 529: Pro holati — to'langan muddat (user_pro) yoki Dip Funded'da faol hisob (turnir hisobidan tashqari; hisob
+# yakunlanguncha). 10 daqiqa kesh; Dip Funded javob bermasa — oldingi holat saqlanadi.
+FREE_IND_MAX = 5
+FREE_DOM_DAYS = 5
+_PRO_C: dict = {}
+
+
+async def pro_status(uid: int, fresh: bool = False) -> dict:
+    hit = _PRO_C.get(uid)
+    if hit and not fresh and time.time() - hit[0] < 600:
+        return hit[1]
+    st = {"on": False, "src": None, "until": None}
+    try:
+        row = await db.pro_get(uid)
+        if row and row["until"].timestamp() > time.time():
+            st = {"on": True, "src": row["src"] or "paid", "until": int(row["until"].timestamp())}
+    except Exception:
+        log.info("Pro holati o'qilmadi", exc_info=True)
+    if not st["on"]:
+        import dipfunded
+        import dfapp
+        if dipfunded.enabled():
+            try:
+                data = await dipfunded.accounts(uid)
+                live = [x for x in (data.get("accounts") or []) if x.get("status") in dfapp.DF_LIVE and not x.get("tournament")]
+                if live:
+                    st = {"on": True, "src": "df", "until": None}
+            except dipfunded.NotLinked:
+                pass
+            except Exception:
+                if hit:
+                    return hit[1]
+    _PRO_C[uid] = (time.time(), st)
+    return st
+
+
+async def api_pro(request):
+    """529: Pro holati va bepul tarif cheklovlari."""
+    body, uid = await _body(request)
+    st = await pro_status(uid, fresh=bool(body.get("fresh")))
+    return web.json_response({**st, "ind_max": FREE_IND_MAX, "dom_days": FREE_DOM_DAYS}, headers=NO_CACHE)
+
+
 async def api_me(request):
     _, uid = await _body(request)
     rows = await db.user_manage_workspaces(uid)
@@ -104,7 +147,8 @@ async def api_me(request):
                               "df_link": dipfunded.site_url("/account/telegram/link") if config.DIPFUNDED_URL else None,
                               # 346: Dip Funded birjalar qatorida — foydalanuvchi "uzgan"mi
                               "df_off": bool(await db.get_setting(f"dfoff:{uid}")),
-                              "ntf_off": bool(await db.get_setting(f"ntf_off:{uid}"))},
+                              "ntf_off": bool(await db.get_setting(f"ntf_off:{uid}")),
+                              "pro": await pro_status(uid), "ind_max": FREE_IND_MAX, "dom_days": FREE_DOM_DAYS},
                              headers=NO_CACHE)
 
 
@@ -1215,6 +1259,7 @@ async def _hm_loop() -> None:
 
 async def api_heatmap(request):
     body, _uid = await _body(request)
+    pro = (await pro_status(_uid))["on"]
     sym = re.sub(r"[^A-Z0-9]", "", str(body.get("sym") or "").upper())
     sym = re.sub(r"(USDT|USDC|FDUSD)$", "", sym) + "USDT"
     tf = str(body.get("tf") or "1h")
@@ -1272,6 +1317,7 @@ async def api_heatmap(request):
         r_ = sp(m, cnt)
         if r_:
             U[k] = [{j: x * cnt for j, x in r_[1]}, cnt, r_[0] * cnt]
+    lim = 0 if pro else int(time.time() * 1000) - FREE_DOM_DAYS * 86_400_000   # 529: bepulda 5 kundan eski tarix yo'q
     if tms >= 900_000:
         # bazadagi qism TF shamlari bo'yicha bir marta yig'iladi va 5 daqiqa keshlanadi (har so'rovda qayta hisoblanmaydi)
         ck = ("agg", sym, tf, st, S0, int(time.time()) // 300)
@@ -1305,6 +1351,8 @@ async def api_heatmap(request):
                 a[0][j] = a[0].get(j, 0.0) + x
     out = []
     for k in sorted(U)[-400:]:
+        if k < lim:
+            continue
         m, cnt, ms = U[k]
         big = sorted(((j, x / cnt) for j, x in m.items()), key=lambda z: -z[1])[:200]
         out.append([k, round(ms / cnt, 2), [[j, round(x)] for j, x in big]])
@@ -1312,7 +1360,8 @@ async def api_heatmap(request):
     lm = {b0 + i: x for i, x in enumerate(v) if x}
     lr = sp(lm, 1) or (0, [])
     since = out[0][0] if out else S0
-    return web.json_response({"step": st, "sp": 1, "cols": out, "live": [ts, lr[0], lr[1]], "since": min(since, S0)}, headers=NO_CACHE)
+    return web.json_response({"step": st, "sp": 1, "cols": out, "live": [ts, lr[0], lr[1]], "since": min(since, S0),
+                              "lim": lim or None}, headers=NO_CACHE)
 
 
 # 495: TPO (Market Profile) — Binance spot 30 daqiqalik shamlari (oxirgi ≤20 kun): [[ochilish ms, yuqori, past], ...].
@@ -3948,6 +3997,7 @@ def routes() -> list:
         web.post("/api/app/wllist", api_wllist),
         web.post("/api/app/alerts", api_alerts),
         web.post("/api/app/wallalert", api_wallalert),
+        web.post("/api/app/pro", api_pro),
         web.post("/api/app/chart", api_chart),
         web.post("/api/app/chartpub", api_chartpub),
         web.post("/api/app/desk", api_desk),
