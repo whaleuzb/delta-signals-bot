@@ -284,7 +284,8 @@ for(var k_ in TX2)TX[k_]=TX2[k_];
 function strip(s){return String(s||'').replace(/<[^>]+>/g,'').replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>').trim()}
 /* 498: tizim ikonkalari (emoji o'rniga) — ikki qatlamli: chiziq (currentColor) + yengil to'ldirish, ma'noga qarab rang */
 var PI=(function(){function S(d,f,c,z){return'<svg class="pi" width="'+(z||16)+'" height="'+(z||16)+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"'+(c?' style="color:'+c+'"':'')+'>'+(f?'<g fill="currentColor" fill-opacity=".2" stroke="none">'+f+'</g>':'')+d+'</svg>'}
- var G='#c2f23a',A='#ffc83d',R='#ff5c5c',B='#4da3ff',M='rgba(232,236,223,.7)',D={
+ /* 498b: hammasi bir rang (oq/qora) — matn rangidan (currentColor) */
+ var G=null,A=null,R=null,B=null,D={
  ok:['<circle cx="12" cy="12" r="9"/><path d="m8 12.3 2.7 2.7L16.2 9.5"/>','<circle cx="12" cy="12" r="9"/>',G],
  warn:['<path d="M10.3 4.2 2.9 17.5A2 2 0 0 0 4.6 20.5h14.8a2 2 0 0 0 1.7-3L13.7 4.2a2 2 0 0 0-3.4 0z"/><path d="M12 9.5v4.2M12 17h.01"/>','<path d="M10.3 4.2 2.9 17.5A2 2 0 0 0 4.6 20.5h14.8a2 2 0 0 0 1.7-3L13.7 4.2a2 2 0 0 0-3.4 0z"/>',A],
  err:['<circle cx="12" cy="12" r="9"/><path d="m9 9 6 6M15 9l-6 6"/>','<circle cx="12" cy="12" r="9"/>',R],
@@ -315,7 +316,7 @@ var PI=(function(){function S(d,f,c,z){return'<svg class="pi" width="'+(z||16)+'
  srch:['<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/>','<circle cx="11" cy="11" r="6.5"/>',null]};
  var o={};for(var k in D)o[k]=S(D[k][0],D[k][1],D[k][2]);o.ic=function(k,z,c){var d=D[k];return d?S(d[0],d[1],c===undefined?d[2]:c,z):''};
  /* 1–3 o'rin medali: oltin / kumush / bronza, ichida raqam */
- o.rank=function(n,z){var c=['#f5c542','#cfd6de','#d08a4a'][n-1];if(!c)return String(n);z=z||18;return'<svg class="pi" width="'+z+'" height="'+z+'" viewBox="0 0 24 24"><path d="M7.5 2.5h3.2L12 6l1.3-3.5h3.2L14 9.5h-4z" fill="'+c+'" fill-opacity=".55"/><circle cx="12" cy="15" r="6.5" fill="'+c+'"/><circle cx="12" cy="15" r="6.5" fill="none" stroke="#000" stroke-opacity=".25"/><text x="12" y="18.3" text-anchor="middle" font-size="9" font-weight="800" fill="#1a1405">'+n+'</text></svg>'};
+ o.rank=function(n,z){var c=['#e8ecdf','#b9bdb3','#8b8f86'][n-1];if(!c)return String(n);z=z||18;return'<svg class="pi" width="'+z+'" height="'+z+'" viewBox="0 0 24 24"><path d="M7.5 2.5h3.2L12 6l1.3-3.5h3.2L14 9.5h-4z" fill="'+c+'" fill-opacity=".55"/><circle cx="12" cy="15" r="6.5" fill="'+c+'"/><circle cx="12" cy="15" r="6.5" fill="none" stroke="#000" stroke-opacity=".25"/><text x="12" y="18.3" text-anchor="middle" font-size="9" font-weight="800" fill="#0b0b0c">'+n+'</text></svg>'};
  return o})();
 /* ikonkali toast — faqat ishonchli (o'zimizning) HTML uchun */
 function toastH(h,ms){toast('',ms);var t=document.getElementById('tst');if(t)t.innerHTML=h}
