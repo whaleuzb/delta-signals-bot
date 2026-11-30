@@ -317,7 +317,7 @@ async def _wl_fut() -> dict:
 
 # 457: kripto bozori (TradingView «Crypto market → Coins» kabi) — CoinGecko /coins/markets, 1000 tanga, 5 daqiqa kesh;
 # kategoriyalar (Memes, AI, DeFi, L1, L2, RWA, Gaming, Stablecoins, ...) — har biri alohida so'rov, 6 soat kesh.
-_CGM = {"at": 0.0, "r": None, "lock": None}
+_CGM = {"at": 0.0, "r": None, "task": None, "ev": None, "used": 0.0, "t0": 0.0}
 _CGC = {"at": 0.0, "m": {}}
 CG_CATS = [("layer-1", "L1"), ("layer-2", "L2"), ("meme-token", "Meme"), ("artificial-intelligence", "AI"),
            ("decentralized-finance-defi", "DeFi"), ("real-world-assets-rwa", "RWA"), ("gaming", "Gaming"),
@@ -334,7 +334,7 @@ async def _cg_cats(cs) -> dict:
             async with cs.get("https://api.coingecko.com/api/v3/coins/markets",
                               params={"vs_currency": "usd", "category": cid, "order": "market_cap_desc", "per_page": 250, "page": 1}) as r:
                 if r.status != 200:
-                    await asyncio.sleep(6)
+                    await asyncio.sleep(10)
                     continue
                 for x in await r.json() or []:
                     m.setdefault(x.get("id"), []).append(lbl)
@@ -348,34 +348,40 @@ async def _cg_cats(cs) -> dict:
     return _CGC["m"]
 
 
-async def _cg_markets() -> list:
+async def _cg_get(cs, params: dict):
+    """CoinGecko /coins/markets — 429 (limit) bo'lsa bir marta kutib qayta urinadi; xato — None."""
     import aiohttp
-    if _CGM["r"] is not None and time.time() - _CGM["at"] < 300:
-        return _CGM["r"]
-    if _CGM["lock"] is None:
-        _CGM["lock"] = asyncio.Lock()
-    async with _CGM["lock"]:
-        if _CGM["r"] is not None and time.time() - _CGM["at"] < 300:
-            return _CGM["r"]
-        rows = []
+    for k in range(2):
         try:
-            async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=60)) as cs:
-                for pg in range(1, 5):
-                    async with cs.get("https://api.coingecko.com/api/v3/coins/markets",
-                                      params={"vs_currency": "usd", "order": "market_cap_desc", "per_page": 250, "page": pg,
-                                              "price_change_percentage": "1h,24h,7d,30d,1y"}) as r:
-                        if r.status != 200:
-                            break
-                        part = await r.json() or []
-                    rows += part
-                    if len(part) < 250:
-                        break
-                    await asyncio.sleep(2.5)
-                cats = await _cg_cats(cs) if rows else {}
-        except Exception:
-            log.warning("CoinGecko bozor ma'lumoti olinmadi", exc_info=True)
-            cats = _CGC["m"]
-        if rows:
+            async with cs.get("https://api.coingecko.com/api/v3/coins/markets", params=params) as r:
+                if r.status == 200:
+                    return await r.json() or []
+                if r.status != 429 or k:
+                    log.warning("CoinGecko %s (%s)", r.status, params.get("category") or params.get("page"))
+                    return None
+        except (aiohttp.ClientError, asyncio.TimeoutError):
+            if k:
+                return None
+        await asyncio.sleep(12)
+    return None
+
+
+async def _cg_refresh() -> None:
+    """491: bozor ro'yxati fonda yangilanadi (so'rov kutmaydi). Avval narxlar (4 sahifa), keyin — eskirgan bo'lsa — kategoriyalar."""
+    import aiohttp
+    rows: list = []
+    async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=25)) as cs:
+        for pg in range(1, 5):
+            part = await _cg_get(cs, {"vs_currency": "usd", "order": "market_cap_desc", "per_page": 250, "page": pg,
+                                      "price_change_percentage": "1h,24h,7d,30d,1y"})
+            if not part:
+                break
+            rows += part
+            if len(part) < 250:
+                break
+            await asyncio.sleep(2)
+        old = _CGM["r"] or []
+        if rows and (len(rows) >= len(old) * 0.6 or time.time() - _CGM["at"] > 1800):
             f = lambda v: round(float(v), 8) if v is not None else None
             _CGM["r"] = [[x.get("market_cap_rank"), str(x.get("symbol") or "").upper(), x.get("name"), x.get("image"),
                           f(x.get("current_price")), f(x.get("price_change_percentage_1h_in_currency")),
@@ -383,26 +389,60 @@ async def _cg_markets() -> list:
                           f(x.get("price_change_percentage_30d_in_currency")), f(x.get("price_change_percentage_1y_in_currency")),
                           f(x.get("market_cap")), f(x.get("total_volume")), f(x.get("circulating_supply")),
                           f(x.get("max_supply")), f(x.get("ath")), f(x.get("ath_change_percentage")),
-                          f(x.get("high_24h")), f(x.get("low_24h")), f(x.get("fully_diluted_valuation")),
-                          cats.get(x.get("id"), [])] for x in rows]
+                          f(x.get("high_24h")), f(x.get("low_24h")), f(x.get("fully_diluted_valuation")), x.get("id")] for x in rows]
             _CGM["at"] = time.time()
-        elif _CGM["r"] is None:
-            _CGM["at"] = time.time() - 240          # 1 daqiqadan keyin qayta
-            return []
-        return _CGM["r"]
+        if _CGM["r"] is not None and _CGM["ev"]:
+            _CGM["ev"].set()                    # kutayotgan so'rov kategoriyalarni kutmaydi
+        if _CGM["r"] and time.time() - _CGC["at"] >= 6 * 3600:
+            await _cg_cats(cs)
+
+
+async def _cg_loop() -> None:
+    """Fon: oxirgi 30 daqiqada skrinner ochilgan bo'lsa (yoki hali ma'lumot yo'q bo'lsa) — har 4 daqiqada yangilash."""
+    while True:
+        if _CGM["r"] is None or time.time() - _CGM["used"] < 1800:
+            try:
+                await _cg_refresh()
+            except Exception:
+                log.warning("CoinGecko bozor ma'lumoti olinmadi", exc_info=True)
+        await asyncio.sleep(240 if _CGM["r"] else 60)
+
+
+async def _cg_markets() -> list:
+    """Keshdagi ro'yxat (kategoriyalar javob paytida qo'shiladi). Birinchi marta — fon yuklashini ≤20 s kutadi."""
+    _CGM["used"] = time.time()
+    if _CGM["task"] is None or _CGM["task"].done():
+        _CGM["ev"] = asyncio.Event()
+        _CGM["task"] = asyncio.get_running_loop().create_task(_cg_loop())
+        _CGM["t0"] = time.time()
+    left = 20 - (time.time() - _CGM["t0"])      # faqat ishga tushgandan keyingi dastlabki 20 s kutiladi
+    if _CGM["r"] is None and left > 0:
+        try:
+            await asyncio.wait_for(_CGM["ev"].wait(), left)
+        except asyncio.TimeoutError:
+            pass
+    cats = _CGC["m"]
+    return [r[:19] + [cats.get(r[19], [])] for r in (_CGM["r"] or [])]
 
 
 async def api_coins(request):
     """457: [[rank, tiker, nom, rasm, narx, 1s%, 24s%, 7k%, 30k%, 1y%, kapitalizatsiya, hajm, aylanmada, maks,
-    ATH, ATH%, 24s yuqori, 24s past, FDV, [kategoriyalar]], ...] + `x` — birjada savdo qilinadigan tikerlar."""
+    ATH, ATH%, 24s yuqori, 24s past, FDV, [kategoriyalar]], ...] + `x` — birjada savdo qilinadigan tikerlar.
+    491: CoinGecko hali/umuman javob bermasa — birja (MEXC) 24 soatlik ma'lumotidan zaxira ro'yxat (`fb`: 1)."""
     import exchange as _ex
     await _body(request)
     rows = await _cg_markets()
     try:
-        xs = [r[0] for r in await _ex.ticker_full()]
+        tf = await _ex.ticker_full()
     except Exception:
-        xs = []
-    return web.json_response({"r": rows, "x": xs}, headers={"Cache-Control": "private, max-age=60"})
+        tf = []
+    fb = 0
+    if not rows and tf:
+        fb = 1
+        rows = [[None, t[0], None, None, t[1], None, t[2], None, None, None, None, t[3], None, None, None, None, t[4], t[5], None, []]
+                for t in tf[:1000]]
+    return web.json_response({"r": rows, "x": [r[0] for r in tf], "fb": fb},
+                             headers={"Cache-Control": "private, max-age=" + ("15" if fb else "60")})
 
 
 _PAPER_SYM = re.compile(r"^[A-Z0-9]{1,20}USDT$")

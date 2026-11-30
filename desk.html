@@ -479,8 +479,9 @@ function pcc(x){return x==null?'<td>—</td>':'<td class="'+(x>=0?'u':'d')+'">'+
 function scrP(p){var st={mode:'coins',f:'all',tab:'ov',q:'',so:null,sd:-1,n:100,r:null,x:null,err:0,at:0},tm=null;
  var LISTS=[['all',TX.all],['gain',TX.gain],['lose',TX.lose],['big',TX.big],['small',TX.small],['traded',TX.traded],['volat',TX.volat],['exp',TX.exp],['nearath',TX.nearath],['farath',TX.farath],['hvm',TX.hvm],['onx',TX.onx]];
  var CATS=['L1','L2','Meme','AI','DeFi','RWA','Gaming','DEX','CEX','Privacy','Solana','Stable'];
- function load(){api('coins').then(function(d){st.r=d.r||[];st.x={};(d.x||[]).forEach(function(s){st.x[s]=1});st.at=Date.now();st.err=st.r.length?0:1;draw()}).catch(function(){st.err=1;draw()});
-  clearTimeout(tm);tm=setTimeout(function q(){if(p.isConnected&&p.classList.contains('on')&&!document.hidden)load();else tm=setTimeout(q,10000)},120000)}
+ function load(){var ok=0;api('coins').then(function(d){var r=d.r||[];if(r.length||!st.r)st.r=r.length?r:null;st.x={};(d.x||[]).forEach(function(s){st.x[s]=1});st.at=Date.now();st.err=r.length?0:1;ok=r.length&&!d.fb;draw();sched(ok?120000:d.fb?30000:15000)}).catch(function(){st.err=st.r?0:1;draw();sched(15000)})}
+ /* 491: bo'sh yoki zaxira (birja) javobida — tezroq qayta so'raladi */
+ function sched(ms){clearTimeout(tm);tm=setTimeout(function q(){if(p.isConnected&&p.classList.contains('on')&&!document.hidden)load();else tm=setTimeout(q,10000)},ms)}
  function rows(){var R=(st.r||[]).slice(),f=st.f,q=st.q;
   if(q)R=R.filter(function(x){return x[1].indexOf(q)>=0||String(x[2]||'').toUpperCase().indexOf(q)>=0});
   var by=null;
