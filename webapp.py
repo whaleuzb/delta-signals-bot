@@ -801,6 +801,70 @@ _FP_SUB = {"3m": "1m", "5m": "1m", "10m": "1m", "15m": "1m", "30m": "1m", "1h": 
 _FP_C: dict = {}
 
 
+async def _sub_klines(sym: str, sub: str, start: int, end: int) -> list:
+    """Binance spot kichik TF shamlari (taker buy `tb` bilan), sahifalab, ≤4200 ta."""
+    import exchange as _ex
+    sms = _TF_MS[sub]
+    subs, t = [], start
+    while t <= end and len(subs) < 4200:
+        part = await _ex.bn_klines(sym, t, limit=1000, tf=sub, end_ms=end)
+        if not part:
+            break
+        subs += part
+        nt = part[-1].open_ms + sms
+        if nt <= t or len(part) < 1000:
+            break
+        t = nt
+    return subs
+
+
+# 494: Delta shamlari — har bar ichida kichik TF shamlari bo'yicha yig'ilib boruvchi delta (xarid − sotuv):
+# [bar vaqti, maks, min, yakuniy]. Ochilish doim 0 (TradingView «Volume Delta» kabi).
+_DB_SUB = {"2m": "1m", "3m": "1m", "5m": "1m", "10m": "1m", "15m": "1m", "30m": "5m", "1h": "5m", "2h": "15m",
+           "4h": "15m", "1d": "1h", "1w": "1d"}
+_DB_C: dict = {}
+
+
+async def api_deltabars(request):
+    body, _uid = await _body(request)
+    sym = re.sub(r"[^A-Z0-9]", "", str(body.get("sym") or "").upper())
+    sym = re.sub(r"(USDT|USDC|FDUSD)$", "", sym) + "USDT"
+    tf = str(body.get("tf") or "")
+    sub = _DB_SUB.get(tf)
+    if not sub or not re.fullmatch(r"[A-Z0-9]{2,20}USDT", sym):
+        return web.json_response({"d": [], "err": "tf"}, headers=NO_CACHE)
+    tms, sms = _TF_MS[tf], _TF_MS[sub]
+    ratio = max(1, tms // sms)
+    n = max(10, min(int(body.get("n") or 300), 500, 4000 // ratio))
+    now = int(time.time() * 1000)
+    off = 4 * 86_400_000 if tf == "1w" else 0
+    last_open = now - (now - off) % tms
+    start = last_open - (n - 1) * tms
+    key = (sym, tf, n, last_open)
+    hit = _DB_C.get(key)
+    if hit and time.monotonic() - hit[0] < 20:
+        return web.json_response(hit[1], headers=NO_CACHE)
+    subs = await _sub_klines(sym, sub, start, now)
+    if not subs or getattr(subs[0], "tb", None) is None:
+        return web.json_response({"d": [], "err": "src"}, headers=NO_CACHE)
+    out, cur = [], None
+    for c in subs:
+        b = c.open_ms - (c.open_ms - off) % tms
+        d = 2 * (c.tb or 0.0) - c.volume
+        if cur is None or cur[0] != b:
+            cur = [b, 0.0, 0.0, 0.0]
+            out.append(cur)
+        cur[3] += d
+        cur[1] = max(cur[1], cur[3])
+        cur[2] = min(cur[2], cur[3])
+    f = lambda v: float(f"{v:.5g}")
+    res = {"d": [[x[0], f(x[1]), f(x[2]), f(x[3])] for x in out]}
+    if len(_DB_C) > 200:
+        _DB_C.clear()
+    _DB_C[key] = (time.monotonic(), res)
+    return web.json_response(res, headers=NO_CACHE)
+
+
 async def api_footprint(request):
     import exchange as _ex
     body, _uid = await _body(request)
@@ -822,16 +886,7 @@ async def api_footprint(request):
     hit = _FP_C.get(key)
     if hit and time.monotonic() - hit[0] < (20 if last_open + tms > now else 3600):
         return web.json_response(hit[1], headers=NO_CACHE)
-    subs, t = [], start
-    while t < last_open + tms and len(subs) < 4200:
-        part = await _ex.bn_klines(sym, t, limit=1000, tf=sub, end_ms=last_open + tms - 1)
-        if not part:
-            break
-        subs += part
-        nt = part[-1].open_ms + sms
-        if nt <= t or len(part) < 1000:
-            break
-        t = nt
+    subs = await _sub_klines(sym, sub, start, last_open + tms - 1)
     if not subs or getattr(subs[0], "tb", None) is None:
         return web.json_response({"c": [], "err": "src"}, headers=NO_CACHE)
     groups: dict = {}
@@ -3224,6 +3279,7 @@ def routes() -> list:
         web.post("/api/app/coins", api_coins),
         web.post("/api/app/footprint", api_footprint),
         web.post("/api/app/heatmap", api_heatmap),
+        web.post("/api/app/deltabars", api_deltabars),
         web.post("/api/app/paper", api_paper),
         web.get("/desktop/icon.png", desktop_icon),
         web.get("/desktop/logo.png", desktop_logo),
