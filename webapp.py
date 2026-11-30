@@ -965,6 +965,39 @@ async def _hm_snap(sym: str) -> None:
 
 
 _DH = {"last": 0, "clean": 0.0}
+
+
+def _dom_pick(m: dict, cap: int = 250) -> tuple:
+    """520b: «devor» binlar — atrofidagi ±8 bin o'rtachasidan 1.6× katta (narxdan uzoqdagi devorlar ham qoladi;
+    global o'rtachadan kesish narx yonidagi zich book tufayli ularni yo'qotardi) + eng katta 40 ta. → (o'rtacha, [[bin, usd], ...])"""
+    if not m:
+        return 0.0, []
+    lo = min(m)
+    n = max(m) - lo + 1
+    if n > 20000:
+        return 0.0, []
+    arr = [0.0] * n
+    for k, x in m.items():
+        arr[k - lo] = x
+    pre = [0.0]
+    for x in arr:
+        pre.append(pre[-1] + x)
+    nz = sum(1 for x in arr if x)
+    mean = pre[-1] / max(1, nz)
+    keep = {}
+    for i, x in enumerate(arr):
+        if not x or x < mean * 0.05:
+            continue
+        a, b = max(0, i - 8), min(n, i + 9)
+        loc = (pre[b] - pre[a] - x) / max(1, b - a - 1)
+        if x >= loc * 1.6:
+            keep[lo + i] = x
+    for i in sorted(range(n), key=lambda j: -arr[j])[:40]:
+        if arr[i]:
+            keep[lo + i] = arr[i]
+    big = sorted(keep.items(), key=lambda z: -z[1])[:cap]
+    return round(mean, 2), [[k, round(x)] for k, x in big]
+
 _DH_C: dict = {}
 
 
@@ -992,9 +1025,8 @@ async def _dh_save() -> None:
                         acc[b0 + i] = acc.get(b0 + i, 0.0) + x
         if n < 5 or not acc:
             continue
-        mean = sum(acc.values()) / len(acc) / n
-        big = sorted(((k, x / n) for k, x in acc.items() if x / n >= mean * 1.2), key=lambda z: -z[1])[:400]
-        blob = zlib.compress(json.dumps({"m": round(mean, 2), "b": [[k, round(x)] for k, x in big]}, separators=(",", ":")).encode())
+        mean, big = _dom_pick({k: x / n for k, x in acc.items()}, 400)
+        blob = zlib.compress(json.dumps({"m": mean, "b": big}, separators=(",", ":")).encode())
         try:
             async with db.pool().acquire() as c:
                 await c.execute("INSERT INTO dom_hist (sym, ts, st, d) VALUES ($1,$2,$3,$4) ON CONFLICT DO NOTHING", sym, t0, st, blob)
@@ -1099,10 +1131,8 @@ async def api_heatmap(request):
     def sp(m: dict, cnt: int):
         if not m:
             return None
-        vals = [x / cnt for x in m.values()]
-        mean = sum(vals) / len(vals)
-        big = sorted(((k, x / cnt) for k, x in m.items() if x / cnt >= mean * 1.2), key=lambda z: -z[1])[:150]
-        return round(mean, 2), [[k, round(x)] for k, x in big]
+        r_ = _dom_pick({k: x / cnt for k, x in m.items()}, 200)
+        return r_ if r_[1] else None
 
     S0 = h["S"][0][0]
     U: dict = {}                                 # k -> [bin yig'indisi, snapshot soni, o'rtacha yig'indisi]
@@ -1141,7 +1171,7 @@ async def api_heatmap(request):
     out = []
     for k in sorted(U)[-400:]:
         m, cnt, ms = U[k]
-        big = sorted(((j, x / cnt) for j, x in m.items()), key=lambda z: -z[1])[:150]
+        big = sorted(((j, x / cnt) for j, x in m.items()), key=lambda z: -z[1])[:200]
         out.append([k, round(ms / cnt, 2), [[j, round(x)] for j, x in big]])
     out = out[-400:]
     lm = {b0 + i: x for i, x in enumerate(v) if x}
