@@ -1890,10 +1890,10 @@ function sideSvg(P){var x=indList().filter(function(z){return z.on&&z.t=='sdp'})
  return o}
 function obwSvg(P){var x=indList().filter(function(z){return z.on&&z.t=='obw'})[0];if(!x)return'';obwNeed();var D=LW.obwD||[];if(!D.length||!LW.se)return'';var p=x.p||{},mid=LW.rlast||D[0][0],bs=Math.max(.01,+p.bin||.1)/100*mid,M={};
  D.forEach(function(r){var k=(r[2]>0?'b':'a')+Math.round(r[0]/bs);var m=M[k]||(M[k]={p:Math.round(r[0]/bs)*bs,u:0,s:r[2]});m.u+=r[0]*r[1]});
- var A=Object.keys(M).map(function(k){return M[k]}),top=Math.max(1,+p.top||8),pick=function(sd){return A.filter(function(m){return m.s==sd}).sort(function(a,b){return b.u-a.u}).slice(0,top)},W2=pick(1).concat(pick(-1));if(!W2.length)return'';
- var mx=Math.max.apply(null,W2.map(function(m){return m.u})),ww=P.w*(+p.wp||28)/100,o='',hh=Math.min(10,Math.max(3,Math.abs((LW.se.priceToCoordinate(mid)||0)-(LW.se.priceToCoordinate(mid+bs)||0))*.9));
+ var A=Object.keys(M).map(function(k){return M[k]}),top=Math.max(1,+p.top||8),pick=function(sd){return A.filter(function(m){return m.s==sd}).sort(function(a,b){return b.u-a.u}).slice(0,top)},W2=pick(1).concat(pick(-1)).sort(function(a,b){return b.u-a.u});if(!W2.length)return'';
+ var mx=Math.max.apply(null,W2.map(function(m){return m.u})),ww=P.w*(+p.wp||28)/100,o='',uy=[],hh=Math.min(10,Math.max(4,Math.abs((LW.se.priceToCoordinate(mid)||0)-(LW.se.priceToCoordinate(mid+bs)||0))*.9));
  W2.forEach(function(m){var y=LW.se.priceToCoordinate(m.p);if(y==null||y<0||y>P.h)return;var w=Math.max(2,m.u/mx*ww),c=m.s>0?p.up:p.dn;
-  o+='<rect x="'+drN(P.w-w)+'" y="'+drN(y-hh/2)+'" width="'+drN(w)+'" height="'+drN(hh)+'" fill="'+c+'" fill-opacity=".28"/><text x="'+drN(P.w-w-4)+'" y="'+drN(y+3.5)+'" fill="'+c+'" font-size="9.5" font-weight="700" text-anchor="end" paint-order="stroke" stroke="#0b0b0c" stroke-width="3">$'+fmtK(m.u)+'</text>'});return o}
+  o+='<rect x="'+drN(P.w-w)+'" y="'+drN(y-hh/2)+'" width="'+drN(w)+'" height="'+drN(hh)+'" fill="'+c+'" fill-opacity="'+(.3+.45*m.u/mx).toFixed(2)+'"/>';if(uy.some(function(v){return Math.abs(v-y)<12}))return;uy.push(y);o+='<text x="'+drN(P.w-w-4)+'" y="'+drN(y+3.5)+'" fill="'+c+'" font-size="10" font-weight="700" text-anchor="end" paint-order="stroke" stroke="#0b0b0c" stroke-width="3">$'+fmtK(m.u)+'</text>'});return o}
 /* ===== 493: Footprint va likvidlik heatmap'i (canvas, chizmalar SVG'si ostida) ===== */
 /* 502: vaqt (s) ko'rinayotgan oraliqdami — drX ekrandan tashqaridagi vaqtlar uchun 0 qaytarishi mumkin (chap chetga yig'ilib qolardi) */
 function ofVis(t,pad){var R=LW.rt,n=R&&R.length;if(!n||!LW.ch)return false;var vr=LW.ch.timeScale().getVisibleLogicalRange();if(!vr)return false;var s=drSec(),p=(pad||1)*s;
@@ -1958,13 +1958,31 @@ function bubPaint(x,P,p){var D=LW.bbD,se=LW.se;if(!D||!se)return;var L=gxL();
 function domPaint(x,P,p){var D=LW.hmD,se=LW.se;if(!se)return;var L=gxL();
  if(!D||!D.step){x.font='600 10.5px sans-serif';x.textAlign='left';x.fillStyle='rgba(232,236,223,.6)';x.fillText(D&&D.err?['DOM Levels: order book olinmadi','DOM Levels: стакан недоступен','DOM Levels: order book unavailable'][L]:['DOM Levels: yuklanmoqda…','DOM Levels: загрузка…','DOM Levels: loading…'][L],10,P.h-52);return}
  var st=D.step,bs=8;try{bs=LW.ch.timeScale().options().barSpacing}catch(e){}var thr=Math.max(1.5,+p.thr||4),top=Math.max(1,+p.mxn||6),px=LW.rlast||1,bpx=Math.abs(se.priceToCoordinate(px)-se.priceToCoordinate(px+st)),hh=Math.max(bpx,Math.min(15,Math.max(9,bs*.5)));
- var pick=function(b0,v){var s=0,n=0;for(var i=0;i<v.length;i++)if(v[i]){s+=v[i];n++}if(!n)return[];var m=s/n,R=[];for(i=0;i<v.length;i++)if(v[i]>=m*thr)R.push([b0+i,v[i]]);R.sort(function(a,b){return b[1]-a[1]});return R.slice(0,top)};
+ /* 515: faqat mahalliy cho'qqilar (±2 bin) — qo'shni binlar bitta daraja bo'lib takrorlanmaydi */
+ var pick=function(b0,v){var s=0,n=0;for(var i=0;i<v.length;i++)if(v[i]){s+=v[i];n++}if(!n)return[];var m=s/n,R=[];for(i=0;i<v.length;i++){var u=v[i];if(!(u>=m*thr))continue;var ok=1;for(var j=Math.max(0,i-2);j<=Math.min(v.length-1,i+2);j++)if(j!=i&&(v[j]>u||(v[j]==u&&j<i))){ok=0;break}if(ok)R.push([b0+i,u])}R.sort(function(a,b){return b[1]-a[1]});return R.slice(0,top)};
  var cols=(D.cols||[]).filter(function(c){return ofVis(c[0]/1000)}).map(function(c){var xx=drX(c[0]/1000);return xx==null?null:{xa:xx-bs/2,xb:xx+bs/2,L:pick(c[1],c[2])}}).filter(Boolean);
- if(D.live&&LW.rt&&LW.rt.length){var lx=drX(LW.rt[LW.rt.length-1]);if(lx!=null)cols.push({xa:lx+bs/2,xb:Math.min(P.w,lx+bs/2+Math.max(bs*3,60)),L:pick(D.live[1],D.live[2]),live:1})}
- var mx=0;cols.forEach(function(c){c.L.forEach(function(l){if(l[1]>mx)mx=l[1]})});if(!mx)return;
+ var LV=D.live?pick(D.live[1],D.live[2]):[],lx=null;if(LW.rt&&LW.rt.length)lx=drX(LW.rt[LW.rt.length-1]);
+ var mx=0;cols.concat([{L:LV}]).forEach(function(c){c.L.forEach(function(l){if(l[1]>mx)mx=l[1]})});if(!mx)return;
+ var col=function(r,a){return r>=.75?'rgba(226,196,52,'+a+')':r>=.4?'rgba(92,170,74,'+a+')':'rgba(52,140,166,'+a+')'};
+ var lbl=function(l){var q=l[1]/((l[0]+.5)*st);return p.un=='usd'?'$'+fmtK(l[1]):fpV(q)},used=[],free=function(y){for(var i=0;i<used.length;i++)if(Math.abs(used[i]-y)<12)return false;used.push(y);return true};
+ /* tarix (ATAS kabi): har sham ustunida hujayra; ketma-ket shamlarda bir daraja — uzluksiz tasma, hajm yozuvi joy yetganda har hujayrada takrorlanadi */
+ x.font='600 '+Math.max(8.5,Math.min(10.5,hh-1))+'px ui-monospace,Menlo,monospace';x.textBaseline='middle';x.textAlign='left';var lastX={},TX=[];
  cols.forEach(function(c){c.L.forEach(function(l){var y=se.priceToCoordinate((l[0]+.5)*st);if(y==null||y<-hh||y>P.h+hh)return;var r=l[1]/mx,w=c.xb-c.xa;
-   x.fillStyle=r>=.75?'rgba(200,178,48,.92)':r>=.4?'rgba(72,132,62,.88)':'rgba(38,104,122,.82)';x.fillRect(c.xa+.5,y-hh/2,Math.max(1,w-1),hh);
-   if(w>=26&&hh>=9){var q=l[1]/((l[0]+.5)*st);x.font='600 '+Math.min(10.5,hh-1)+'px ui-monospace,Menlo,monospace';x.textAlign='left';x.textBaseline='middle';x.fillStyle=r>=.75?'#14120a':'#e8ecdf';x.fillText((p.un=='usd'?'$'+fmtK(l[1]):fpV(q)),c.xa+4,y+.5)}})});
+   x.fillStyle=col(r,.85);x.fillRect(c.xa,y-hh/2,Math.max(1,w-(w>=6?1:0)),hh);
+   if(hh>=9){var t=lbl(l),tw=x.measureText(t).width,lx0=lastX[l[0]];if((lx0==null||c.xa-lx0>=tw+26)&&c.xa+tw+3<P.w){TX.push([t,c.xa+3,y+.5,r,tw+6>w]);lastX[l[0]]=c.xa}}})});
+ /* yozuvlar ikkinchi o'tishda — keyingi hujayralar ularni bo'yab qo'ymasin */
+ TX.forEach(function(q){if(q[4]){x.lineWidth=3;x.strokeStyle='rgba(11,11,12,.85)';x.strokeText(q[0],q[1],q[2]);x.fillStyle='#f2f4ee'}else x.fillStyle=q[3]>=.75?'#14120a':'#f2f4ee';x.fillText(q[0],q[1],q[2])});
+ /* yozuv boshlangan joy: undan oldingi order book tarixi yo'q (server faqat so'ralgandan keyin yozadi) */
+ if(D.since){var xs=drX(D.since/1000);if(xs!=null&&ofVis(D.since/1000)&&xs>4&&xs<P.w-40){x.strokeStyle='rgba(232,236,223,.22)';x.setLineDash([3,4]);x.lineWidth=1;x.beginPath();x.moveTo(xs-bs/2,0);x.lineTo(xs-bs/2,P.h);x.stroke();x.setLineDash([]);
+  x.font='600 9.5px sans-serif';x.textAlign='left';x.fillStyle='rgba(232,236,223,.5)';x.fillText(['DOM yozuvi shu yerdan','Запись стакана отсюда','DOM recording starts'][L],xs-bs/2+4,P.h-64)}}
+ /* joriy book: oxirgi shamdan o'ng chetgacha tasma + o'ng chetda DOM ustuni (uzunligi ∝ hajm) va o'qiladigan yozuv */
+ var bw=Math.max(40,P.w*(dw()?.16:.26)),th=Math.max(5,Math.min(Math.max(hh,9),13)),xl=lx==null?P.w*.6:Math.min(P.w-60,lx+bs/2+1);
+ LV.forEach(function(l){var y=se.priceToCoordinate((l[0]+.5)*st);if(y==null||y<-th||y>P.h+th)return;var r=l[1]/mx,w=Math.max(18,bw*Math.sqrt(r)),xe=P.w-2,x0=xe-w;
+   if(x0>xl){x.fillStyle=col(r,.30+.3*r);x.fillRect(xl,y-th/2,x0-xl,th)}
+   x.fillStyle=col(r,.95);x.fillRect(Math.max(xl,x0),y-th/2,xe-Math.max(xl,x0),th);
+   if(free(y)){var t=lbl(l);x.font='700 11px ui-monospace,Menlo,monospace';x.textBaseline='middle';x.textAlign='right';var tw=x.measureText(t).width;
+    if(tw+10<=w){x.fillStyle=r>=.75?'#14120a':'#ffffff';x.fillText(t,xe-4,y+.5)}
+    else{x.lineWidth=3;x.strokeStyle='#0b0b0c';x.strokeText(t,x0-5,y+.5);x.fillStyle='#ffffff';x.fillText(t,x0-5,y+.5)}}});
  x.textBaseline='alphabetic'}
 /* ===== 513: Likvidatsiya heatmap'i (model, CoinGlass kabi) — /api/app/liqmap: OI o'sishi + leverage 10/25/50/100x → likvidatsiya narxlari,
    narx o'tsa yuviladi; Viridis palitrasi (binafsha → havorang → yashil → sariq) ===== */

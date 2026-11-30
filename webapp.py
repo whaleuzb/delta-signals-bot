@@ -930,7 +930,7 @@ async def api_footprint(request):
     return web.json_response(res, headers=NO_CACHE)
 
 
-# Heatmap: order book har 60 s da yoziladi (BTC, ETH doim; boshqalari — oxirgi 60 daqiqada so'ralgan bo'lsa, ≤8 ta),
+# Heatmap: order book har 60 s da yoziladi (BTC, ETH doim; boshqalari — oxirgi 24 soatda so'ralgan bo'lsa, ≤12 ta),
 # narx qadami bo'yicha (joriy narxdan ±3%) USD hajm; 24 soat xotirada. Javob — TF shamlari bo'yicha o'rtacha.
 _HM: dict = {}
 _HM_T = {"task": None}
@@ -967,14 +967,14 @@ async def _hm_snap(sym: str) -> None:
 async def _hm_loop() -> None:
     while True:
         t0 = time.time()
-        live = [s for s, h in _HM.items() if s in _HM_ALWAYS or t0 - h["at"] < 3600]
+        live = [s for s, h in _HM.items() if s in _HM_ALWAYS or t0 - h["at"] < 24 * 3600]   # 515: 24 soat
         for s in set(live) | set(_HM_ALWAYS):
             try:
                 await _hm_snap(s)
             except Exception:
                 log.info("Heatmap yozilmadi (%s)", s, exc_info=True)
-        for s in [s for s, h in _HM.items() if s not in _HM_ALWAYS and t0 - h["at"] > 3 * 3600]:
-            _HM.pop(s, None)                     # 3 soat so'ralmagan — xotiradan o'chiriladi
+        for s in [s for s, h in _HM.items() if s not in _HM_ALWAYS and t0 - h["at"] > 26 * 3600]:
+            _HM.pop(s, None)                     # 26 soat so'ralmagan — xotiradan o'chiriladi
         await asyncio.sleep(max(5.0, 60 - (time.time() - t0)))
 
 
@@ -989,7 +989,7 @@ async def api_heatmap(request):
         _HM_T["task"] = asyncio.get_running_loop().create_task(_hm_loop())
     h = _HM.get(sym)
     if h is None:
-        if sum(1 for s in _HM if s not in _HM_ALWAYS) >= 8:
+        if sum(1 for s in _HM if s not in _HM_ALWAYS) >= 12:
             old = min((s for s in _HM if s not in _HM_ALWAYS), key=lambda s: _HM[s]["at"])
             _HM.pop(old, None)
         await _hm_snap(sym)
