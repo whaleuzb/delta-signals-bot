@@ -1850,18 +1850,19 @@ function obwNeed(){var g=LW.g;if(!g)return;var k=alKey(g);if(!k||k.m!='crypto')r
    (markazdan ikki tomonga), ko'rinayotgan (yoki yuklangan barcha) shamlar bo'yicha; shamlar panel ostida qolmasligi uchun rightOffset kattalashtiriladi */
 function sideSvg(P){var x=indList().filter(function(z){return z.on&&z.t=='sdp'})[0],ts=LW.ch&&LW.ch.timeScale();
  if(!x){if(LW.sideRO&&ts){try{ts.applyOptions({rightOffset:6})}catch(e){}LW.sideRO=0}return''}
- if(!LW.rc||!LW.rc.length||!LW.se||!ts)return'';var p=x.p||{},se=LW.se,L=gxL(),W=Math.max(150,Math.min(P.w*(+p.wp||30)/100,440)),gap=8,pw=(W-gap)/2,xR=P.w-4,x1=xR-W,x2=x1+pw+gap,bs=8;try{bs=ts.options().barSpacing}catch(e){}
- var ro=Math.ceil((W+10)/Math.max(1,bs))+2;if(LW.sideRO!==ro){LW.sideRO=ro;try{ts.applyOptions({rightOffset:ro})}catch(e){}}
+ if(!LW.rc||!LW.rc.length||!LW.se||!ts)return'';/* 499: telefonda (tor grafik) ixcham: umumiy kenglik ≤34% (88–150px), sarlavha o'rniga «V» / «Δ», panellar orasi 3px */
+ var cmp=P.w<560,p=x.p||{},se=LW.se,L=gxL(),W=cmp?Math.max(88,Math.min(P.w*Math.min(34,+p.wp||30)/100,150)):Math.max(150,Math.min(P.w*(+p.wp||30)/100,440)),gap=cmp?3:8,pw=(W-gap)/2,xR=P.w-(cmp?2:4),x1=xR-W,x2=x1+pw+gap,bs=8;try{bs=ts.options().barSpacing}catch(e){}
+ var ro=Math.ceil((W+(cmp?4:10))/Math.max(1,bs))+(cmp?1:2);if(LW.sideRO!==ro){LW.sideRO=ro;try{ts.applyOptions({rightOffset:ro})}catch(e){}}
  var C=LW.rc,a=0,b=C.length-1;if(p.rng!='all'){var vr=ts.getVisibleLogicalRange();if(vr){a=Math.max(0,Math.floor(vr.from));b=Math.min(C.length-1,Math.ceil(vr.to))}}if(b<a)return'';
  var S0=C.slice(a,b+1),V=vpCalc(S0,{lay:'n',rs:+p.rs||36,va:70},'sdp|'+a+'|'+b+'|'+C.length+'|'+C[0][0]+'|'+LW.rlast+'|'+(p.rs||36));if(!V.B||!V.B.length)return'';
  var up=p.up||'#a6c938',dn=p.dn||'#d64545',o='',T=[['Hajm','Объём','Volume'],['Volume Delta','Дельта объёма','Volume Delta']];
- [x1,x2].forEach(function(xx,i){o+='<rect x="'+drN(xx)+'" y="0" width="'+drN(pw)+'" height="'+drN(P.h)+'" fill="#0b0b0c" fill-opacity=".94" stroke="rgba(255,255,255,.08)"/><text x="'+drN(xx+pw/2)+'" y="16" fill="rgba(232,236,223,.6)" font-size="11" font-weight="600" text-anchor="middle">'+esc(T[i][L])+'</text>'});
- var cx=x2+pw/2,sb=0,ss=0;o+='<line x1="'+drN(cx)+'" y1="24" x2="'+drN(cx)+'" y2="'+drN(P.h)+'" stroke="rgba(232,236,223,.22)"/>';
- V.B.forEach(function(z,i){var ya=se.priceToCoordinate(V.lo+V.st*(i+1)),yb=se.priceToCoordinate(V.lo+V.st*i);if(ya==null||yb==null)return;var h=Math.max(1,yb-ya-1.2);if(yb<24||ya>P.h)return;sb+=z.b;ss+=z.s;
+ [x1,x2].forEach(function(xx,i){o+='<rect x="'+drN(xx)+'" y="0" width="'+drN(pw)+'" height="'+drN(P.h)+'" fill="#0b0b0c" fill-opacity=".94" stroke="rgba(255,255,255,.08)"/>'+(cmp?'':'<text x="'+drN(xx+pw/2)+'" y="16" fill="rgba(232,236,223,.6)" font-size="11" font-weight="600" text-anchor="middle">'+esc(T[i][L])+'</text>')});
+ var cx=x2+pw/2,sb=0,ss=0;o+='<line x1="'+drN(cx)+'" y1="'+(cmp?0:24)+'" x2="'+drN(cx)+'" y2="'+drN(P.h)+'" stroke="rgba(232,236,223,.22)"/>';
+ V.B.forEach(function(z,i){var ya=se.priceToCoordinate(V.lo+V.st*(i+1)),yb=se.priceToCoordinate(V.lo+V.st*i);if(ya==null||yb==null)return;var h=Math.max(1,yb-ya-1.2);if(yb<(cmp?0:24)||ya>P.h)return;sb+=z.b;ss+=z.s;
   var f=z.v/V.mx,inV=i>=V.val&&i<=V.vah;o+='<rect x="'+drN(x1+1)+'" y="'+drN(ya+.6)+'" width="'+drN(Math.max(0,f*(pw-6)))+'" height="'+drN(h)+'" fill="'+up+'" fill-opacity="'+(.18+.62*f*(inV?1:.75)).toFixed(2)+'"/>';
   var d=z.b-z.s,ln=Math.abs(d)/V.mxd*(pw/2-6);if(ln>.3)o+='<rect x="'+drN(d>=0?cx:cx-ln)+'" y="'+drN(ya+.6)+'" width="'+drN(ln)+'" height="'+drN(h)+'" fill="'+(d>=0?up:dn)+'" fill-opacity=".88"/>'});
  var yp=se.priceToCoordinate(V.lo+V.st*(V.poc+.5));if(yp!=null&&p.poc!==0&&+p.poc!==0)o+='<line x1="'+drN(x1)+'" y1="'+drN(yp)+'" x2="'+drN(x1+pw)+'" y2="'+drN(yp)+'" stroke="#ffd23f" stroke-width="1.2"/>';
- var td=sb-ss;o+='<text x="'+drN(cx)+'" y="'+drN(P.h-8)+'" fill="'+(td>=0?up:dn)+'" font-size="10.5" font-weight="800" text-anchor="middle">Δ '+(td>=0?'+':'−')+lwK(Math.abs(td))+'</text>';
+ var td=sb-ss,yl0=se.priceToCoordinate(V.lo),yd=Math.min(P.h-8,(yl0==null?P.h:yl0)+15);o+='<text x="'+drN(cx)+'" y="'+drN(yd)+'" fill="'+(td>=0?up:dn)+'" font-size="'+(cmp?9:10.5)+'" font-weight="800" text-anchor="middle">Δ '+(td>=0?'+':'−')+lwK(Math.abs(td))+'</text>';
  return o}
 function obwSvg(P){var x=indList().filter(function(z){return z.on&&z.t=='obw'})[0];if(!x)return'';obwNeed();var D=LW.obwD||[];if(!D.length||!LW.se)return'';var p=x.p||{},mid=LW.rlast||D[0][0],bs=Math.max(.01,+p.bin||.1)/100*mid,M={};
  D.forEach(function(r){var k=(r[2]>0?'b':'a')+Math.round(r[0]/bs);var m=M[k]||(M[k]={p:Math.round(r[0]/bs)*bs,u:0,s:r[2]});m.u+=r[0]*r[1]});
@@ -2349,7 +2350,8 @@ function gxMenu(n,el){var G=GXS.filter(function(x){return x[0]==n})[0],g=LW.g;if
   return'<div class="fi gxi'+(g.tool==k?' on':'')+'" onclick="drPick(\''+n+'\',\''+k+'\')">'+DRI[k]+'<span>'+esc(gxName(k))+'</span><i class="gxs">'+esc(m.sc||'')+'</i><b class="gxf'+(fav.indexOf(k)>=0?' on':'')+'" onclick="event.stopPropagation();gxFavTog(\''+k+'\');this.classList.toggle(\'on\')">★</b></div>'}).join('')}).join('<hr>')+'</div>';
  flyOpen(el,h,side)}
 /* sevimlilar paneli — grafik ustida suriladigan doimiy qator (TradingView «Favorites toolbar») */
-function gxBarOn(){try{return localStorage.getItem('tc_dfbar')!=='0'}catch(e){return true}}
+/* 499: telefonda sevimlilar paneli standart o'chiq (grafik ustini yopmasin); ★ bilan yoqiladi va eslab qolinadi */
+function gxBarOn(){try{var v=localStorage.getItem('tc_dfbar');if(v===null)return dw();return v!=='0'}catch(e){return true}}
 /* 461: kompyuterda standart — yuqori qatorga joylashgan (ramkasiz); ⠿ dan tortib chiqarilsa grafik ustida suzadi ('f'), qayta yuqoriga tortilsa yoki ⠿ 2 marta bosilsa — joyiga qaytadi */
 function gxDock(){var m;try{m=localStorage.getItem('tc_dfbar')}catch(e){}return dw()&&LW.fs&&m!=='f'&&!!document.getElementById('gxslot')}
 function gxHost(){return gxDock()?document.getElementById('gxslot'):LW.fs?document.getElementById('lwfsc'):LW.el&&LW.el.parentNode}
