@@ -1957,7 +1957,10 @@ function ofCv(P){var fp=ofOn('fp'),hm=ofOn('hm'),tp=ofOn('tpo'),bb=ofOn('bub'),x
  if((x=ofCtx('hc4',bb,P,''))){bubNeed(bb.p||{});try{bubPaint(x,P,bb.p||{})}catch(e){}}
  if((x=ofCtx('hc3',tp,P,''))){tpoNeed();try{tpoPaint(x,P,tp.p||{})}catch(e){}}
  if((x=ofCtx('hc2',hm,P,'screen'))){hmNeed();try{hmPaint(x,P,hm.p||{})}catch(e){}}
- if((x=ofCtx('hc',fp,P,''))){fpNeed();try{fpPaint(x,P,fp.p||{})}catch(e){}}}
+ if((x=ofCtx('hc',fp,P,''))){fpNeed();try{fpPaint(x,P,fp.p||{})}catch(e){}}
+ /* 508: qatlamlar tartibi (pastdan): heatmap → TPO → footprint → bubbles → chizmalar SVG; canvaslar yaratilish tartibiga bog'liq bo'lmasin */
+ var Q=['hc2','hc3','hc','hc4'].map(function(k){return LW[k]}).filter(function(c){return c&&c.isConnected&&LW.sv&&c.parentNode===LW.sv.parentNode}),ok=true;for(var q=0;q<Q.length;q++){if((q<Q.length-1?Q[q+1]:LW.sv)!==Q[q].nextSibling){ok=false;break}}
+ if(!ok)Q.forEach(function(c){LW.sv.parentNode.insertBefore(c,LW.sv)})}
 var HMR=[[0,[8,14,48]],[.18,[18,40,140]],[.38,[21,101,255]],[.58,[0,229,255]],[.76,[255,230,0]],[.9,[255,80,30]],[1,[255,255,255]]];
 function hmCol(n){for(var i=1;i<HMR.length;i++)if(n<=HMR[i][0]){var a=HMR[i-1],b=HMR[i],f=(n-a[0])/(b[0]-a[0]);return[0,1,2].map(function(k){return Math.round(a[1][k]+(b[1][k]-a[1][k])*f)})}return HMR[HMR.length-1][1]}
 function hmPaint(x,P,p){var D=LW.hmD,se=LW.se;if(!se)return;if(!D||!D.step){x.font='600 10.5px sans-serif';x.textAlign='left';x.fillStyle='rgba(232,236,223,.6)';x.fillText(D&&D.err?['Heatmap: order book olinmadi','Heatmap: стакан недоступен','Heatmap: order book unavailable'][gxL()]:['Heatmap: yuklanmoqda…','Heatmap: загрузка…','Heatmap: loading…'][gxL()],10,P.h-24);return}var st=D.step,bs=8;try{bs=LW.ch.timeScale().options().barSpacing}catch(e){}
