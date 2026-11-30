@@ -127,9 +127,66 @@ _MKT = {"oi": "/futures/data/openInterestHist", "ls": "/futures/data/globalLongS
 _MKT_P = {"5m", "15m", "30m", "1h", "2h", "4h", "6h", "12h", "1d"}
 
 
+async def depth_wide(sym: str, step: float) -> list:
+    """512: keng order book — Binance spot (5000) + Binance USDⓈ-M futures (1000) + OKX spot (books-full 5000) +
+    Coinbase (level2, to'liq; BASE-USD). `step` narx qadamiga yig'iladi, joriy narxdan ±15%: [[bin o'rtasi, base hajm, 1/-1], ...]."""
+    import asyncio
+    import math
+    import httpx
+    base = sym[:-4]
+    srcs = [("https://api.binance.com/api/v3/depth", {"symbol": sym, "limit": 5000}, "bn"),
+            ("https://fapi.binance.com/fapi/v1/depth", {"symbol": sym, "limit": 1000}, "bn"),
+            ("https://www.okx.com/api/v5/market/books-full", {"instId": f"{base}-USDT", "sz": 5000}, "okx"),
+            (f"https://api.exchange.coinbase.com/products/{base}-USD/book", {"level": 2}, "cb")]
+    async with httpx.AsyncClient(timeout=15, headers={"User-Agent": "tc-relay"}) as c:
+        async def one(u, q, kind):
+            try:
+                r = await c.get(u, params=q)
+                if r.status_code != 200:
+                    return None
+                j = r.json() or {}
+                if kind == "okx":
+                    d = (j.get("data") or [{}])[0]
+                    return {"bids": [x[:2] for x in d.get("bids") or []], "asks": [x[:2] for x in d.get("asks") or []]}
+                return {"bids": [x[:2] for x in j.get("bids") or []], "asks": [x[:2] for x in j.get("asks") or []]}
+            except Exception:
+                return None
+        books = [b for b in await asyncio.gather(*[one(*x) for x in srcs]) if b]
+    if not books:
+        return []
+    bb = max((float(b["bids"][0][0]) for b in books if b["bids"]), default=0)
+    aa = min((float(b["asks"][0][0]) for b in books if b["asks"]), default=0)
+    if not bb or not aa:
+        return []
+    mid = (bb + aa) / 2
+    if not step or step <= 0 or not math.isfinite(step):
+        step = mid * 0.0005
+    lo, hi = mid * 0.85, mid * 1.15
+    agg: dict = {}
+    for b in books:
+        for side, sg in (("bids", 1), ("asks", -1)):
+            for p, q in b[side]:
+                try:
+                    p, q = float(p), float(q)
+                except (TypeError, ValueError):
+                    continue
+                if lo <= p <= hi and q > 0:
+                    k = (int(p // step), sg)
+                    agg[k] = agg.get(k, 0.0) + q
+    return [[(i + 0.5) * step, round(q, 6), sg] for (i, sg), q in agg.items()]
+
+
 async def mkt_fetch(kind: str, sym: str, period: str) -> list:
     import re
     import httpx
+    if kind == "depthw":
+        if not re.fullmatch(r"[A-Z0-9]{2,20}USDT", sym):
+            raise ValueError("bad")
+        try:
+            st = float(period or 0)
+        except ValueError:
+            st = 0.0
+        return await depth_wide(sym, st)
     if kind == "depth":
         # 434: order book (spot, 1000 daraja) — grafikdagi «devorlar» uchun
         if not re.fullmatch(r"[A-Z0-9]{2,20}USDT", sym):

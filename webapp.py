@@ -736,12 +736,14 @@ async def api_orderflow(request):
         raise web.HTTPBadRequest()
     key = (kind, sym, period if kind not in ("fund", "depth") else "")
     hit = _OF_C.get(key)
-    if hit and time.monotonic() - hit[0] < (8 if kind == "depth" else 60):
+    if hit and time.monotonic() - hit[0] < (15 if kind == "depth" else 60):
         return web.json_response({"d": hit[1]}, headers=NO_CACHE)
     url = os.getenv("CEX_RELAY_URL", "").rstrip("/")
     try:
         if kind == "liq":
             d = await _liq_hist(sym, str(body.get("tf") or "1h"))
+        elif kind == "depth":                     # 512: Order Book indikatori ham keng book'dan
+            d = await _depth_fetch(sym, 0.0)
         elif url:
             import httpx
             async with httpx.AsyncClient(timeout=20) as c:
@@ -776,22 +778,28 @@ def _nice(x: float) -> float:
     return 10 * e
 
 
-async def _depth_fetch(sym: str) -> list | None:
-    """Order book (Binance spot, 1000 daraja) — orderflow `depth` bilan bir yo'l (Singapur relay yoki to'g'ridan)."""
+async def _depth_fetch(sym: str, step: float = 0.0) -> list | None:
+    """512: keng order book (relay `depthw`: Binance spot+futures, OKX, Coinbase; `step` bo'yicha yig'ilgan, ±15%).
+    Relay eski bo'lsa yoki bo'sh qaytsa — Binance spot 5000 + futures 1000 (`depth` big)."""
     url = os.getenv("CEX_RELAY_URL", "").rstrip("/")
-    try:
-        if url:
-            import httpx
-            async with httpx.AsyncClient(timeout=20) as c:
-                r = await c.post(f"{url}/mkt", json={"kind": "depth", "sym": sym, "period": "big"},
-                                 headers={"X-Relay-Token": os.getenv("RELAY_TOKEN", "")})
-            r.raise_for_status()
-            return r.json().get("d")
-        import cexrelay
-        return await cexrelay.mkt_fetch("depth", sym, "big")
-    except Exception as e:
-        log.info("Depth olinmadi (%s): %s", sym, type(e).__name__)
-        return None
+    for kind, per in (("depthw", f"{step:.10g}"), ("depth", "big")):
+        try:
+            if url:
+                import httpx
+                async with httpx.AsyncClient(timeout=25) as c:
+                    r = await c.post(f"{url}/mkt", json={"kind": kind, "sym": sym, "period": per},
+                                     headers={"X-Relay-Token": os.getenv("RELAY_TOKEN", "")})
+                if r.status_code >= 400:
+                    continue
+                d = r.json().get("d")
+            else:
+                import cexrelay
+                d = await cexrelay.mkt_fetch(kind, sym, per)
+            if d:
+                return d
+        except Exception as e:
+            log.info("Depth olinmadi (%s %s): %s", kind, sym, type(e).__name__)
+    return None
 
 
 # Footprint: tanlangan TF shamlari ichidagi kichik TF (Binance spot) shamlarining taker buy / sell hajmi
@@ -932,7 +940,8 @@ _HM_ALWAYS = ("BTCUSDT", "ETHUSDT")
 async def _hm_snap(sym: str) -> None:
     import array
     from collections import deque
-    d = await _depth_fetch(sym)
+    h0 = _HM.get(sym)
+    d = await _depth_fetch(sym, h0["step"] if h0 else 0.0)
     if not d:
         return
     bids = [r for r in d if r[2] > 0]
@@ -944,7 +953,7 @@ async def _hm_snap(sym: str) -> None:
     if h is None:
         h = _HM[sym] = {"step": _nice(mid * 0.0005), "S": deque(maxlen=1440), "at": 0.0}
     st = h["step"]
-    lo, hi = mid * 0.92, mid * 1.08                 # 510: ±8% (chuqur book bilan)
+    lo, hi = mid * 0.85, mid * 1.15                 # 512: ±15% (OKX/Coinbase chuqur book bilan)
     b0, b1 = int(lo // st), int(hi // st)
     if b1 - b0 > 800:
         return
