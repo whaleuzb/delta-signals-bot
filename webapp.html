@@ -2131,7 +2131,7 @@ var GXI={
  xgh:gI('<path d="M4 22v-6M8 20v-8M12 18v-8M16 14v-6M20 12v-6M24 10v-6" stroke-dasharray="2 1.5"/>'),xsec:gI('<path d="M5 23L20 5M5 23h18M20 5a20 20 0 0 1 3 18"/>'+gD(5,23)),
  xavw:gI('<path d="M5 6v16M12 9v12M19 7v14"/><rect x="3" y="9" width="4" height="9"/><rect x="10" y="11" width="4" height="6"/><rect x="17" y="10" width="4" height="8"/><path d="M3 20c6-4 12 0 22-7" stroke-dasharray="2 1.5"/>'),
  fr:gI('<path d="M4 4v20M24 4v20"/><path d="M4 8h9M4 12h14M4 16h11M4 20h6" stroke-width="2.4"/>'),vp:gI('<path d="M5 4v20"/><path d="M5 8h12M5 12h16M5 16h9M5 20h6" stroke-width="2.4"/>'+gD(5,24)),
- xpr:gI('<path d="M14 4v20M10 8l4-4 4 4M10 20l4 4 4-4M6 4h16M6 24h16"/>'),xdr:gI('<path d="M4 14h20M8 10l-4 4 4 4M20 10l4 4-4 4M4 6v16M24 6v16"/>'),ms:gI('<path d="M4 4v20M24 4v20M4 14h20M14 4v20M18 10l4 4-4 4M10 8l4-4 4 4"/>'),
+ xpr:gI('<path d="M14 4v20M10 8l4-4 4 4M10 20l4 4 4-4M6 4h16M6 24h16"/>'),xdr:gI('<path d="M4 14h20M8 10l-4 4 4 4M20 10l4 4-4 4M4 6v16M24 6v16"/>'),xdd:gI('<path d="M4 6h20" stroke-dasharray="2 2"/><path d="M4 6l5 3 4 8 4-3 3 7 4-5"/><path d="M20 6v15M17 18l3 3 3-3"/>'),ms:gI('<path d="M4 4v20M24 4v20M4 14h20M14 4v20M18 10l4 4-4 4M10 8l4-4 4 4"/>'),
  xbr:gI('<path d="M5 22c4-1 4-6 8-7s7 3 10-2"/><path d="M19 4l5 5-8 8-5-5z"/>'),xhi:gI('<path d="M4 23h20" stroke-width="4" stroke-opacity=".5"/><path d="M8 18l9-12 5 4-9 12z"/>'),
  xam:gI('<path d="M6 22L18 10M14 8l7-2-2 7z"/><path d="M6 22l2-6 4 4z"/>'),ar:gI('<path d="M6 22L22 6M14 6h8v8"/>'+gD(6,22)),xau:gI('<path d="M14 4l8 9h-5v10h-6V13H6z"/>'),xad:gI('<path d="M14 24l8-9h-5V5h-6v10H6z"/>'),
  rc:gI('<rect x="5" y="7" width="18" height="14"/>'+gD(5,7)+gD(23,21)),xrr:gI('<path d="M8 4l16 8-6 12L2 16z"/>'+gD(8,4)+gD(24,12)+gD(18,24)),xpa:gI('<path d="M4 21l6-10 6 6 8-10M20 7h4v4"/>'+gD(4,21)+gD(10,11)+gD(16,17)),
@@ -2154,7 +2154,7 @@ var GXT=[
  ['xcyl','Siklik chiziqlar','Циклические линии','Cyclic lines',2],['xtc','Vaqt sikllari','Временные циклы','Time cycles',2],['xsin','Sinus chizig\'i','Синусоида','Sine line',2],
  ['lp','Long pozitsiya','Длинная позиция','Long position',1],['sp','Short pozitsiya','Короткая позиция','Short position',1],['xpfc','Pozitsiya prognozi','Прогноз позиции','Position forecast',2],['xbp','Shamlar patterni','Шаблон баров','Bars pattern',3],['xgh','Arvoh shamlar (ghost feed)','Призрачные свечи','Ghost feed','m'],['xsec','Sektor','Сектор','Sector',3],
  ['xavw','Anchored VWAP','Anchored VWAP','Anchored VWAP',1],['fr','Fixed range volume profile','Фикс. профиль объёма','Fixed range volume profile',2],['vp','Anchored volume profile','Якорный профиль объёма','Anchored volume profile',1],
- ['xpr','Narx oralig\'i','Диапазон цен','Price range',2],['xdr','Sana oralig\'i','Диапазон дат','Date range',2],['ms','Sana va narx oralig\'i','Диапазон дат и цен','Date and price range',2],
+ ['xpr','Narx oralig\'i','Диапазон цен','Price range',2],['xdr','Sana oralig\'i','Диапазон дат','Date range',2],['xdd','Drawdown (shamlar pasayishi)','Просадка (drawdown свечей)','Candle drawdown',2],['ms','Sana va narx oralig\'i','Диапазон дат и цен','Date and price range',2],
  ['xbr','Mo\'yqalam','Кисть','Brush','f'],['xhi','Marker (highlighter)','Маркер','Highlighter','f'],
  ['xam','Strelka markeri','Маркер-стрелка','Arrow marker',2],['ar','Strelka','Стрелка','Arrow',2],['xau','Yuqoriga strelka belgisi','Стрелка вверх','Arrow mark up',1],['xad','Pastga strelka belgisi','Стрелка вниз','Arrow mark down',1],
  ['rc','To\'rtburchak','Прямоугольник','Rectangle',2,'Alt+Shift+R'],['xrr','Burilgan to\'rtburchak','Повёрнутый прямоугольник','Rotated rectangle',3],['xpa','Yo\'l (path)','Путь','Path','m'],['xci','Aylana','Круг','Circle',2],['xel','Ellips','Эллипс','Ellipse',2],
@@ -2165,7 +2165,7 @@ var GXM={};GXT.forEach(function(r){GXM[r[0]]={n:[r[1],r[2],r[3]],p:r[4],sc:r[5]|
 var GXS=[['ln',[['LINES',['tl','ry','xil','xxl','xta','hl','xhr','xvl','xcl']],['CHANNELS',['pc','xrg','xft','xdc']],['PITCHFORKS',['xpf','xsp','xms','xip']]]],
  ['fib',[['FIBONACCI',['fb','xfe','xfc','xftz','xfsf','xftt','xfci','xfsp','xfsa','xfw','xpfn']],['GANN',['xgb','xgsf','xgs','xgf']]]],
  ['pat',[['CHART PATTERNS',['xab','xcy','xhs','xabcd','xtp','x3d']],['ELLIOTT WAVES',['xe5','xec','xet','xew','xex']],['CYCLES',['xcyl','xtc','xsin']]]],
- ['fc',[['FORECASTING',['lp','sp','xpfc','xbp','xgh','xsec']],['VOLUME-BASED',['xavw','fr','vp']],['MEASURERS',['xpr','xdr','ms']]]],
+ ['fc',[['FORECASTING',['lp','sp','xpfc','xbp','xgh','xsec']],['VOLUME-BASED',['xavw','fr','vp']],['MEASURERS',['xpr','xdr','xdd','ms']]]],
  ['sh',[['BRUSHES',['xbr','xhi']],['ARROWS',['xam','ar','xau','xad']],['SHAPES',['rc','xrr','xpa','xci','xel','xpl','xtr','xarc','xcv','xdcv']]]],
  ['tx',[['TEXT',['tx']]]]];
 var GXH={LINES:['Chiziqlar','Линии','Lines'],CHANNELS:['Kanallar','Каналы','Channels'],PITCHFORKS:['Pitchforklar','Вилы','Pitchforks'],FIBONACCI:['Fibonachchi','Фибоначчи','Fibonacci'],GANN:['Gann','Ганн','Gann'],
@@ -2177,11 +2177,11 @@ function gxName(k){var m=GXM[k];return m?m.n[gxL()]:stl(k)}
 (function(){for(var k in GXI)DRI[k]=GXI[k];GXT.forEach(function(r){['uz','ru','en'].forEach(function(l,i){if(STL[l]&&!STL[l][r[0]])STL[l][r[0]]=r[1+i]})});
  DRG=GXS.map(function(G){var a=[];G[1].forEach(function(s){a=a.concat(s[1])});return[G[0],a]});
  var LNC='#4da3ff',FIBC2='#b48cff',PATC='#2ed3b7',EWC='#ffc83d';
- GXT.forEach(function(r){var k=r[0];if(!GXM[k].g||DRDEF[k])return;var c=/^x(f|pf|gb|gs|gf)/.test(k)?FIBC2:/^x(ab|cy|hs|abcd|tp|3d)$/.test(k)?PATC:/^xe/.test(k)?EWC:k=='xbr'?'#ff5ca8':k=='xhi'?'#ffc83d':k=='xau'?'#22c55e':k=='xad'?'#ef4444':k=='xavw'?'#ff8a3d':LNC;
+ GXT.forEach(function(r){var k=r[0];if(!GXM[k].g||DRDEF[k])return;var c=/^x(f|pf|gb|gs|gf)/.test(k)?FIBC2:/^x(ab|cy|hs|abcd|tp|3d)$/.test(k)?PATC:/^xe/.test(k)?EWC:k=='xbr'?'#ff5ca8':k=='xhi'?'#ffc83d':k=='xau'?'#22c55e':k=='xad'?'#ef4444':k=='xavw'?'#ff8a3d':k=='xdd'?'#ef4444':LNC;
   DRDEF[k]={c:c,w:k=='xhi'?14:1.6,ls:0,fo:k=='xhi'?.35:/^x(rr|ci|el|pl|tr|arc|ab|cy|hs|sec|ft|dc|pr|dr|xgb)$/.test(k)?.12:0,lb:1,tx:'',txc:'#e8ecdf',txs:11};
   DRF[k]=[['c','c'],['w','w'],['ls','ls']].concat(DRDEF[k].fo||k=='xpf'||k=='xsp'||k=='xms'||k=='xip'?[['fo','rg',0,1,.05]]:[]).concat([['lb','ck']])})})();
 /* sevimlilar */
-var GXFD=['tl','hl','xhr','xvl','pc','fb','xfe','xe5','xec','lp','sp','xbp','fr','vp','xpr','xbr','rc','xpa','xci','xcv'];
+var GXFD=['tl','hl','xhr','xvl','pc','fb','xfe','xe5','xec','lp','sp','xbp','fr','vp','xpr','xdd','xbr','rc','xpa','xci','xcv'];
 function gxFav(){try{var a=JSON.parse(localStorage.getItem('tc_drfav')||'null');if(Array.isArray(a))return a}catch(e){}return GXFD.slice()}
 function gxFavPut(a){try{localStorage.setItem('tc_drfav',JSON.stringify(a))}catch(e){}csPush('drfav',a);gxBar()}
 function gxFavTog(k){var a=gxFav(),i=a.indexOf(k);if(i>=0)a.splice(i,1);else a.push(k);gxFavPut(a)}
@@ -2384,6 +2384,23 @@ function gxOne(d,P,dr,sel,S2,c,w,dsh,id){var se=LW.se,pts=d.pts||[d.a].concat(d.
    o+='<line x1="'+N(xx5)+'" y1="'+N(Math.min(yo2,yc2)-wk)+'" x2="'+N(xx5)+'" y2="'+N(Math.max(yo2,yc2)+wk)+'" stroke="'+col2+'" stroke-opacity=".5"/><rect x="'+N(xx5-bs2*.3)+'" y="'+N(Math.min(yo2,yc2))+'" width="'+N(bs2*.6)+'" height="'+N(Math.max(1,Math.abs(yc2-yo2)))+'" fill="'+col2+'" fill-opacity=".45"/>';pv=yc2;GA.push([xx5,yc2])}}HP(GA.length>1?GA:[[X[0],Y[0]],[X[n-1],Y[n-1]]])}
  else if(k=='xavw'){var R3=LW.rt,C3=LW.rc,st=0;while(st<R3.length&&R3[st]<A0.t)st++;var cv=0,cpv=0,VA=[];for(var q5=st;q5<R3.length;q5++){var r5=C3[q5],v5=+r5[5]||0,tp5=(+r5[2]+ +r5[3]+ +r5[4])/3;cv+=v5;cpv+=tp5*v5;if(!cv)continue;var x6=drX(R3[q5]),y6=se.priceToCoordinate(cpv/cv);if(x6!=null&&y6!=null)VA.push([x6,y6])}
   o+=PL(VA,0,0,c,w);HP(VA.length>1?VA:[[X[0],Y[0]],[X[0]+1,Y[0]]]);if(VA.length&&S2.lb)o+=T(VA[VA.length-1][0]+4,VA[VA.length-1][1]+4,'VWAP '+fp(cpv/cv),'start',c,9.5);o+=L(X[0],Y[0]-12,X[0],Y[0]+12,c,1,'')}
+ /* 491: Drawdown — oraliqdagi shamlar: yugurib boruvchi cho'qqi (high) dan keyingi low gacha pasayish; maks. drawdown va run-up */
+ else if(k=='xdd'){if(n<2)return'';var R6=LW.rt,C6=LW.rc,ta6=Math.min(A0.t,B0.t),tb6=Math.max(A0.t,B0.t),xa6=Math.min(X[0],X[1]),xb6=Math.max(X[0],X[1]);
+  o+='<rect x="'+N(xa6)+'" y="0" width="'+N(Math.max(1,xb6-xa6))+'" height="'+N(P.h)+'" fill="'+c+'" fill-opacity=".04" stroke="'+c+'" stroke-opacity=".35" stroke-dasharray="3 3"/>';
+  var pk=-Infinity,pkI=-1,tr=Infinity,trI=-1,mdd=0,dP=-1,dT=-1,mru=0,PK=[],LO=[],cnt=0;
+  for(var q6=0;q6<R6.length;q6++){if(R6[q6]<ta6)continue;if(R6[q6]>tb6)break;var h6=+C6[q6][2],l6=+C6[q6][3];cnt++;
+   if(h6>pk){pk=h6;pkI=q6}var dd6=pk>0?(pk-l6)/pk:0;if(dd6>mdd){mdd=dd6;dP=pkI;dT=q6}
+   if(l6<tr){tr=l6;trI=q6}var ru6=tr>0?(h6-tr)/tr:0;if(ru6>mru)mru=ru6;
+   var x6=drX(R6[q6]),yp6=se.priceToCoordinate(pk),yl6=se.priceToCoordinate(l6);if(x6!=null&&yp6!=null&&yl6!=null){PK.push([x6,yp6]);LO.push([x6,yl6])}}
+  if(PK.length>1)o+='<path d="M'+PK.map(function(q){return N(q[0])+' '+N(q[1])}).join('L')+'L'+LO.slice().reverse().map(function(q){return N(q[0])+' '+N(q[1])}).join('L')+'Z" fill="'+c+'" fill-opacity="'+(fo||.12)+'"/>'+PL(PK,0,0,c,1,' stroke-dasharray="4 3" stroke-opacity=".8"');
+  if(dP>=0&&dT>=0){var px6=drX(R6[dP]),tx6=drX(R6[dT]),pp6=+C6[dP][2],tl6=+C6[dT][3],py6=se.priceToCoordinate(pp6),ty6=se.priceToCoordinate(tl6);
+   if(px6!=null&&tx6!=null&&py6!=null&&ty6!=null){o+=L(px6,py6,tx6,py6,c,1,' stroke-dasharray="3 3"')+L(tx6,py6,tx6,ty6,c,w+.4,'')+'<path d="M'+N(tx6-5)+' '+N(ty6-7)+'L'+N(tx6)+' '+N(ty6)+'L'+N(tx6+5)+' '+N(ty6-7)+'" fill="none" stroke="'+c+'" stroke-width="'+(w+.4)+'"/>'
+    +'<circle cx="'+N(px6)+'" cy="'+N(py6)+'" r="3.5" fill="#22c55e" stroke="#0b0b0c"/><circle cx="'+N(tx6)+'" cy="'+N(ty6)+'" r="3.5" fill="'+c+'" stroke="#0b0b0c"/>';
+    if(S2.lb){var L6=gxL(),DDL=[['Maks. drawdown','Макс. просадка','Max drawdown'],['sham','свечей','bars'],['Run-up','Рост','Run-up']];
+     var s61=DDL[0][L6]+' −'+(mdd*100).toFixed(2)+'% (−'+fp(pp6-tl6)+')',s62=(dT-dP)+' '+DDL[1][L6]+' · '+DDL[2][L6]+' +'+(mru*100).toFixed(2)+'%',hw6=Math.max(s61.length,s62.length)*3.4+8,lx6=Math.max(hw6,Math.min(P.w-hw6,tx6)),ly6=ty6+40>P.h?py6-30:ty6+18;
+     o+=T(lx6,ly6,s61,'middle','#0b0b0c',10,c)+T(lx6,ly6+18,s62,'middle','#e8ecdf',9.5,'#2a2f3a')}}}
+  else if(S2.lb&&cnt)o+=T((xa6+xb6)/2,24,'Drawdown 0%','middle','#0b0b0c',10,c);
+  seg(X[0],Y[0],X[1],Y[1])}
  else if(k=='xpr'||k=='xdr'){if(n<2)return'';var up3=B0.p>=A0.p,mc2=k=='xpr'?(up3?'#4da3ff':'#ef4444'):'#4da3ff',rx2=Math.min(X[0],X[1]),ry2=Math.min(Y[0],Y[1]),rw2=Math.abs(X[1]-X[0]),rh2=Math.abs(Y[1]-Y[0]);
   o+='<rect x="'+N(rx2)+'" y="'+N(ry2)+'" width="'+N(Math.max(1,rw2))+'" height="'+N(Math.max(1,rh2))+'" fill="'+mc2+'" fill-opacity=".14"/>';
   if(k=='xpr'){var mx2=(X[0]+X[1])/2,dp4=B0.p-A0.p,pc4=dp4/A0.p*100;o+=L(mx2,Y[0],mx2,Y[1],mc2,1.4,'')+'<path d="M'+N(mx2-5)+' '+N(Y[1]+(up3?6:-6))+'L'+N(mx2)+' '+N(Y[1])+'L'+N(mx2+5)+' '+N(Y[1]+(up3?6:-6))+'" fill="none" stroke="'+mc2+'" stroke-width="1.4"/>'+T(mx2,up3?ry2-8:ry2+rh2+16,(dp4>=0?'+':'−')+fp(Math.abs(dp4))+' ('+(pc4>=0?'+':'')+pc4.toFixed(2)+'%)','middle','#0b0b0c',10,mc2)}
