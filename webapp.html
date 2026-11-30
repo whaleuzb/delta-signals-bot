@@ -1862,10 +1862,12 @@ function bigvSvg(P){var x=indList().filter(function(z){return z.on&&z.t=='bigv'}
   sum+=v;if(j+1-q>n){sum-=val(C[q]);q++}}
  return o}
 function sideSvg(P){var x=indList().filter(function(z){return z.on&&z.t=='sdp'})[0],ts=LW.ch&&LW.ch.timeScale();
- if(!x){if(LW.sideRO&&ts){try{ts.applyOptions({rightOffset:6})}catch(e){}LW.sideRO=0}return''}
+ if(!x){clearTimeout(LW.sideT);if(LW.sideRO!=null&&ts){try{ts.applyOptions({rightOffset:6})}catch(e){}LW.sideRO=null}return''}
  if(!LW.rc||!LW.rc.length||!LW.se||!ts)return'';/* 499: telefonda (tor grafik) ixcham: umumiy kenglik ≤34% (88–150px), sarlavha o'rniga «V» / «Δ», panellar orasi 3px */
  var cmp=P.w<560,p=x.p||{},se=LW.se,L=gxL(),W=cmp?Math.max(88,Math.min(P.w*Math.min(34,+p.wp||30)/100,150)):Math.max(150,Math.min(P.w*(+p.wp||30)/100,440)),gap=cmp?3:8,pw=(W-gap)/2,xR=P.w-(cmp?2:4),x1=xR-W,x2=x1+pw+gap,bs=8;try{bs=ts.options().barSpacing}catch(e){}
- var ro=Math.ceil((W+(cmp?4:10))/Math.max(1,bs))+(cmp?1:2);if(LW.sideRO!==ro){LW.sideRO=ro;try{ts.applyOptions({rightOffset:ro})}catch(e){}}
+ /* 505: rightOffset har chizishda o'rnatilsa — masshtab o'zgarganda (g'ildirak/pinch) grafik kelajakka sakrab, bo'sh qolardi.
+    Endi: faqat 700 ms jimlikdan keyin, oxirgi sham ko'rinib turgan bo'lsa va farq ≥3 sham bo'lsa; ≤150 sham */
+ var ro=Math.min(150,Math.ceil((W+(cmp?4:10))/Math.max(1,bs))+(cmp?1:2));if(LW.sideRO==null||Math.abs(LW.sideRO-ro)>=3){clearTimeout(LW.sideT);LW.sideT=setTimeout(function(){if(LW.vrT||!LW.ch)return;var r3=ts.getVisibleLogicalRange();if(!r3||r3.to<LW.n-1)return;if(LW.sideRO!=null&&Math.abs(LW.sideRO-ro)<3)return;LW.sideRO=ro;try{ts.applyOptions({rightOffset:ro})}catch(e){}},700)}
  var C=LW.rc,a=0,b=C.length-1;if(p.rng!='all'){var vr=ts.getVisibleLogicalRange();if(vr){a=Math.max(0,Math.floor(vr.from));b=Math.min(C.length-1,Math.ceil(vr.to))}}if(b<a)return'';
  var S0=C.slice(a,b+1),V=vpCalc(S0,{lay:'n',rs:+p.rs||36,va:70},'sdp|'+a+'|'+b+'|'+C.length+'|'+C[0][0]+'|'+LW.rlast+'|'+(p.rs||36));if(!V.B||!V.B.length)return'';
  var up=p.up||'#a6c938',dn=p.dn||'#d64545',o='',T=[['Hajm','Объём','Volume'],['Volume Delta','Дельта объёма','Volume Delta']];
