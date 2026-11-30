@@ -1097,6 +1097,118 @@ async def api_bubbles(request):
     return web.json_response(res, headers=NO_CACHE)
 
 
+# ===== 513: Likvidatsiya heatmap'i (model, CoinGlass kabi) =====
+# Binance futures OI tarixi (sumOpenInterestValue, USD) va shu davr shamlari: OI o'sgan davrda yangi pozitsiyalar sham yopilish
+# narxida ochilgan deb olinadi; long/short ulushi — taker buy ulushi; leverage taqsimoti _LQ_LEV. Likvidatsiya narxi:
+# long = narx×(1−1/lev+0.004), short = narx×(1+1/lev−0.004). OI kamaysa — barcha darajalar mutanosib kamayadi; narx darajadan
+# o'tsa (long: low ≤ daraja, short: high ≥ daraja) — daraja yuviladi. Har grafik TF shami oxiridagi holat — ustun.
+_LQ_LEV = ((10, 0.30), (25, 0.25), (50, 0.25), (100, 0.20))
+_LQ_PER = {"1m": "5m", "2m": "5m", "3m": "5m", "5m": "5m", "10m": "5m", "15m": "5m", "30m": "15m", "1h": "15m",
+           "2h": "30m", "4h": "1h", "1d": "4h", "1w": "1d"}
+_LQ_C: dict = {}
+
+
+async def _of_fetch(kind: str, sym: str, period: str):
+    url = os.getenv("CEX_RELAY_URL", "").rstrip("/")
+    if url:
+        import httpx
+        async with httpx.AsyncClient(timeout=20) as c:
+            r = await c.post(f"{url}/mkt", json={"kind": kind, "sym": sym, "period": period},
+                             headers={"X-Relay-Token": os.getenv("RELAY_TOKEN", "")})
+        r.raise_for_status()
+        return r.json().get("d")
+    import cexrelay
+    return await cexrelay.mkt_fetch(kind, sym, period)
+
+
+async def api_liqmap(request):
+    body, _uid = await _body(request)
+    sym = re.sub(r"[^A-Z0-9]", "", str(body.get("sym") or "").upper())
+    sym = re.sub(r"(USDT|USDC|FDUSD)$", "", sym) + "USDT"
+    tf = str(body.get("tf") or "1h")
+    per = _LQ_PER.get(tf)
+    if not per or not re.fullmatch(r"[A-Z0-9]{2,20}USDT", sym):
+        return web.json_response({"cols": [], "err": "tf"}, headers=NO_CACHE)
+    key = (sym, tf)
+    hit = _LQ_C.get(key)
+    if hit and time.monotonic() - hit[0] < 90:
+        return web.json_response(hit[1], headers=NO_CACHE)
+    try:
+        oi = await _of_fetch("oi", sym, per)
+    except Exception as e:
+        log.info("Liq heatmap OI olinmadi (%s): %s", sym, type(e).__name__)
+        oi = None
+    if not oi or len(oi) < 10:
+        return web.json_response({"cols": [], "err": "oi"}, headers=NO_CACHE)
+    oi = sorted((int(t), float(v)) for t, v in oi)
+    pms = _TF_MS[per]
+    ks = await _sub_klines(sym, per, oi[0][0], int(time.time() * 1000))
+    K = {c.open_ms: c for c in ks}
+    if not K:
+        return web.json_response({"cols": [], "err": "src"}, headers=NO_CACHE)
+    last = ks[-1].close
+    st = _nice(last * 0.001)
+    tms = _TF_MS.get(tf, 3_600_000)
+    off = 4 * 86_400_000 if tf == "1w" else 0
+    LG: dict = {}
+    SH: dict = {}
+    cols = []
+    prev = None
+    cur_b = None
+    snap = None
+    for t, v in oi:
+        tb0 = t - t % pms
+        c = K.get(tb0 - pms) or K.get(tb0)            # OI — davr oxiridagi holat: o'sha davr shami
+        if c is None:
+            prev = v
+            continue
+        if prev is not None and prev > 0:
+            d = v - prev
+            if d > 0:
+                br = max(0.05, min(0.95, (c.tb or c.volume / 2) / c.volume)) if c.volume else 0.5
+                px = c.close
+                for lev, w in _LQ_LEV:
+                    lp = px * (1 - 1 / lev + 0.004)
+                    sp = px * (1 + 1 / lev - 0.004)
+                    LG[int(lp // st)] = LG.get(int(lp // st), 0.0) + d * br * w
+                    SH[int(sp // st)] = SH.get(int(sp // st), 0.0) + d * (1 - br) * w
+            elif d < 0:
+                f = max(0.0, 1 + d / prev)
+                for M in (LG, SH):
+                    for k in list(M):
+                        M[k] *= f
+        prev = v
+        lo_i, hi_i = int(c.low // st), int(c.high // st)
+        for k in [k for k in LG if k >= lo_i]:
+            del LG[k]
+        for k in [k for k in SH if k <= hi_i]:
+            del SH[k]
+        for M in (LG, SH):                       # juda kichik va juda uzoq (±25%) darajalar tashlanadi
+            for k in [k for k, x in M.items() if x < 1 or abs(k * st - c.close) > c.close * 0.25]:
+                del M[k]
+        b = t - (t - off) % tms
+        if cur_b is not None and b != cur_b and snap:
+            cols.append(snap)
+        cur_b = b
+        allk = set(LG) | set(SH)
+        if allk:
+            lo, hi = min(allk), max(allk)
+            snap = [b, lo, [round(LG.get(i, 0.0) + SH.get(i, 0.0)) for i in range(lo, hi + 1)],
+                    [round(LG.get(i, 0.0)) for i in range(lo, hi + 1)]]
+        else:
+            snap = None
+    live = None
+    if snap:
+        live = [snap[0], snap[1], snap[2]]
+        cols.append(snap)
+    res = {"step": st, "cols": [[x[0], x[1], x[2]] for x in cols[-300:]], "live": live,
+           "lg": cols[-1][3] if cols else [], "per": per}
+    if len(_LQ_C) > 100:
+        _LQ_C.clear()
+    _LQ_C[key] = (time.monotonic(), res)
+    return web.json_response(res, headers=NO_CACHE)
+
+
 _PUB_KEY = re.compile(r"^[A-Za-z0-9_-]{4,40}$")
 
 
@@ -3366,6 +3478,7 @@ def routes() -> list:
         web.post("/api/app/deltabars", api_deltabars),
         web.post("/api/app/tpo", api_tpo),
         web.post("/api/app/bubbles", api_bubbles),
+        web.post("/api/app/liqmap", api_liqmap),
         web.post("/api/app/paper", api_paper),
         web.get("/desktop/icon.png", desktop_icon),
         web.get("/desktop/logo.png", desktop_logo),
