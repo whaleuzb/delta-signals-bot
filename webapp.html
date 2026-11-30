@@ -1978,11 +1978,38 @@ function hmPaint(x,P,p){var D=LW.hmD,se=LW.se;if(!se)return;if(!D||!D.step){x.fo
  if(lv){var lx=LW.rt&&LW.rt.length?drX(LW.rt[LW.rt.length-1]):null;if(lx!=null)paint(lv,lx+bs/2,Math.min(P.w,lx+bs/2+Math.max(bs*4,28)))}
  if(D.since&&LW.rt&&LW.rt.length){var sx=drX(D.since/1000);if(sx!=null&&sx>40&&sx<P.w){x.strokeStyle='rgba(255,255,255,.25)';x.setLineDash([3,3]);x.beginPath();x.moveTo(sx,0);x.lineTo(sx,P.h);x.stroke();x.setLineDash([]);x.font='600 10px sans-serif';x.fillStyle='rgba(232,236,223,.55)';x.textAlign='left';x.fillText('Heatmap ▸',sx+4,14)}}}
 function fpV(v){v=+v||0;return v>=1e6?(v/1e6).toFixed(1)+'M':v>=1e4?(v/1e3).toFixed(0)+'K':v>=1e3?(v/1e3).toFixed(1)+'K':v>=100?v.toFixed(0):v>=10?v.toFixed(1):v>=1?v.toFixed(2):v.toFixed(3)}
+/* 507: footprint keng ko'rinish (ATAS uslubi): qatorda «sotuv; xarid», orqasida hajm ustuni (yashil xarid + qizil sotuv), POC — oq ramka,
+   chapda ingichka sham, POC darajasi tegilguncha o'ngga uzayadi (naked POC), pastda har shamning jami hajmi va deltasi */
+function fpWide(x,P,p,D,bs,C){var se=LW.se,st=D.step,BU='#3c9d6a',SE='#c8505e',w=Math.min(bs*.94,240),rp0=Math.abs(se.priceToCoordinate(1000*st)-se.priceToCoordinate(1001*st)),gk=Math.max(1,Math.ceil(11/Math.max(.01,rp0))),gs=st*gk,txt=w>=40;
+ var CC=[];(D.c||[]).forEach(function(c){var M={};c[2].forEach(function(r,i){var k=Math.floor(((c[1]+i)*st+st/2)/gs);var m=M[k]||(M[k]=[0,0]);m[0]+=r[0];m[1]+=r[1]});
+  var ks=Object.keys(M).map(Number).sort(function(a,b){return a-b}),pk=ks[0],pv=-1,tot=0,dl=0,mv=0;ks.forEach(function(k){var t=M[k][0]+M[k][1];tot+=t;dl+=M[k][1]-M[k][0];if(t>pv){pv=t;pk=k}if(t>mv)mv=t});
+  CC.push({t:c[0],M:M,ks:ks,pk:pk,pv:pv,tot:tot,dl:dl,mv:mv,lo:c[1]*st,hi:(c[1]+c[2].length)*st})});
+ /* naked POC — keyingi shamlar narxi tegmaguncha */
+ CC.forEach(function(o,i){var pp=(o.pk+.5)*gs,j=i+1;for(;j<CC.length;j++)if(CC[j].lo<=pp&&CC[j].hi>=pp)break;if(j==i+1)return;
+  var xa=drX(o.t/1000),xb=j<CC.length?drX(CC[j].t/1000):null;if(xa==null)return;xa+=w/2;xb=xb==null?P.w:xb-w/2;if(xb<0||xa>P.w||xb<=xa)return;
+  var ya=se.priceToCoordinate((o.pk+1)*gs),yb=se.priceToCoordinate(o.pk*gs);if(ya==null||yb==null)return;x.fillStyle='rgba(60,140,165,.26)';x.fillRect(xa,ya+.5,xb-xa,Math.max(1,yb-ya-1));
+  if(txt&&yb-ya>=9){x.font='600 '+Math.min(10.5,yb-ya-1.5)+'px ui-monospace,Menlo,monospace';x.textAlign='left';x.textBaseline='middle';x.fillStyle='rgba(232,236,223,.75)';x.fillText(fpV(o.pv),Math.max(xa+4,4),(ya+yb)/2)}});
+ var BOT=[];
+ CC.forEach(function(o){if(!ofVis(o.t/1000))return;var xx=drX(o.t/1000);if(xx==null||xx<-w||xx>P.w+w)return;var x0=xx-w/2,ks=o.ks;
+  var yt=se.priceToCoordinate((ks[ks.length-1]+1)*gs),yb=se.priceToCoordinate(ks[0]*gs);if(yt==null||yb==null)return;
+  x.fillStyle='rgba(11,11,12,.95)';x.fillRect(x0,yt,w,yb-yt);var bx=x0+6,bw=w-8;
+  ks.forEach(function(k){var m=o.M[k],t=m[0]+m[1],ya=se.priceToCoordinate((k+1)*gs),y2=se.priceToCoordinate(k*gs),h=y2-ya;if(h<=0)return;var L2=o.mv?bw*t/o.mv:0,gb=t?L2*m[1]/t:0;
+   x.fillStyle=hexA(BU,.78);x.fillRect(bx,ya+.5,gb,Math.max(1,h-1));x.fillStyle=hexA(SE,.78);x.fillRect(bx+gb,ya+.5,L2-gb,Math.max(1,h-1));
+   if(k===o.pk){x.strokeStyle='#f2f4ee';x.lineWidth=1;x.strokeRect(bx+.5,ya+.5,bw-1,Math.max(1,h-1))}
+   if(txt&&h>=8){x.font='600 '+Math.min(10.5,h-1)+'px ui-monospace,Menlo,monospace';x.textAlign='left';x.textBaseline='middle';x.fillStyle='#eef0ea';x.fillText(fpV(m[0])+'; '+fpV(m[1]),bx+2,ya+h/2+.5)}});
+  var r=C[o.t];if(r){var op=+r[1],h2=+r[2],l2=+r[3],cl=+r[4],col=cl>=op?BU:SE,yo=se.priceToCoordinate(op),yc=se.priceToCoordinate(cl),yh=se.priceToCoordinate(h2),yl=se.priceToCoordinate(l2);
+   if(yo!=null&&yc!=null&&yh!=null&&yl!=null){x.fillStyle=col;x.fillRect(x0+2,yh,1,yl-yh);x.fillRect(x0+.5,Math.min(yo,yc),4,Math.max(1,Math.abs(yc-yo)))}}
+  BOT.push([x0,o.tot,o.dl])});
+ /* pastki qatorlar: jami hajm (to'q havorang fon) va delta */
+ BOT.forEach(function(b){x.fillStyle='rgba(40,110,130,.55)';x.fillRect(b[0],P.h-32,w-1,14);x.fillStyle='rgba(11,11,12,.85)';x.fillRect(b[0],P.h-16,w-1,14);
+  x.font='600 10px ui-monospace,Menlo,monospace';x.textAlign='left';x.textBaseline='middle';x.fillStyle='#e8ecdf';x.fillText(fpV(b[1]),b[0]+4,P.h-25);x.fillStyle=b[2]>=0?'#5fd08d':'#ff6f7d';x.fillText((b[2]<0?'-':'')+fpV(Math.abs(b[2])),b[0]+4,P.h-9)});
+ x.textBaseline='alphabetic'}
 function fpPaint(x,P,p){var D=LW.fpD,se=LW.se,g=LW.g;if(!D||!se||!g)return;var L=gxL();
  if(D.err){x.font='600 11px sans-serif';x.fillStyle='rgba(232,236,223,.6)';x.textAlign='left';x.fillText([['Footprint: bu TF uchun yo\'q (3m dan 1W gacha)','Footprint: недоступен на этом ТФ (от 3m до 1W)','Footprint: not available on this TF (3m–1W)'],['Footprint: ma\'lumot yo\'q','Footprint: нет данных','Footprint: no data']][D.err=='tf'?0:1][L],10,16);return}
  var bs=8;try{bs=LW.ch.timeScale().options().barSpacing}catch(e){}var st=D.step,up=p.up||'#22c55e',dn=p.dn||'#ef4444',C={};(g.c||[]).forEach(function(r){C[r[0]]=r});
  if(bs<8){x.font='600 10.5px sans-serif';x.fillStyle='rgba(232,236,223,.6)';x.textAlign='left';x.fillText(['Footprint — kataklar uchun grafikni yaqinlashtiring','Footprint — приблизьте график','Footprint — zoom in to see the cells'][L],10,P.h-10);
   (D.c||[]).forEach(function(c){if(!ofVis(c[0]/1000))return;var xx=drX(c[0]/1000);if(xx==null||xx<-5||xx>P.w+5)return;var mi=0,mv=-1;c[2].forEach(function(r,i){if(r[0]+r[1]>mv){mv=r[0]+r[1];mi=i}});var yp=se.priceToCoordinate((c[1]+mi+.5)*st);if(yp==null)return;x.fillStyle='#ffc83d';x.fillRect(xx-Math.max(1.5,bs*.35),yp-1,Math.max(3,bs*.7),2)});return}
+ if(bs>=26){fpWide(x,P,p,D,bs,C);return}
  var rp0=Math.abs(se.priceToCoordinate(1000*st)-se.priceToCoordinate(1001*st)),sm=bs<26,gk=Math.max(1,Math.ceil((sm?4:12)/Math.max(.01,rp0))),gs=st*gk,w=Math.min(bs*.92,220),txt=w>=58,pad=sm?0:5;   /* 499b: tor shamlarda — raqamsiz rangli kataklar */
  (D.c||[]).forEach(function(c){if(!ofVis(c[0]/1000))return;var xx=drX(c[0]/1000);if(xx==null||xx<-w||xx>P.w+w)return;var M={},mx=0,tot=0,dl=0;
   c[2].forEach(function(r,i){var k=Math.floor(((c[1]+i)*st+st/2)/gs);var m=M[k]||(M[k]=[0,0]);m[0]+=r[0];m[1]+=r[1]});
