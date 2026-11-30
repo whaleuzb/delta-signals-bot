@@ -763,6 +763,201 @@ async def api_orderflow(request):
     return web.json_response({"d": d}, headers=NO_CACHE)
 
 
+# ===== 493: Footprint va likvidlik heatmap'i =====
+def _nice(x: float) -> float:
+    """1, 2, 2.5, 5 × 10^k ga yaxlitlash (narx qadami)."""
+    import math
+    if x <= 0:
+        return 1.0
+    e = 10 ** math.floor(math.log10(x))
+    for m in (1, 2, 2.5, 5, 10):
+        if x <= m * e:
+            return m * e
+    return 10 * e
+
+
+async def _depth_fetch(sym: str) -> list | None:
+    """Order book (Binance spot, 1000 daraja) — orderflow `depth` bilan bir yo'l (Singapur relay yoki to'g'ridan)."""
+    url = os.getenv("CEX_RELAY_URL", "").rstrip("/")
+    try:
+        if url:
+            import httpx
+            async with httpx.AsyncClient(timeout=20) as c:
+                r = await c.post(f"{url}/mkt", json={"kind": "depth", "sym": sym, "period": ""},
+                                 headers={"X-Relay-Token": os.getenv("RELAY_TOKEN", "")})
+            r.raise_for_status()
+            return r.json().get("d")
+        import cexrelay
+        return await cexrelay.mkt_fetch("depth", sym, "")
+    except Exception as e:
+        log.info("Depth olinmadi (%s): %s", sym, type(e).__name__)
+        return None
+
+
+# Footprint: tanlangan TF shamlari ichidagi kichik TF (Binance spot) shamlarining taker buy / sell hajmi
+# shu kichik shamning narx oralig'iga teng taqsimlanadi -> har sham uchun narx darajalari bo'yicha [sotuv, xarid].
+_FP_SUB = {"3m": "1m", "5m": "1m", "10m": "1m", "15m": "1m", "30m": "1m", "1h": "1m", "2h": "5m", "4h": "5m",
+           "1d": "15m", "1w": "4h"}
+_FP_C: dict = {}
+
+
+async def api_footprint(request):
+    import exchange as _ex
+    body, _uid = await _body(request)
+    sym = re.sub(r"[^A-Z0-9]", "", str(body.get("sym") or "").upper())
+    sym = re.sub(r"(USDT|USDC|FDUSD)$", "", sym) + "USDT"
+    tf = str(body.get("tf") or "")
+    sub = _FP_SUB.get(tf)
+    if not sub or not re.fullmatch(r"[A-Z0-9]{2,20}USDT", sym):
+        return web.json_response({"c": [], "err": "tf"}, headers=NO_CACHE)
+    tms, sms = _TF_MS[tf], _TF_MS[sub]
+    ratio = max(1, tms // sms)
+    n = max(5, min(int(body.get("n") or 60), 150, 4000 // ratio))
+    now = int(time.time() * 1000)
+    end = int(body.get("to") or 0) or now
+    end = min(end, now)
+    last_open = end - end % tms if tf != "1w" else end - (end - 4 * 86_400_000) % tms
+    start = last_open - (n - 1) * tms
+    key = (sym, tf, start, n)
+    hit = _FP_C.get(key)
+    if hit and time.monotonic() - hit[0] < (20 if last_open + tms > now else 3600):
+        return web.json_response(hit[1], headers=NO_CACHE)
+    subs, t = [], start
+    while t < last_open + tms and len(subs) < 4200:
+        part = await _ex.bn_klines(sym, t, limit=1000, tf=sub, end_ms=last_open + tms - 1)
+        if not part:
+            break
+        subs += part
+        nt = part[-1].open_ms + sms
+        if nt <= t or len(part) < 1000:
+            break
+        t = nt
+    if not subs or getattr(subs[0], "tb", None) is None:
+        return web.json_response({"c": [], "err": "src"}, headers=NO_CACHE)
+    groups: dict = {}
+    for c in subs:
+        b = c.open_ms - (c.open_ms - (4 * 86_400_000 if tf == "1w" else 0)) % tms
+        groups.setdefault(b, []).append(c)
+    rng = sorted(max(c.high for c in g) - min(c.low for c in g) for g in groups.values())
+    med = rng[len(rng) // 2] if rng else 0
+    px = subs[-1].close or 1
+    step = _nice(max(med / 14, px * 0.00005))
+    out = []
+    for b in sorted(groups):
+        g = groups[b]
+        lo_i = int(min(c.low for c in g) // step)
+        hi_i = int(max(c.high for c in g) // step)
+        if hi_i - lo_i > 400:
+            continue
+        cells = [[0.0, 0.0] for _ in range(hi_i - lo_i + 1)]
+        for c in g:
+            a, z = int(c.low // step), int(c.high // step)
+            k = z - a + 1
+            buy = (c.tb or 0.0) / k
+            sell = max(0.0, c.volume - (c.tb or 0.0)) / k
+            for i in range(a - lo_i, z - lo_i + 1):
+                cells[i][0] += sell
+                cells[i][1] += buy
+        f = lambda v: float(f"{v:.4g}")
+        out.append([b, lo_i, [[f(x), f(y)] for x, y in cells]])
+    res = {"step": step, "sub": sub, "c": out}
+    if len(_FP_C) > 200:
+        _FP_C.clear()
+    _FP_C[key] = (time.monotonic(), res)
+    return web.json_response(res, headers=NO_CACHE)
+
+
+# Heatmap: order book har 60 s da yoziladi (BTC, ETH doim; boshqalari — oxirgi 60 daqiqada so'ralgan bo'lsa, ≤8 ta),
+# narx qadami bo'yicha (joriy narxdan ±3%) USD hajm; 24 soat xotirada. Javob — TF shamlari bo'yicha o'rtacha.
+_HM: dict = {}
+_HM_T = {"task": None}
+_HM_ALWAYS = ("BTCUSDT", "ETHUSDT")
+
+
+async def _hm_snap(sym: str) -> None:
+    import array
+    from collections import deque
+    d = await _depth_fetch(sym)
+    if not d:
+        return
+    bids = [r for r in d if r[2] > 0]
+    asks = [r for r in d if r[2] < 0]
+    if not bids or not asks:
+        return
+    mid = (max(r[0] for r in bids) + min(r[0] for r in asks)) / 2
+    h = _HM.get(sym)
+    if h is None:
+        h = _HM[sym] = {"step": _nice(mid * 0.0005), "S": deque(maxlen=1440), "at": 0.0}
+    st = h["step"]
+    lo, hi = mid * 0.97, mid * 1.03
+    b0, b1 = int(lo // st), int(hi // st)
+    if b1 - b0 > 600:
+        return
+    v = array.array("f", bytes(4 * (b1 - b0 + 1)))
+    for p_, q_, _s in d:
+        if lo <= p_ <= hi:
+            v[int(p_ // st) - b0] += p_ * q_
+    h["S"].append((int(time.time() * 1000), b0, v, mid))
+
+
+async def _hm_loop() -> None:
+    while True:
+        t0 = time.time()
+        live = [s for s, h in _HM.items() if s in _HM_ALWAYS or t0 - h["at"] < 3600]
+        for s in set(live) | set(_HM_ALWAYS):
+            try:
+                await _hm_snap(s)
+            except Exception:
+                log.info("Heatmap yozilmadi (%s)", s, exc_info=True)
+        for s in [s for s, h in _HM.items() if s not in _HM_ALWAYS and t0 - h["at"] > 3 * 3600]:
+            _HM.pop(s, None)                     # 3 soat so'ralmagan — xotiradan o'chiriladi
+        await asyncio.sleep(max(5.0, 60 - (time.time() - t0)))
+
+
+async def api_heatmap(request):
+    body, _uid = await _body(request)
+    sym = re.sub(r"[^A-Z0-9]", "", str(body.get("sym") or "").upper())
+    sym = re.sub(r"(USDT|USDC|FDUSD)$", "", sym) + "USDT"
+    tf = str(body.get("tf") or "1h")
+    if not re.fullmatch(r"[A-Z0-9]{2,20}USDT", sym) or tf not in _TF_MS:
+        raise web.HTTPBadRequest()
+    if _HM_T["task"] is None or _HM_T["task"].done():
+        _HM_T["task"] = asyncio.get_running_loop().create_task(_hm_loop())
+    h = _HM.get(sym)
+    if h is None:
+        if sum(1 for s in _HM if s not in _HM_ALWAYS) >= 8:
+            old = min((s for s in _HM if s not in _HM_ALWAYS), key=lambda s: _HM[s]["at"])
+            _HM.pop(old, None)
+        await _hm_snap(sym)
+        h = _HM.get(sym)
+        if h is None:
+            return web.json_response({"cols": [], "err": 1}, headers=NO_CACHE)
+    h["at"] = time.time()
+    tms = _TF_MS[tf]
+    off = 4 * 86_400_000 if tf == "1w" else 0
+    B: dict = {}
+    for ts, b0, v, _m in h["S"]:
+        k = ts - (ts - off) % tms
+        a = B.get(k)
+        if a is None:
+            a = B[k] = [{}, 0]
+        a[1] += 1
+        m = a[0]
+        for i, x in enumerate(v):
+            if x:
+                m[b0 + i] = m.get(b0 + i, 0.0) + x
+    cols = []
+    for k in sorted(B)[-400:]:
+        m, cnt = B[k]
+        if not m:
+            continue
+        lo_i, hi_i = min(m), max(m)
+        cols.append([k, lo_i, [round(m.get(i, 0.0) / cnt) for i in range(lo_i, hi_i + 1)]])
+    ts, b0, v, mid = h["S"][-1]
+    live = [ts, b0, [round(x) for x in v]]
+    return web.json_response({"step": h["step"], "cols": cols, "live": live, "since": h["S"][0][0]}, headers=NO_CACHE)
+
+
 _PUB_KEY = re.compile(r"^[A-Za-z0-9_-]{4,40}$")
 
 
@@ -3027,6 +3222,8 @@ def routes() -> list:
         web.post("/api/app/screener", api_screener),
         web.post("/api/app/econ", api_econ),
         web.post("/api/app/coins", api_coins),
+        web.post("/api/app/footprint", api_footprint),
+        web.post("/api/app/heatmap", api_heatmap),
         web.post("/api/app/paper", api_paper),
         web.get("/desktop/icon.png", desktop_icon),
         web.get("/desktop/logo.png", desktop_logo),
