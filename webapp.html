@@ -1961,7 +1961,10 @@ function domPaint(x,P,p){var D=LW.hmD,se=LW.se;if(!se)return;var L=gxL();
  var st=D.step,bs=8;try{bs=LW.ch.timeScale().options().barSpacing}catch(e){}var HMV=p.vs=='heat',thr=Math.max(1.2,+p.thr||3),top=Math.max(1,+p.mxn||8),px=LW.rlast||1,
   bpx=Math.abs(se.priceToCoordinate(px)-se.priceToCoordinate(px+st))||.01,want=HMV?4:Math.max(11,Math.min(16,bs*.42)),kk=want/bpx,NK=[1,2,4,5,10,20,25,40,50,100,200,250,400,500,1000,2000,2500,4000,5000,1e4,2e4,25e3,5e4,1e5],k=1;
  for(var ni=0;ni<NK.length;ni++){k=NK[ni];if(k>=kk)break}
- var grp=function(c,lim){if(!c||!c[2])return[];var G={};c[2].forEach(function(z){var g=Math.floor(z[0]/k);G[g]=(G[g]||0)+z[1]});var th=(+c[1]||0)*k*(HMV?.6:thr*.5),R=[];for(var g in G)if(G[g]>=th)R.push([+g,G[g]]);R.sort(function(a,b){return b[1]-a[1]});return R.slice(0,lim)};
+ var grp=function(c,lim){if(!c||!c[2])return[];var G={};c[2].forEach(function(z){var g=Math.floor(z[0]/k);G[g]=(G[g]||0)+z[1]});var m0=(+c[1]||0)*k,th=m0*(HMV?.6:thr*.5),R=[];
+  /* 520: «devor» — atrofidagi (±6 qator) medianadan ham katta bo'lishi kerak: narx yonidagi zich book hammasi bir xil katta bo'lgani uchun ustun bo'lib to'planib qolmaydi, uzoqdagi devorlar ham chiqadi */
+  for(var g in G){var v=G[g];if(v<th)continue;if(!HMV){var A=[];for(var d=-6;d<=6;d++)if(d)A.push(G[+g+d]||m0*.6);A.sort(function(a,b){return a-b});if(v<A[6]*Math.max(1.3,thr*.6))continue}R.push([+g,v])}
+  R.sort(function(a,b){return b[1]-a[1]});return R.slice(0,lim)};
  var cols=(D.cols||[]).filter(function(c){return ofVis(c[0]/1000)}).map(function(c){var xx=drX(c[0]/1000);return xx==null?null:{xa:xx-bs/2,xb:xx+bs/2,L:grp(c,HMV?top*6:top)}}).filter(Boolean);
  var LV=grp(D.live,top),lx=null;if(LW.rt&&LW.rt.length)lx=drX(LW.rt[LW.rt.length-1]);
  /* «Bloklar» — joriy book oxirgi sham ustunida (oxirgi ustun bo'lsa — almashtiriladi) */
