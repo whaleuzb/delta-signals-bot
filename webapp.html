@@ -2050,7 +2050,15 @@ function fpV(v){v=+v||0;return v>=1e6?(v/1e6).toFixed(1)+'M':v>=1e4?(v/1e3).toFi
 function fpWide(x,P,p,D,bs,C){var se=LW.se,st=D.step,BU='#3c9d6a',SE='#c8505e',w=Math.min(bs*.94,240),rp0=Math.abs(se.priceToCoordinate(1000*st)-se.priceToCoordinate(1001*st)),gk=Math.max(1,Math.ceil(11/Math.max(.01,rp0))),gs=st*gk,txt=w>=40;
  var CC=[];(D.c||[]).forEach(function(c){var M={};c[2].forEach(function(r,i){var k=Math.floor(((c[1]+i)*st+st/2)/gs);var m=M[k]||(M[k]=[0,0]);m[0]+=r[0];m[1]+=r[1]});
   var ks=Object.keys(M).map(Number).sort(function(a,b){return a-b}),pk=ks[0],pv=-1,tot=0,dl=0,mv=0;ks.forEach(function(k){var t=M[k][0]+M[k][1];tot+=t;dl+=M[k][1]-M[k][0];if(t>pv){pv=t;pk=k}if(t>mv)mv=t});
-  CC.push({t:c[0],M:M,ks:ks,pk:pk,pv:pv,tot:tot,dl:dl,mv:mv,lo:c[1]*st,hi:(c[1]+c[2].length)*st})});
+  /* 524: diagonal imbalans (ATAS): xarid[k] ≥ 3 × sotuv[k−1] — xarid imbalansi; sotuv[k] ≥ 3 × xarid[k+1] — sotuv imbalansi;
+     ketma-ket ≥3 daraja — «stacked imbalance» zonasi */
+  var IB={},mn=mv*.04,z=function(k,i){return(M[k]||[0,0])[i]};ks.forEach(function(k){var b=M[k][1],sl=M[k][0],o={};if(b>=mn&&b>=3*z(k-1,0))o.b=1;if(sl>=mn&&sl>=3*z(k+1,1))o.s=1;IB[k]=o});
+  var SK=[];['b','s'].forEach(function(sd){var run=[];for(var i=0;i<=ks.length;i++){var k=ks[i];if(i<ks.length&&IB[k][sd]&&(!run.length||run[run.length-1]==k-1))run.push(k);else{if(run.length>=3)SK.push({sd:sd,a:run[0],b:run[run.length-1]});run=i<ks.length&&IB[k][sd]?[k]:[]}}});
+  CC.push({t:c[0],M:M,ks:ks,pk:pk,pv:pv,tot:tot,dl:dl,mv:mv,IB:IB,SK:SK,lo:c[1]*st,hi:(c[1]+c[2].length)*st})});
+ /* stacked imbalance zonalari — narx qaytib tegmaguncha o'ngga uzayadi (qo'llab-quvvatlash / qarshilik) */
+ CC.forEach(function(o,i){o.SK.forEach(function(z){var pa=z.a*gs,pb=(z.b+1)*gs,j=i+1;for(;j<CC.length;j++)if(CC[j].lo<=pb&&CC[j].hi>=pa)break;
+  var xa=drX(o.t/1000),xb=j<CC.length?drX(CC[j].t/1000):null;if(xa==null)return;xa+=w/2;xb=xb==null?P.w:xb-w/2;if(xb<0||xa>P.w||xb<=xa)return;
+  var ya=se.priceToCoordinate(pb),yb=se.priceToCoordinate(pa);if(ya==null||yb==null)return;x.fillStyle=z.sd=='b'?'rgba(60,157,106,.16)':'rgba(200,80,94,.16)';x.fillRect(xa,ya,xb-xa,yb-ya)})});
  /* naked POC — keyingi shamlar narxi tegmaguncha */
  CC.forEach(function(o,i){var pp=(o.pk+.5)*gs,j=i+1;for(;j<CC.length;j++)if(CC[j].lo<=pp&&CC[j].hi>=pp)break;if(j==i+1)return;
   var xa=drX(o.t/1000),xb=j<CC.length?drX(CC[j].t/1000):null;if(xa==null)return;xa+=w/2;xb=xb==null?P.w:xb-w/2;if(xb<0||xa>P.w||xb<=xa)return;
@@ -2063,7 +2071,15 @@ function fpWide(x,P,p,D,bs,C){var se=LW.se,st=D.step,BU='#3c9d6a',SE='#c8505e',w
   ks.forEach(function(k){var m=o.M[k],t=m[0]+m[1],ya=se.priceToCoordinate((k+1)*gs),y2=se.priceToCoordinate(k*gs),h=y2-ya;if(h<=0)return;var L2=o.mv?bw*t/o.mv:0,gb=t?L2*m[1]/t:0;
    x.fillStyle=hexA(BU,.78);x.fillRect(bx,ya+.5,gb,Math.max(1,h-1));x.fillStyle=hexA(SE,.78);x.fillRect(bx+gb,ya+.5,L2-gb,Math.max(1,h-1));
    if(k===o.pk){x.strokeStyle='#f2f4ee';x.lineWidth=1;x.strokeRect(bx+.5,ya+.5,bw-1,Math.max(1,h-1))}
-   if(txt&&h>=8){x.font='600 '+Math.min(10.5,h-1)+'px ui-monospace,Menlo,monospace';x.textAlign='left';x.textBaseline='middle';x.fillStyle='#eef0ea';x.fillText(fpV(m[0])+'; '+fpV(m[1]),bx+2,ya+h/2+.5)}});
+   var ib=o.IB[k]||{};
+   if(txt&&h>=8){var fz=Math.min(10.5,h-1),s1=fpV(m[0]),s2=fpV(m[1]),xt=bx+2,yt2=ya+h/2+.5;x.textAlign='left';x.textBaseline='middle';
+    x.font=(ib.s?'800 ':'600 ')+fz+'px ui-monospace,Menlo,monospace';x.fillStyle=ib.s?'#ffd0d5':'#eef0ea';x.fillText(s1,xt,yt2);xt+=x.measureText(s1).width;
+    x.font='600 '+fz+'px ui-monospace,Menlo,monospace';x.fillStyle='#eef0ea';x.fillText('; ',xt,yt2);xt+=x.measureText('; ').width;
+    x.font=(ib.b?'800 ':'600 ')+fz+'px ui-monospace,Menlo,monospace';x.fillStyle=ib.b?'#d6ffe6':'#eef0ea';x.fillText(s2,xt,yt2)}
+   /* imbalans belgisi: sotuv — katak chap chetida qizil, xarid — o'ng chetida yashil */
+   if(ib.s){x.fillStyle='#ff5c6c';x.fillRect(bx-3,ya+.5,3,Math.max(1,h-1))}if(ib.b){x.fillStyle='#3fd17f';x.fillRect(x0+w-7,ya+.5,3,Math.max(1,h-1))}});
+  /* stacked imbalance — sham o'ng chetida qalin chiziq */
+  o.SK.forEach(function(z){var ya=se.priceToCoordinate((z.b+1)*gs),yb=se.priceToCoordinate(z.a*gs);if(ya==null||yb==null)return;x.fillStyle=z.sd=='b'?'#3fd17f':'#ff5c6c';x.fillRect(x0+w-3,ya,3,yb-ya)});
   var r=C[o.t];if(r){var op=+r[1],h2=+r[2],l2=+r[3],cl=+r[4],col=cl>=op?BU:SE,yo=se.priceToCoordinate(op),yc=se.priceToCoordinate(cl),yh=se.priceToCoordinate(h2),yl=se.priceToCoordinate(l2);
    if(yo!=null&&yc!=null&&yh!=null&&yl!=null){x.fillStyle=col;x.fillRect(x0+2,yh,1,yl-yh);x.fillRect(x0+.5,Math.min(yo,yc),4,Math.max(1,Math.abs(yc-yo)))}}
   BOT.push([x0,o.tot,o.dl])});
