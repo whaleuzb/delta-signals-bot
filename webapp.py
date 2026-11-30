@@ -1040,6 +1040,54 @@ async def api_tpo(request):
     return web.json_response(res, headers=NO_CACHE)
 
 
+# 502: Bubbles — kichik TF (Binance spot) shamlaridan hajmi medianadan `thr` marta katta bo'lganlari:
+# [vaqt ms, narx (o'rtacha: (h+l+2c)/4), hajm, xarid ulushi 0..1]. Eng kattasi ≤400 ta.
+_BB_SUB = {"1m": "1m", "2m": "1m", "3m": "1m", "5m": "1m", "10m": "1m", "15m": "1m", "30m": "1m", "1h": "1m",
+           "2h": "5m", "4h": "5m", "1d": "15m", "1w": "4h"}
+_BB_C: dict = {}
+
+
+async def api_bubbles(request):
+    body, _uid = await _body(request)
+    sym = re.sub(r"[^A-Z0-9]", "", str(body.get("sym") or "").upper())
+    sym = re.sub(r"(USDT|USDC|FDUSD)$", "", sym) + "USDT"
+    tf = str(body.get("tf") or "")
+    sub = _BB_SUB.get(tf)
+    if not sub or not re.fullmatch(r"[A-Z0-9]{2,20}USDT", sym):
+        return web.json_response({"b": [], "err": "tf"}, headers=NO_CACHE)
+    try:
+        thr = max(1.5, min(float(body.get("thr") or 3), 20))
+    except (TypeError, ValueError):
+        thr = 3.0
+    tms, sms = _TF_MS[tf], _TF_MS[sub]
+    ratio = max(1, tms // sms)
+    n = max(10, min(int(body.get("n") or 120), 500, 4000 // ratio))
+    now = int(time.time() * 1000)
+    start = now - now % tms - (n - 1) * tms
+    key = (sym, tf, n, thr, now // 20000)
+    hit = _BB_C.get(key)
+    if hit:
+        return web.json_response(hit, headers=NO_CACHE)
+    subs = await _sub_klines(sym, sub, start, now)
+    if not subs or getattr(subs[0], "tb", None) is None:
+        return web.json_response({"b": [], "err": "src"}, headers=NO_CACHE)
+    vols = sorted(c.volume for c in subs if c.volume > 0)
+    if not vols:
+        return web.json_response({"b": []}, headers=NO_CACHE)
+    med = vols[len(vols) // 2]
+    big = [c for c in subs if c.volume >= med * thr]
+    big.sort(key=lambda c: -c.volume)
+    f = lambda v: float(f"{v:.5g}")
+    out = [[c.open_ms + sms // 2, f((c.high + c.low + 2 * c.close) / 4), f(c.volume),
+            round(max(0.0, min(1.0, (c.tb or 0) / c.volume)), 3)] for c in big[:400]]
+    out.sort(key=lambda r: r[0])
+    res = {"b": out, "sub": sub, "med": f(med)}
+    if len(_BB_C) > 200:
+        _BB_C.clear()
+    _BB_C[key] = res
+    return web.json_response(res, headers=NO_CACHE)
+
+
 _PUB_KEY = re.compile(r"^[A-Za-z0-9_-]{4,40}$")
 
 
@@ -3308,6 +3356,7 @@ def routes() -> list:
         web.post("/api/app/heatmap", api_heatmap),
         web.post("/api/app/deltabars", api_deltabars),
         web.post("/api/app/tpo", api_tpo),
+        web.post("/api/app/bubbles", api_bubbles),
         web.post("/api/app/paper", api_paper),
         web.get("/desktop/icon.png", desktop_icon),
         web.get("/desktop/logo.png", desktop_logo),
