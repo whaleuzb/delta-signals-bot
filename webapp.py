@@ -1690,6 +1690,156 @@ async def api_alerts(request):
                                                   "note": r["note"], "hit": bool(r["fired_at"])} for r in rows]}, headers=NO_CACHE)
 
 
+async def api_wallalert(request):
+    """527: devor xabarlari obunasi — {op: list|set|del, sym, min}. min — $ (0 = avto: atrofidagi o'rtachadan 8×)."""
+    body, uid = await _body(request)
+    op = str(body.get("op") or "list")
+    sym = re.sub(r"[^A-Z0-9]", "", str(body.get("sym") or "").upper())
+    sym = re.sub(r"(USDT|USDC|FDUSD)$", "", sym) + "USDT" if sym else ""
+    if op in ("set", "del") and not re.fullmatch(r"[A-Z0-9]{2,20}USDT", sym):
+        raise web.HTTPBadRequest()
+    if op == "set":
+        try:
+            mn = max(0.0, min(1e10, float(body.get("min") or 0)))
+        except (TypeError, ValueError):
+            mn = 0.0
+        await db.wall_alert_set(uid, sym, mn)
+    elif op == "del":
+        await db.wall_alert_del(uid, sym)
+    rows = await db.wall_alert_list(uid)
+    return web.json_response({"ok": True, "a": [{"sym": r_["sym"], "min": r_["min_usd"]} for r_ in rows], "max": db.WALL_MAX},
+                             headers=NO_CACHE)
+
+
+# 527: devorlarni kuzatish — obuna bo'lingan coinlar daqiqalik yoziladi (_HM), har yangi snapshotda ±3% oraliqdagi
+# devorlar (narx×0.1% qadamda) oldingisi bilan solishtiriladi: olib tashlandi (narx tegmagan — ehtimoliy spoof) / yeyildi /
+# narx yaqinlashdi (≤0.3%) / yangi katta devor (≥2× chegara). Foydalanuvchi + coin bo'yicha 3 daqiqada ≤1 xabar.
+_WS: dict = {}
+_WS_CD: dict = {}
+_WT = {
+    "uz": {"h": "<b>{s}</b> — order book devorlari", "pull": "{p} dagi {u} {sd} devori olib tashlandi — narx tegmadi (ehtimoliy spoof)",
+           "eat": "{p} dagi {u} {sd} devori yeyildi", "near": "Narx {p} dagi {u} {sd} devoriga yaqinlashdi ({d}%)",
+           "new": "{p} da yangi katta {sd} devori: {u}", "bid": "xarid", "ask": "sotuv"},
+    "ru": {"h": "<b>{s}</b> — стены в стакане", "pull": "Стена {sd} {u} на {p} снята — цена не дошла (возможный спуфинг)",
+           "eat": "Стена {sd} {u} на {p} съедена", "near": "Цена подошла к стене {sd} {u} на {p} ({d}%)",
+           "new": "Новая крупная стена {sd} на {p}: {u}", "bid": "покупки", "ask": "продажи"},
+    "en": {"h": "<b>{s}</b> — order book walls", "pull": "{sd} wall {u} at {p} pulled — price never touched (possible spoof)",
+           "eat": "{sd} wall {u} at {p} eaten", "near": "Price approaching {sd} wall {u} at {p} ({d}%)",
+           "new": "New large {sd} wall at {p}: {u}", "bid": "Bid", "ask": "Ask"},
+}
+
+
+def _wall_scan(sym: str, h: dict, thr0: float) -> list:
+    """Oxirgi snapshot bo'yicha voqealar: [(tur, narx, usd, tomon, masofa%), ...]. Holat _WS[sym] da."""
+    ts, b0, v, mid = h["S"][-1]
+    st = h["step"]
+    gs = _nice(mid * 0.001)
+    G: dict = {}
+    for i, x in enumerate(v):
+        if x:
+            p_ = (b0 + i + .5) * st
+            if abs(p_ - mid) <= mid * 0.03:
+                g = int(p_ // gs)
+                G[g] = G.get(g, 0.0) + x
+    if not G:
+        return []
+    thr = thr0 if thr0 > 0 else 8 * sum(G.values()) / len(G)
+    W = {g: x for g, x in G.items() if x >= thr}
+    S = _WS.get(sym)
+    if S is None or S.get("ts") == ts:
+        if S is None:
+            _WS[sym] = {"ts": ts, "mid": mid, "w": {g: [x, 1] for g, x in W.items()}, "near": set(), "thr": thr}
+        return []
+    ev = []
+    pm = S["mid"]
+    lo_m, hi_m = min(pm, mid), max(pm, mid)
+    neww: dict = {}
+    for g, (x0, n) in S["w"].items():
+        lo, hi = g * gs, (g + 1) * gs
+        cur = G.get(g, 0.0)
+        if cur >= x0 * 0.35:
+            neww[g] = [cur, n + 1]
+            continue
+        if n < 3:
+            continue
+        touched = lo_m <= hi and hi_m >= lo
+        ev.append(("eat" if touched else "pull", (g + .5) * gs, x0, "bid" if (g + .5) * gs < mid else "ask", 0))
+    for g, x in W.items():
+        if g not in neww:
+            neww[g] = [x, 1]
+            if x >= 2 * thr:
+                ev.append(("new", (g + .5) * gs, x, "bid" if (g + .5) * gs < mid else "ask", 0))
+    near = S["near"]
+    for g, (x, n) in neww.items():
+        c = (g + .5) * gs
+        d = abs(c - mid) / mid
+        if d <= 0.003 and g not in near and n >= 3:
+            near.add(g)
+            ev.append(("near", c, x, "bid" if c < mid else "ask", round(d * 100, 2)))
+        elif d > 0.006:
+            near.discard(g)
+    near.intersection_update(neww.keys())
+    S.update(ts=ts, mid=mid, w=neww, thr=thr)
+    return ev
+
+
+async def wall_loop(_app=None):
+    import notify
+
+    async def run():
+        await asyncio.sleep(45)
+        langs: dict = {}
+        while True:
+            try:
+                rows = await db.wall_alerts_all()
+                by: dict = {}
+                for r_ in rows:
+                    by.setdefault(r_["sym"], []).append(r_)
+                if by and (_HM_T["task"] is None or _HM_T["task"].done()):
+                    _HM_T["task"] = asyncio.get_running_loop().create_task(_hm_loop())
+                for sym, subs in by.items():
+                    h = _HM.get(sym)
+                    if h is None:
+                        try:
+                            await _hm_snap(sym)
+                        except Exception:
+                            pass
+                        h = _HM.get(sym)
+                        if h is None:
+                            continue
+                    h["at"] = time.time()                # yozuv to'xtamasin
+                    if not h["S"]:
+                        continue
+                    for thr0 in sorted({float(x["min_usd"] or 0) for x in subs}):
+                        key = f"{sym}|{thr0}"
+                        ev = _wall_scan(key, h, thr0)
+                        if not ev:
+                            continue
+                        for sub in subs:
+                            if float(sub["min_usd"] or 0) != thr0:
+                                continue
+                            uid = sub["user_id"]
+                            ck = (uid, sym)
+                            if time.time() - _WS_CD.get(ck, 0) < 180:
+                                continue
+                            if uid not in langs:
+                                langs[uid] = i18n.normalize(await db.get_user_lang(uid))
+                            T = _WT.get(langs[uid], _WT["en"])
+                            lines = [T["h"].format(s=sym[:-4])]
+                            for kind, p_, u, sd, d in ev[:5]:
+                                lines.append("• " + T[kind].format(p=f"{p_:,.8g}".replace(",", " "), u="$" + _fk(u), sd=T[sd], d=d))
+                            _WS_CD[ck] = time.time()
+                            await notify.send(uid, "\n".join(lines), langs[uid], "/app?sym=" + sym[:-4])
+            except Exception:
+                log.info("Devor xabarlari", exc_info=True)
+            await asyncio.sleep(30)
+    asyncio.get_running_loop().create_task(run())
+
+
+def _fk(v: float) -> str:
+    return f"{v / 1e9:.2f}B" if v >= 1e9 else f"{v / 1e6:.2f}M" if v >= 1e6 else f"{v / 1e3:.0f}k" if v >= 1e3 else f"{v:.0f}"
+
+
 async def _tg_user_avatar(uid: int) -> bytes | None:
     """470: foydalanuvchining Telegram profil rasmi — 256px kvadrat JPEG (Bot API). Yo'q/yashirin bo'lsa None."""
     import aiohttp
@@ -3797,6 +3947,7 @@ def routes() -> list:
         web.post("/api/app/wlsearch", api_wlsearch),
         web.post("/api/app/wllist", api_wllist),
         web.post("/api/app/alerts", api_alerts),
+        web.post("/api/app/wallalert", api_wallalert),
         web.post("/api/app/chart", api_chart),
         web.post("/api/app/chartpub", api_chartpub),
         web.post("/api/app/desk", api_desk),

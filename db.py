@@ -820,6 +820,14 @@ CREATE TABLE IF NOT EXISTS dom_hist (
     d    BYTEA NOT NULL,
     PRIMARY KEY (sym, ts)
 );
+-- 527: devor xabarlari — foydalanuvchi coin bo'yicha obuna (min_usd 0 = avto), har foydalanuvchiga ≤5 coin
+CREATE TABLE IF NOT EXISTS wall_alerts (
+    user_id BIGINT NOT NULL,
+    sym     TEXT NOT NULL,
+    min_usd DOUBLE PRECISION NOT NULL DEFAULT 0,
+    at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (user_id, sym)
+);
 -- 521: w — nechta 15 daqiqalik yozuv birlashtirilgan (7 kundan eskilari 4 soatlik qilib siqiladi, 1 yil saqlanadi)
 ALTER TABLE dom_hist ADD COLUMN IF NOT EXISTS w SMALLINT NOT NULL DEFAULT 1;
 """
@@ -3494,3 +3502,31 @@ async def chart_share_del(key: str) -> None:
 async def chart_share_count(uid: int) -> int:
     async with pool().acquire() as c:
         return await c.fetchval("SELECT count(*) FROM chart_share WHERE user_id=$1 AND at > now() - interval '1 day'", uid)
+
+
+# ─────────────────────────── 527: devor xabarlari ───────────────────────────
+
+WALL_MAX = 5
+
+
+async def wall_alert_set(uid: int, sym: str, min_usd: float) -> None:
+    async with pool().acquire() as c:
+        await c.execute("INSERT INTO wall_alerts (user_id, sym, min_usd) VALUES ($1,$2,$3) "
+                        "ON CONFLICT (user_id, sym) DO UPDATE SET min_usd=EXCLUDED.min_usd, at=now()", uid, sym, min_usd)
+        await c.execute("DELETE FROM wall_alerts WHERE user_id=$1 AND sym NOT IN "
+                        "(SELECT sym FROM wall_alerts WHERE user_id=$1 ORDER BY at DESC LIMIT $2)", uid, WALL_MAX)
+
+
+async def wall_alert_del(uid: int, sym: str) -> None:
+    async with pool().acquire() as c:
+        await c.execute("DELETE FROM wall_alerts WHERE user_id=$1 AND sym=$2", uid, sym)
+
+
+async def wall_alert_list(uid: int) -> list:
+    async with pool().acquire() as c:
+        return await c.fetch("SELECT sym, min_usd FROM wall_alerts WHERE user_id=$1 ORDER BY at DESC", uid)
+
+
+async def wall_alerts_all() -> list:
+    async with pool().acquire() as c:
+        return await c.fetch("SELECT user_id, sym, min_usd FROM wall_alerts")
