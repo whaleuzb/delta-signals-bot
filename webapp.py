@@ -1013,6 +1013,33 @@ async def api_heatmap(request):
     return web.json_response({"step": h["step"], "cols": cols, "live": live, "since": h["S"][0][0]}, headers=NO_CACHE)
 
 
+# 495: TPO (Market Profile) — Binance spot 30 daqiqalik shamlari (oxirgi ≤20 kun): [[ochilish ms, yuqori, past], ...].
+_TPO_C: dict = {}
+
+
+async def api_tpo(request):
+    body, _uid = await _body(request)
+    sym = re.sub(r"[^A-Z0-9]", "", str(body.get("sym") or "").upper())
+    sym = re.sub(r"(USDT|USDC|FDUSD)$", "", sym) + "USDT"
+    if not re.fullmatch(r"[A-Z0-9]{2,20}USDT", sym):
+        raise web.HTTPBadRequest()
+    days = max(2, min(int(body.get("days") or 12), 20))
+    now = int(time.time() * 1000)
+    start = now - now % 86_400_000 - (days - 1) * 86_400_000
+    key = (sym, days)
+    hit = _TPO_C.get(key)
+    if hit and time.monotonic() - hit[0] < 30:
+        return web.json_response(hit[1], headers=NO_CACHE)
+    subs = await _sub_klines(sym, "30m", start, now)
+    if not subs:
+        return web.json_response({"c": [], "err": "src"}, headers=NO_CACHE)
+    res = {"c": [[c.open_ms, c.high, c.low] for c in subs]}
+    if len(_TPO_C) > 200:
+        _TPO_C.clear()
+    _TPO_C[key] = (time.monotonic(), res)
+    return web.json_response(res, headers=NO_CACHE)
+
+
 _PUB_KEY = re.compile(r"^[A-Za-z0-9_-]{4,40}$")
 
 
@@ -3280,6 +3307,7 @@ def routes() -> list:
         web.post("/api/app/footprint", api_footprint),
         web.post("/api/app/heatmap", api_heatmap),
         web.post("/api/app/deltabars", api_deltabars),
+        web.post("/api/app/tpo", api_tpo),
         web.post("/api/app/paper", api_paper),
         web.get("/desktop/icon.png", desktop_icon),
         web.get("/desktop/logo.png", desktop_logo),
