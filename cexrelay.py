@@ -422,7 +422,7 @@ def _of_trade(S: _OS, d: dict) -> None:
     mult = e[1] / max(e[2], 1e-12)
     mv = sorted(S.absv)[len(S.absv) // 2] if len(S.absv) >= 10 else 0.0
     usd = e[1] * p
-    if mult >= 4 and usd >= max(30000.0, mv * p * 0.1) and book.get(p, 0.0) > 0:   # 543: 25% → 10% (juda kam topilardi)
+    if mult >= 4 and usd >= max(30000.0, mv * p * 0.005) and book.get(p, 0.0) > 0:   # 559: daqiqalik hajmning 10% → 0.5% (BTC'da ~$4.5M talab qilinib, aysberg deyarli topilmasdi)
         lvl = int(_math.log2(mult / 4)) + 1
         if lvl > e[5]:
             e[5] = lvl

@@ -2208,6 +2208,9 @@ function icePaint(x,P,p){var D=LW.icD,se=LW.se,L=gxL();if(!se)return;x.font='600
  if(!D){x.fillText(['Aysberglar: yuklanmoqda…','Айсберги: загрузка…','Icebergs: loading…'][L],10,P.h-76);return}
  if(D.pro===false){x.fillText(['Avto aysberglar — Pro','Авто-айсберги — Pro','Auto icebergs — Pro'][L],10,P.h-76);return}
  if(!D.on&&!(D.ev||[]).length){x.fillText(['Aysberglar: bu juftlik kuzatuvga qo\'shildi — voqealar bir necha daqiqada','Айсберги: пара добавлена в отслеживание','Icebergs: pair added to tracking — events within minutes'][L],10,P.h-76);return}
+ /* 559: Binance futures'da yo'q juftlik (MEXC tangasi, aksiya tokeni) — 3 daqiqadan keyin ham savdo ma'lumoti kelmasa, ochiq aytiladi */
+ var ik=(LW.icK||'');LW.icF=LW.icF||{};if(!LW.icF[ik])LW.icF[ik]=Date.now();
+ if(D.on&&!D.n&&!(D.ev||[]).length&&Date.now()-LW.icF[ik]>180000){x.fillText(['Aysberglar: bu juftlik Binance futures\'da topilmadi — aysberglar faqat Binance perp bo\'yicha','Айсберги: пары нет на Binance Futures — айсберги только по Binance perp','Icebergs: pair not on Binance Futures — icebergs use Binance perp only'][L],10,P.h-76);return}
  var mn=+p.mnu||0,sa=p.abs!==0&&+p.abs!==0,bs=8;try{bs=LW.ch.timeScale().options().barSpacing}catch(e){}
  var aK=function(v){return v>=1e6?(v/1e6).toFixed(1)+'M':v>=1e3?Math.round(v/1e3)+'k':Math.round(v)+''},used=[];
  /* 544: aysberg — oldinga qaraydigan daraja: keyin narx 0.08% dan ortiq yorib o'tmagan bo'lsa «ushlab turibdi» (kelajakka cho'ziladi),
