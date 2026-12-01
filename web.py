@@ -528,6 +528,7 @@ def build_app() -> web.Application:
     app.on_startup.append(webapp.wall_loop)
     app.on_startup.append(webapp.oai_loop)
     app.on_startup.append(webapp.oai_track_loop)
+    app.on_startup.append(webapp.cex_reseal)
     app.on_startup.append(webapp.usdt_scan_loop)
     app.on_startup.append(notify.loop)
     app.on_startup.append(notify.alerts_loop)

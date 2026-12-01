@@ -491,6 +491,34 @@ async def oai_loop(_app=None):
     asyncio.get_running_loop().create_task(run())
 
 
+async def cex_reseal(_app=None):
+    """549: EXCH_ENC_KEY o'rnatilgan bo'lsa — eski (bot tokenidan olingan kalit bilan) shifrlangan birja kalitlarini
+    yangi kalit bilan qayta shifrlaydi (bir marta; keyingi ishga tushishda hammasi yangi — hech narsa qilmaydi)."""
+    import cex
+    if not os.getenv("EXCH_ENC_KEY"):
+        return
+    n = bad = 0
+    try:
+        async with db.pool().acquire() as c:
+            rows = await c.fetch("SELECT user_id, exchange, key_enc, secret_enc, pass_enc FROM cex_keys")
+            for r_ in rows:
+                if cex.sealed_with_current(r_["key_enc"]):
+                    continue
+                try:
+                    k, sc = cex.unseal(r_["key_enc"]), cex.unseal(r_["secret_enc"])
+                    p_ = cex.unseal(r_["pass_enc"]) if r_["pass_enc"] else None
+                except Exception:
+                    bad += 1
+                    continue
+                await c.execute("UPDATE cex_keys SET key_enc=$3, secret_enc=$4, pass_enc=$5 WHERE user_id=$1 AND exchange=$2 "
+                                "AND key_enc=$6", r_["user_id"], r_["exchange"], cex.seal(k), cex.seal(sc),
+                                cex.seal(p_) if p_ else None, r_["key_enc"])
+                n += 1
+        log.warning("Birja kalitlari yangi shifr kaliti bilan qayta shifrlandi: %s ta, ochilmadi: %s ta", n, bad)
+    except Exception:
+        log.exception("cex_reseal")
+
+
 _TRACK_SYMS = ("BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT", "DOGEUSDT")
 
 

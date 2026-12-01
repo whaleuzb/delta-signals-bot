@@ -67,6 +67,18 @@ def _aes_keys() -> list:
     return ks
 
 
+def sealed_with_current(blob: str) -> bool:
+    """549: yozuv joriy kalit bilan shifrlanganmi (eski kalitdagilarni qayta shifrlash uchun)."""
+    from cryptography.exceptions import InvalidTag
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+    raw = base64.b64decode(blob)
+    try:
+        AESGCM(_aes_key()).decrypt(raw[:12], raw[12:], b"cex")
+        return True
+    except InvalidTag:
+        return False
+
+
 def seal(text: str) -> str:
     from cryptography.hazmat.primitives.ciphers.aead import AESGCM
     nonce = os.urandom(12)
