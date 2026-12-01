@@ -485,7 +485,8 @@ import json as _json
 import math as _math
 import time as _time
 
-OF: dict = {"syms": {}, "want": {}, "top": [], "top_at": 0.0, "conn": (), "task": None, "msgs": 0}
+OF: dict = {"syms": {}, "want": {}, "top": [], "top_at": 0.0, "conn": (), "task": None, "msgs": 0,
+            "bnf": set(), "byf": set(), "bn": (), "by": (), "task2": None}
 
 
 def _of_nice(x: float) -> float:
@@ -553,7 +554,8 @@ def _of_trade(S: _OS, d: dict) -> None:
         p, q, T, sell = float(d["p"]), float(d["q"]), int(d["T"]), bool(d["m"])
     except (KeyError, TypeError, ValueError):
         return
-    if p * q >= 300:
+    # 565: kichik tangalarda (daqiqalik hajm < $200k) mayda savdolar ham — aks holda T&S deyarli bo'sh
+    if p * q >= (300 if not S.absv or S.absv[-1] * p >= 200000 else 20):
         S.tr.append((T, p, q, 0 if sell else 1))
     if not S.st:
         S.st = _of_nice(p * 0.0001)
@@ -584,7 +586,9 @@ def _of_trade(S: _OS, d: dict) -> None:
     mult = e[1] / max(e[2], 1e-12)
     mv = sorted(S.absv)[len(S.absv) // 2] if len(S.absv) >= 10 else 0.0
     usd = e[1] * p
-    if mult >= 4 and usd >= max(30000.0, mv * p * 0.005) and book.get(p, 0.0) > 0:   # 559: daqiqalik hajmning 10% → 0.5% (BTC'da ~$4.5M talab qilinib, aysberg deyarli topilmasdi)
+    # 565: chegara tanga hajmiga mos: katta tangalarda daqiqalik hajmning 0.5%, kichiklarida median daqiqaning 25% ($2k–$30k)
+    thr = max(mv * p * 0.005, min(30000.0, max(2000.0, mv * p * 0.25))) if mv > 0 else 30000.0
+    if mult >= 4 and usd >= thr and book.get(p, 0.0) > 0:   # 559: daqiqalik hajmning 10% → 0.5% (BTC'da ~$4.5M talab qilinib, aysberg deyarli topilmasdi)
         lvl = int(_math.log2(mult / 4)) + 1
         if lvl > e[5]:
             e[5] = lvl
@@ -604,7 +608,7 @@ def _of_wanted() -> list:
     now = _time.time()
     for k in [k for k, v in OF["want"].items() if v < now]:
         OF["want"].pop(k, None)
-    w = list(OF["top"]) + sorted(OF["want"], key=lambda k: -OF["want"][k])[:10]
+    w = list(OF["top"]) + sorted(OF["want"], key=lambda k: -OF["want"][k])[:30]
     out = []
     for x in w:
         if x not in out:
@@ -622,49 +626,162 @@ async def _of_top() -> None:
             rows = [x for x in r.json() if str(x.get("symbol", "")).endswith("USDT")]
         rows.sort(key=lambda x: -float(x.get("quoteVolume") or 0))
         OF["top"] = [x["symbol"] for x in rows[:12]]
+        OF["bnf"] = {x["symbol"] for x in rows}
         OF["top_at"] = _time.time()
+        try:
+            OF["byf"] = {b + "USDT" for b in ((await _xsyms()).get("by") or [[], []])[1]}
+        except Exception:
+            pass
     except Exception as e:
         log.info("Order flow top ro'yxati olinmadi: %s", type(e).__name__)
         OF["top_at"] = _time.time() - 3000
 
 
+def _of_split() -> tuple:
+    """565: Binance futures'da borlari — Binance oqimiga, yo'qlari (Bybit linear'da bo'lsa) — Bybit oqimiga."""
+    w = _of_wanted()
+    bnf, byf = OF["bnf"], OF["byf"]
+    bn = [x for x in w if not bnf or x in bnf]
+    by = [x for x in w if bnf and x not in bnf and x in byf]
+    return bn, by
+
+
 async def _of_run() -> None:
+    """565: bitta doimiy ulanish, juftliklar SUBSCRIBE/UNSUBSCRIBE bilan qo'shiladi/olinadi — ro'yxat o'zgarganda qayta
+    ulanmaydi (avval har ~30 s qayta ulanib, savdolar oqimi va aysberg holati uzilardi)."""
     import aiohttp
     while True:
         await _of_top()
-        syms = _of_wanted()
-        if not syms:
-            await _aio.sleep(10)
-            continue
-        url = "wss://fstream.binance.com/stream?streams=" + "/".join(f"{x.lower()}@aggTrade/{x.lower()}@depth20@100ms" for x in syms)
-        OF["conn"] = tuple(syms)
-        t_chk = _time.time()
+        cur: set = set()
+        rid = 0
         try:
             async with aiohttp.ClientSession() as cs:
-                async with cs.ws_connect(url, heartbeat=30, max_msg_size=0) as ws:
-                    log.info("Order flow WS: %s ta juftlik", len(syms))
+                async with cs.ws_connect("wss://fstream.binance.com/stream", heartbeat=30, max_msg_size=0) as ws:
+                    async def sync():
+                        nonlocal cur, rid
+                        want = set(_of_split()[0])
+                        add, rem = sorted(want - cur), sorted(cur - want)
+                        for lst, meth in ((rem, "UNSUBSCRIBE"), (add, "SUBSCRIBE")):
+                            for i in range(0, len(lst), 50):
+                                rid += 1
+                                prm = [f"{x.lower()}@aggTrade" for x in lst[i:i + 50]] + [f"{x.lower()}@depth20@100ms" for x in lst[i:i + 50]]
+                                await ws.send_str(_json.dumps({"method": meth, "params": prm, "id": rid}))
+                                await _aio.sleep(0.3)          # Binance: ≤10 xabar/s
+                        cur = want
+                        OF["bn"] = tuple(sorted(cur))
+                        OF["conn"] = tuple(sorted(set(OF["bn"]) | set(OF["by"])))
+                        if add or rem:
+                            log.info("Order flow WS (Binance): %s ta juftlik (+%s −%s)", len(cur), len(add), len(rem))
+                    await sync()
+                    t_chk = _time.time()
                     async for msg in ws:
                         if msg.type != aiohttp.WSMsgType.TEXT:
                             break
                         j = _json.loads(msg.data)
-                        stn = j.get("stream") or ""
-                        sym = stn.split("@", 1)[0].upper()
-                        S = OF["syms"].get(sym)
-                        if S is None:
-                            S = OF["syms"][sym] = _OS()
-                        if "@aggTrade" in stn:
-                            _of_trade(S, j.get("data") or {})
-                        else:
-                            _of_depth(S, j.get("data") or {})
-                        OF["msgs"] += 1
-                        if _time.time() - t_chk > 30:
+                        stn = j.get("stream")
+                        if stn:
+                            sym = stn.split("@", 1)[0].upper()
+                            S = OF["syms"].get(sym)
+                            if S is None:
+                                S = OF["syms"][sym] = _OS()
+                            if "@aggTrade" in stn:
+                                _of_trade(S, j.get("data") or {})
+                            else:
+                                _of_depth(S, j.get("data") or {})
+                            OF["msgs"] += 1
+                        if _time.time() - t_chk > 10:
                             t_chk = _time.time()
                             await _of_top()
-                            if tuple(_of_wanted()) != OF["conn"]:
-                                break        # juftliklar ro'yxati o'zgardi — qayta ulanish
+                            await sync()
         except Exception as e:
-            log.info("Order flow WS uzildi: %s", type(e).__name__)
+            log.info("Order flow WS (Binance) uzildi: %s", type(e).__name__)
+        OF["bn"] = ()
         await _aio.sleep(2)
+
+
+async def _of_run_by() -> None:
+    """565: Binance futures'da yo'q juftliklar — Bybit linear (publicTrade + orderbook.50) — o'sha _OS hisobiga."""
+    import aiohttp
+    while True:
+        if not _of_split()[1]:
+            OF["by"] = ()
+            await _aio.sleep(10)
+            continue
+        cur: set = set()
+        try:
+            async with aiohttp.ClientSession() as cs:
+                async with cs.ws_connect("wss://stream.bybit.com/v5/public/linear", heartbeat=None, max_msg_size=0) as ws:
+                    async def sync():
+                        nonlocal cur
+                        want = set(_of_split()[1])
+                        add, rem = sorted(want - cur), sorted(cur - want)
+                        for lst, op in ((rem, "unsubscribe"), (add, "subscribe")):
+                            for i in range(0, len(lst), 5):
+                                a_ = [f"publicTrade.{x}" for x in lst[i:i + 5]] + [f"orderbook.50.{x}" for x in lst[i:i + 5]]
+                                await ws.send_str(_json.dumps({"op": op, "args": a_}))
+                                await _aio.sleep(0.2)
+                        cur = want
+                        OF["by"] = tuple(sorted(cur))
+                        OF["conn"] = tuple(sorted(set(OF["bn"]) | set(OF["by"])))
+                        if add or rem:
+                            log.info("Order flow WS (Bybit): %s ta juftlik (+%s −%s)", len(cur), len(add), len(rem))
+                    await sync()
+                    t_chk = t_ping = _time.time()
+                    while True:
+                        try:
+                            msg = await ws.receive(timeout=5)
+                        except _aio.TimeoutError:
+                            msg = None
+                        if msg is not None:
+                            if msg.type != aiohttp.WSMsgType.TEXT:
+                                break
+                            j = _json.loads(msg.data)
+                            tp = j.get("topic") or ""
+                            if tp.startswith("publicTrade."):
+                                S = OF["syms"].get(tp[12:])
+                                if S is None:
+                                    S = OF["syms"][tp[12:]] = _OS()
+                                for x in j.get("data") or []:
+                                    _of_trade(S, {"p": x.get("p"), "q": x.get("v"), "T": x.get("T"), "m": x.get("S") == "Sell"})
+                                OF["msgs"] += 1
+                            elif tp.startswith("orderbook.50."):
+                                S = OF["syms"].get(tp[13:])
+                                if S is None:
+                                    S = OF["syms"][tp[13:]] = _OS()
+                                d = j.get("data") or {}
+                                try:
+                                    if j.get("type") == "snapshot":
+                                        S.bids = {float(a): float(b) for a, b in d.get("b") or []}
+                                        S.asks = {float(a): float(b) for a, b in d.get("a") or []}
+                                    else:
+                                        for side, bk in (("b", S.bids), ("a", S.asks)):
+                                            for a, b in d.get(side) or []:
+                                                a, b = float(a), float(b)
+                                                if b > 0:
+                                                    bk[a] = b
+                                                else:
+                                                    bk.pop(a, None)
+                                except (TypeError, ValueError):
+                                    pass
+                        now = _time.time()
+                        if now - t_ping > 20:
+                            t_ping = now
+                            await ws.send_str('{"op":"ping"}')
+                        if now - t_chk > 10:
+                            t_chk = now
+                            await sync()
+                            if not cur:
+                                break
+        except Exception as e:
+            log.info("Order flow WS (Bybit) uzildi: %s", type(e).__name__)
+        OF["by"] = ()
+        OF["conn"] = tuple(sorted(set(OF["bn"])))
+        await _aio.sleep(3)
+
+
+def _of_na(sym: str) -> int:
+    """565: juftlik Binance futures'da ham, Bybit linear'da ham yo'q (ro'yxatlar ma'lum bo'lsa)."""
+    return 1 if OF["bnf"] and OF["byf"] and sym not in OF["bnf"] and sym not in OF["byf"] else 0
 
 
 def of_data(sym: str, since: int) -> dict:
@@ -673,15 +790,16 @@ def of_data(sym: str, since: int) -> dict:
     OF["want"][sym] = _time.time() + 7200
     S = OF["syms"].get(sym)
     if S is None:
-        return {"on": False, "new": new, "st": 0, "m": [], "ev": []}
+        return {"on": False, "new": new, "st": 0, "m": [], "ev": [], "na": _of_na(sym)}
     m = [[t, b0, [round(x, 4) for x in sl], [round(x, 4) for x in by], o, h, l, c]
          for t, b0, sl, by, o, h, l, c in S.mins if t >= since]
     ev = [e for e in S.ev if e["t"] >= since]
-    return {"on": sym in OF["conn"], "st": S.st, "m": m, "ev": ev}
+    return {"on": sym in OF["conn"], "st": S.st, "m": m, "ev": ev, "na": _of_na(sym)}
 
 
 async def _of_start(app):
     OF["task"] = _aio.create_task(_of_run())
+    OF["task2"] = _aio.create_task(_of_run_by())
 
 
 async def mkt(request):

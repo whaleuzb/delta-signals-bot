@@ -159,6 +159,7 @@ async def of_live(sym: str) -> dict:
     h["ev"] = [e for e in h["ev"] if e["t"] >= cut][-500:]
     h["st"] = d.get("st") or h["st"]
     h["on"] = bool(d.get("on"))
+    h["na"] = 1 if d.get("na") else 0
     h["at"] = time.time()
     if len(_OFL) > 40:
         for k in sorted(_OFL, key=lambda k: _OFL[k]["at"])[:10]:
@@ -216,7 +217,7 @@ async def api_oflive(request):
     if not (await pro_status(uid))["on"]:
         return web.json_response({"pro": False}, headers=NO_CACHE)
     h = await of_live(sym)
-    return web.json_response({"pro": True, "on": h["on"], "ev": h["ev"], "n": len(h["m"])}, headers=NO_CACHE)
+    return web.json_response({"pro": True, "on": h["on"], "ev": h["ev"], "n": len(h["m"]), "na": h.get("na", 0)}, headers=NO_CACHE)
 
 
 # 531: avtomatik order flow tahlili (Pro) — oflowai.py modeli; har (juftlik, TF) 60 s kesh.
