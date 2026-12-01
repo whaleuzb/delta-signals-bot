@@ -177,6 +177,89 @@ async def api_oflive(request):
     return web.json_response({"pro": True, "on": h["on"], "ev": h["ev"], "n": len(h["m"])}, headers=NO_CACHE)
 
 
+# 531: avtomatik order flow tahlili (Pro) — oflowai.py modeli; har (juftlik, TF) 60 s kesh.
+_OAI_SUB = {"5m": "1m", "15m": "5m", "30m": "5m", "1h": "15m", "4h": "1h", "1d": "4h"}
+_OAI_C: dict = {}
+OAI_MTF = ("15m", "1h", "4h")
+
+
+def _oai_tf(tf: str) -> str:
+    return tf if tf in _OAI_SUB else ("5m" if tf in ("1m", "2m", "3m") else "15m" if tf == "10m" else "1h" if tf == "2h" else "1d")
+
+
+async def _oai_walls(sym: str) -> list:
+    """Joriy order book devorlari: [(narx, usd, tomon)] — narx×0.1% qadamda, ±5% oraliqda o'rtachadan ≥5×, eng kattasi 8 ta."""
+    h = _HM.get(sym)
+    if not h or not h["S"]:
+        return []
+    ts, b0, v, mid = h["S"][-1]
+    st = h["step"]
+    gs = _nice(mid * 0.001)
+    G: dict = {}
+    for i, x in enumerate(v):
+        if x:
+            p_ = (b0 + i + .5) * st
+            if abs(p_ - mid) <= mid * 0.05:
+                g = int(p_ // gs)
+                G[g] = G.get(g, 0.0) + x
+    if not G:
+        return []
+    mean = sum(G.values()) / len(G)
+    W = sorted(((g, x) for g, x in G.items() if x >= 5 * mean), key=lambda z: -z[1])[:5]
+    return [((g + .5) * gs, x, "bid" if (g + .5) * gs < mid else "ask") for g, x in W]
+
+
+async def oai_run(sym: str, tf: str) -> dict:
+    import oflowai
+    tf = _oai_tf(tf)
+    key = (sym, tf)
+    hit = _OAI_C.get(key)
+    if hit and time.time() - hit[0] < 60:
+        return hit[1]
+    tms, sub = _TF_MS[tf], _OAI_SUB[tf]
+    now = int(time.time() * 1000)
+    start = now - now % tms - 199 * tms
+    bk = await _sub_klines(sym, tf, start, now)
+    sk = await _sub_klines(sym, sub, start, now)
+    bars = [(c.open_ms, c.open, c.high, c.low, c.close, c.volume, getattr(c, "tb", c.volume / 2)) for c in bk]
+    subs = [(c.open_ms, c.open, c.high, c.low, c.close, c.volume, getattr(c, "tb", c.volume / 2)) for c in sk]
+    walls = await _oai_walls(sym)
+    try:
+        ev = (await of_live(sym))["ev"]
+    except Exception:
+        ev = []
+    sig, Z = oflowai.signals(bars, subs, walls, ev, tf) if bars else ([], [])
+    res = {"tf": tf, "sig": sig, "zones": Z, "bias": oflowai.bias(bars), "px": bars[-1][4] if bars else None}
+    _OAI_C[key] = (time.time(), res)
+    if len(_OAI_C) > 200:
+        for k in sorted(_OAI_C, key=lambda k: _OAI_C[k][0])[:50]:
+            _OAI_C.pop(k, None)
+    return res
+
+
+async def api_oai(request):
+    """531: avto tahlil (Pro): {sym, tf} → grafik TF zonalari va signallari + 15m/1h/4h yo'nalishi va oxirgi signallari."""
+    body, uid = await _body(request)
+    sym = re.sub(r"[^A-Z0-9]", "", str(body.get("sym") or "").upper())
+    sym = re.sub(r"(USDT|USDC|FDUSD)$", "", sym) + "USDT"
+    if not re.fullmatch(r"[A-Z0-9]{2,20}USDT", sym):
+        raise web.HTTPBadRequest()
+    if not (await pro_status(uid))["on"]:
+        return web.json_response({"pro": False}, headers=NO_CACHE)
+    tf = str(body.get("tf") or "1h")
+    if tf not in _TF_MS:
+        raise web.HTTPBadRequest()
+    main = await oai_run(sym, tf)
+    mtf = {}
+    for t2 in OAI_MTF:
+        try:
+            r2 = main if t2 == main["tf"] else await oai_run(sym, t2)
+            mtf[t2] = {"bias": r2["bias"], "last": r2["sig"][-1] if r2["sig"] else None}
+        except Exception:
+            log.info("Avto tahlil (%s %s)", sym, t2, exc_info=True)
+    return web.json_response({"pro": True, **main, "mtf": mtf}, headers=NO_CACHE)
+
+
 async def api_pro(request):
     """529: Pro holati va bepul tarif cheklovlari."""
     body, uid = await _body(request)
@@ -4060,6 +4143,7 @@ def routes() -> list:
         web.post("/api/app/wallalert", api_wallalert),
         web.post("/api/app/pro", api_pro),
         web.post("/api/app/oflive", api_oflive),
+        web.post("/api/app/oai", api_oai),
         web.post("/api/app/chart", api_chart),
         web.post("/api/app/chartpub", api_chartpub),
         web.post("/api/app/desk", api_desk),
