@@ -88,6 +88,8 @@ _PRO_C: dict = {}
 
 
 async def pro_status(uid: int, fresh: bool = False) -> dict:
+    if uid in config.ADMIN_IDS:                    # 541: admin (loyiha egasi) — doim Pro
+        return {"on": True, "src": "admin", "until": None}
     hit = _PRO_C.get(uid)
     if hit and not fresh and time.time() - hit[0] < 600:
         return hit[1]
