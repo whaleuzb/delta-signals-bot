@@ -527,6 +527,7 @@ def build_app() -> web.Application:
     app.on_startup.append(webapp.dom_bg_loop)
     app.on_startup.append(webapp.wall_loop)
     app.on_startup.append(webapp.oai_loop)
+    app.on_startup.append(webapp.usdt_scan_loop)
     app.on_startup.append(notify.loop)
     app.on_startup.append(notify.alerts_loop)
     app.on_cleanup.append(on_stop)

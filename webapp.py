@@ -348,6 +348,43 @@ async def oai_loop(_app=None):
     asyncio.get_running_loop().create_task(run())
 
 
+def _usdt_inv_json(inv) -> dict:
+    """540: to'lov sahifasi ma'lumoti — summa, manzil, QR (SVG), muddat (soniya)."""
+    import io
+    import qrcode
+    import qrcode.image.svg
+    addr = config.USDT_TRC20_ADDR if inv["net"] == "TRC20" else config.USDT_BEP20_ADDR
+    buf = io.BytesIO()
+    qrcode.make(addr, image_factory=qrcode.image.svg.SvgPathImage, box_size=8, border=1).save(buf)
+    ks = set(inv.keys())
+    g = lambda k, d=None: inv[k] if k in ks else d   # noqa: E731 — dict ham, asyncpg Record ham
+    exp = g("expires")
+    return {"ok": True, "id": inv["id"], "amount": float(inv["amount"]), "net": inv["net"], "plan": inv["plan"], "addr": addr,
+            "qr": buf.getvalue().decode(), "left": max(0, int(exp.timestamp() - time.time())) if exp else 3600, "total": 3600,
+            "st": g("status", "pending"), "claim": g("claim_tx")}
+
+
+async def usdt_scan_loop(_app=None):
+    """540: BSC skaneri — har 15 s (Dip Funded risk worker kabi). Manzil sozlanmagan bo'lsa ishlamaydi."""
+    import usdtpay
+
+    async def run():
+        await asyncio.sleep(30)
+        warned = 0.0
+        while True:
+            if config.USDT_BEP20_ADDR:
+                try:
+                    n = await usdtpay.scan_once()
+                    if n:
+                        log.info("USDT skaner: %s ta o'tkazma", n)
+                except Exception as e:
+                    if time.time() - warned > 600:
+                        warned = time.time()
+                        log.warning("USDT skaner: %s", e)
+            await asyncio.sleep(15)
+    asyncio.get_running_loop().create_task(run())
+
+
 async def api_pro(request):
     """529: Pro holati va bepul tarif cheklovlari. 532: {op: "buy", plan} — Telegram Stars hisob-faktura havolasi."""
     body, uid = await _body(request)
@@ -358,14 +395,26 @@ async def api_pro(request):
         if code not in config.PRO_PLANS or net not in nets:
             raise web.HTTPBadRequest()
         inv = await db.usdt_invoice_new(uid, code, net, config.PRO_PLANS[code][2])
-        return web.json_response({"ok": True, "id": inv["id"], "amount": inv["amount"], "net": net,
-                                  "addr": config.USDT_TRC20_ADDR if net == "TRC20" else config.USDT_BEP20_ADDR}, headers=NO_CACHE)
+        return web.json_response(_usdt_inv_json(dict(inv, net=net, status="pending", plan=code)), headers=NO_CACHE)
+    if body.get("op") in ("usdt_status", "usdt_cancel"):   # 540: holat (so'rovli kuzatuv) / bekor qilish
+        try:
+            inv = await db.usdt_invoice_get(int(body.get("id") or 0), uid)
+        except (TypeError, ValueError):
+            inv = None
+        if not inv:
+            raise web.HTTPNotFound()
+        if body.get("op") == "usdt_cancel" and not inv["paid_at"]:
+            await db.usdt_invoice_update(inv["id"], status="cancelled")
+            return web.json_response({"ok": True, "st": "cancelled"}, headers=NO_CACHE)
+        st = "paid" if inv["paid_at"] else inv["status"]
+        if st == "pending" and inv["expires"] and inv["expires"].timestamp() < time.time():
+            st = "expired"
+        return web.json_response({"ok": True, "st": st}, headers=NO_CACHE)
     if body.get("op") == "usdt_open":                      # 539: kutilayotgan (to'lanmagan) hisob — TxID keyinroq kiritiladi
         inv = await db.usdt_invoice_open(uid)
         if not inv or inv["net"] not in nets:
             return web.json_response({"ok": False}, headers=NO_CACHE)
-        return web.json_response({"ok": True, "id": inv["id"], "amount": float(inv["amount"]), "net": inv["net"], "plan": inv["plan"],
-                                  "addr": config.USDT_TRC20_ADDR if inv["net"] == "TRC20" else config.USDT_BEP20_ADDR}, headers=NO_CACHE)
+        return web.json_response(_usdt_inv_json(inv), headers=NO_CACHE)
     if body.get("op") == "usdt_check":                     # 538: tx hash bo'yicha blokcheynda tekshirish
         import usdtpay
         try:
@@ -379,6 +428,11 @@ async def api_pro(request):
         tx = usdtpay.tx_ok(inv["net"], str(body.get("tx") or ""))
         if not tx:
             return web.json_response({"ok": False, "st": "badtx"}, headers=NO_CACHE)
+        if inv["net"] == "BEP20":                          # 540: Dip Funded kabi — skaner bilan bog'lash / receipt
+            st = await usdtpay.claim(inv, tx)
+            if st == "ok":
+                _PRO_C.pop(uid, None)
+            return web.json_response({"ok": st == "ok", "st": st}, headers=NO_CACHE)
         addr = config.USDT_TRC20_ADDR if inv["net"] == "TRC20" else config.USDT_BEP20_ADDR
         st, info = await usdtpay.verify(inv["net"], tx, addr, float(inv["amount"]), inv["created"].timestamp() - 600)
         if st != "ok":

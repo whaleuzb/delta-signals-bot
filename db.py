@@ -847,6 +847,23 @@ CREATE TABLE IF NOT EXISTS usdt_invoices (
     tx       TEXT,
     paid_at  TIMESTAMPTZ
 );
+-- 540: Dip Funded kabi — hisob holati, 60 daqiqalik taymer, mijoz kiritgan TxID; BSC skaneri o'qigan o'tkazmalar
+ALTER TABLE usdt_invoices ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'pending';
+ALTER TABLE usdt_invoices ADD COLUMN IF NOT EXISTS claim_tx TEXT;
+ALTER TABLE usdt_invoices ADD COLUMN IF NOT EXISTS expires TIMESTAMPTZ;
+CREATE TABLE IF NOT EXISTS chain_payments (
+    ref        TEXT PRIMARY KEY,
+    tx         TEXT NOT NULL,
+    sender     TEXT NOT NULL,
+    amount     NUMERIC(30,8) NOT NULL,
+    block      BIGINT NOT NULL,
+    aml        TEXT NOT NULL,
+    aml_detail TEXT,
+    status     TEXT NOT NULL,
+    invoice_id INTEGER,
+    at         TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS chain_payments_tx ON chain_payments (tx);
 -- 532: Pro to'lovlari (Telegram Stars) — charge_id bir marta hisoblanadi
 CREATE TABLE IF NOT EXISTS pro_payments (
     charge_id TEXT PRIMARY KEY,
@@ -3622,18 +3639,22 @@ async def oai_sub_last(uid: int, sym: str, last: str) -> None:
 
 
 async def usdt_invoice_new(uid: int, plan: str, net: str, base: float) -> dict:
-    """538: ochiq (24 soat ichidagi, to'lanmagan) hisob-fakturalar summasi bilan to'qnashmaydigan noyob summa."""
+    """540: BEP20 — Dip Funded kabi AYNAN narx (to'lov skaner orqali summaga qarab bog'lanadi), muddat 60 daqiqa;
+    TRC20 — noyob summa (narx + 0.0001..0.0999), faqat TxID bilan tekshiriladi."""
     import random
     async with pool().acquire() as c:
-        used = {float(r["amount"]) for r in await c.fetch(
-            "SELECT amount FROM usdt_invoices WHERE net=$1 AND paid_at IS NULL AND created > now() - interval '1 day'", net)}
-        for _ in range(200):
-            amt = round(base + random.randint(1, 999) / 10000, 4)
-            if amt not in used:
-                break
-        r = await c.fetchrow("INSERT INTO usdt_invoices (user_id, plan, net, amount) VALUES ($1,$2,$3,$4) "
-                             "RETURNING id, amount, created", uid, plan, net, _d(amt))
-        return {"id": r["id"], "amount": float(r["amount"]), "created": r["created"]}
+        if net == "BEP20":
+            amt = round(base, 2)
+        else:
+            used = {float(r["amount"]) for r in await c.fetch(
+                "SELECT amount FROM usdt_invoices WHERE net=$1 AND paid_at IS NULL AND created > now() - interval '1 day'", net)}
+            for _ in range(200):
+                amt = round(base + random.randint(1, 999) / 10000, 4)
+                if amt not in used:
+                    break
+        r = await c.fetchrow("INSERT INTO usdt_invoices (user_id, plan, net, amount, expires) VALUES ($1,$2,$3,$4, now() + interval '60 minutes') "
+                             "RETURNING id, amount, created, expires", uid, plan, net, _d(amt))
+        return {"id": r["id"], "amount": float(r["amount"]), "created": r["created"], "expires": r["expires"]}
 
 
 async def usdt_invoice_get(iid: int, uid: int):
@@ -3649,5 +3670,48 @@ async def usdt_invoice_paid(iid: int, tx: str) -> None:
 async def usdt_invoice_open(uid: int):
     """539: foydalanuvchining oxirgi to'lanmagan (24 soat ichidagi) USDT hisob-fakturasi."""
     async with pool().acquire() as c:
-        return await c.fetchrow("SELECT * FROM usdt_invoices WHERE user_id=$1 AND paid_at IS NULL AND created > now() - interval '1 day' "
-                                "ORDER BY id DESC LIMIT 1", uid)
+        return await c.fetchrow("SELECT * FROM usdt_invoices WHERE user_id=$1 AND paid_at IS NULL AND status IN ('pending','review') "
+                                "AND created > now() - interval '1 day' ORDER BY id DESC LIMIT 1", uid)
+
+
+# ─────────────────────────── 540: BSC skaneri (Dip Funded chainpay kabi) ───────────────────────────
+
+async def usdt_invoices_matchable():
+    """Summaga qarab bog'lanadigan BEP20 hisoblari: to'lanmagan, 48 soat ichida, TxID kiritilmagan."""
+    async with pool().acquire() as c:
+        return await c.fetch("SELECT * FROM usdt_invoices WHERE net='BEP20' AND paid_at IS NULL AND status='pending' "
+                             "AND claim_tx IS NULL AND created > now() - interval '48 hours' ORDER BY id")
+
+
+async def usdt_invoice_by_claim(tx: str):
+    async with pool().acquire() as c:
+        return await c.fetchrow("SELECT * FROM usdt_invoices WHERE net='BEP20' AND paid_at IS NULL AND claim_tx=$1 "
+                                "AND created > now() - interval '48 hours' ORDER BY id DESC LIMIT 1", tx)
+
+
+async def usdt_invoice_update(iid: int, **kw) -> None:
+    cols = ", ".join(f"{k}=${i + 2}" for i, k in enumerate(kw))
+    async with pool().acquire() as c:
+        await c.execute(f"UPDATE usdt_invoices SET {cols} WHERE id=$1", iid, *kw.values())
+
+
+async def chain_seen(ref: str) -> bool:
+    async with pool().acquire() as c:
+        return bool(await c.fetchval("SELECT 1 FROM chain_payments WHERE ref=$1", ref))
+
+
+async def chain_add(ref: str, tx: str, sender: str, amount, block: int, aml: str, detail: str, status: str, iid) -> None:
+    async with pool().acquire() as c:
+        await c.execute("INSERT INTO chain_payments (ref, tx, sender, amount, block, aml, aml_detail, status, invoice_id) "
+                        "VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT DO NOTHING",
+                        ref, tx, sender, _d(amount), block, aml, (detail or "")[:300], status, iid)
+
+
+async def chain_by_tx(tx: str) -> list:
+    async with pool().acquire() as c:
+        return await c.fetch("SELECT * FROM chain_payments WHERE tx=$1", tx)
+
+
+async def chain_set(ref: str, status: str, iid) -> None:
+    async with pool().acquire() as c:
+        await c.execute("UPDATE chain_payments SET status=$2, invoice_id=$3 WHERE ref=$1", ref, status, iid)

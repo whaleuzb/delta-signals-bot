@@ -106,3 +106,250 @@ async def verify(net: str, tx: str, addr: str, amount: float, not_before: float)
     if got + 1e-4 < amount:
         return "amount", {"got": got}
     return "ok", {"got": got, "ts": ts}
+
+
+# ═════════════════ 540: BSC skaneri — Dip Funded `chainpay.py` kabi (vositachisiz, TxID shart emas) ═════════════════
+# Har ~15 s: hamyonga kelgan USDT Transfer loglari (eth_getLogs, 3 blok tasdiq). Har o'tkazma bir marta (tx:logIndex):
+#   - yuboruvchi AML — Chainalysis sanksiya oracle'i (BSC kontrakti, kalitsiz); shubhali/tekshirib bo'lmadi → 'review' (admin);
+#   - mijoz kiritgan TxID bo'yicha hisob, aks holda summaga mos YAGONA hisob (narx ≤ summa < narx+1; avval muddati
+#     o'tmaganlar, keyin 48 soat ichidagilar; bir mijozning takroriy hisoblari — eng yangisi) → Pro yoqiladi;
+#   - mos hisob yo'q / bir necha mijoz bir xil summada → 'unmatched' (admin, mijoz TxID kiritsa bog'lanadi).
+import logging as _logging
+from decimal import Decimal
+
+_log = _logging.getLogger("usdtpay")
+FALLBACK_RPCS = ("https://bsc-rpc.publicnode.com", "https://1rpc.io/bnb", "https://bsc.drpc.org",
+                 "https://bsc-mainnet.public.blastapi.io", "https://bsc.meowrpc.com")
+CONFIRMATIONS = 3
+FIRST_LOOKBACK = 2000          # birinchi ishga tushishda orqaga (≈100 daqiqa)
+MAX_SCAN = 20000
+CHUNK, MIN_CHUNK = 500, 25
+OVERPAY = Decimal("1")
+SANCTIONS_ORACLE = "0x40c57923924b5c5c5455c48d93317139addac8fb"
+IS_SANCTIONED = "0xdf592f7d"
+STATE_KEY = "bsc_last_block"
+_S = {"pref": 0, "chunk": {}}
+
+
+def rpc_urls() -> list:
+    urls = [u.strip() for u in (config.BSC_RPC or "").split(",") if u.strip()]
+    return urls + [u for u in FALLBACK_RPCS if u not in urls]
+
+
+async def _call(c: httpx.AsyncClient, url: str, method: str, params: list):
+    r = await c.post(url, json={"jsonrpc": "2.0", "id": 1, "method": method, "params": params})
+    if r.status_code >= 400:
+        raise httpx.HTTPStatusError(f"{r.status_code}", request=r.request, response=r)
+    j = r.json()
+    if j.get("error"):
+        raise RuntimeError(f"{method}: {j['error']}")
+    return j["result"]
+
+
+def _range_error(e: Exception) -> bool:
+    resp = getattr(e, "response", None)
+    if resp is not None and resp.status_code in (400, 403, 413):
+        return True
+    t = str(e).lower()
+    return any(w in t for w in ("range", "limit", "too many blocks", "-32602", "-32005"))
+
+
+async def aml_check(c: httpx.AsyncClient, url: str, address: str) -> tuple:
+    """(ok | flagged | unchecked | error, izoh)."""
+    if not re.fullmatch(r"0x[0-9a-f]{40}", address or ""):
+        return "error", "manzil noto'g'ri"
+    try:
+        res = await _call(c, url, "eth_call", [{"to": SANCTIONS_ORACLE, "data": IS_SANCTIONED + address[2:].rjust(64, "0")}, "latest"])
+    except Exception as e:
+        return "error", f"sanksiya oracle javob bermadi ({type(e).__name__})"
+    if not res or res == "0x":
+        return "unchecked", "sanksiya oracle topilmadi"
+    return ("flagged", "Chainalysis sanksiya ro'yxati") if int(res, 16) else ("ok", "Chainalysis oracle")
+
+
+def _pick(rows: list):
+    if len(rows) == 1:
+        return rows[0]
+    if rows and len({r["user_id"] for r in rows}) == 1:
+        return max(rows, key=lambda r: (r["created"], r["id"]))
+    return None
+
+
+async def match_invoice(amount: Decimal):
+    """Summaga mos hisob va (topilmasa) sabab."""
+    import db
+    from datetime import datetime, timezone
+    now = datetime.now(timezone.utc)
+    rows = [r for r in await db.usdt_invoices_matchable() if Decimal(r["amount"]) <= amount < Decimal(r["amount"]) + OVERPAY]
+    if not rows:
+        return None, f"shu summaga (−0…+{OVERPAY} USDT) ochiq hisob yo'q"
+    live = [r for r in rows if r["expires"] is None or r["expires"] > now]
+    for g in (live, rows):
+        if not g:
+            continue
+        exact = [r for r in g if Decimal(r["amount"]) == amount]
+        inv = _pick(exact) or _pick(g)
+        if inv is not None:
+            return inv, ""
+        if live:
+            break
+    who = ", ".join(f"#{r['id']} (user {r['user_id']})" for r in (live or rows)[:5])
+    return None, f"bir xil summali bir nechta mijoz hisobi: {who} — mijoz TxID kiritsin"
+
+
+async def complete(inv, ref: str, amount: Decimal) -> bool:
+    """Hisobni to'langan qiladi (bir marta) va Pro muddatini uzaytiradi; mijozga bot xabari."""
+    import db
+    import i18n
+    import notify
+    name, days, _usd = config.PRO_PLANS[inv["plan"]]
+    until = await db.pro_pay(f"usdt:BEP20:{ref}", inv["user_id"], inv["plan"], int(amount * 100), days, "usdt")
+    if until is None:
+        return False
+    from datetime import datetime, timezone
+    await db.usdt_invoice_update(inv["id"], status="paid", paid_at=datetime.now(timezone.utc), tx=ref.split(":")[0])
+    lang = i18n.normalize(await db.get_user_lang(inv["user_id"]))
+    life = inv["plan"] == "life"
+    txt = {"uz": f"✅ USDT to'lovi qabul qilindi — {name} " + ("umrbod faollashtirildi" if life else f"faol: {until:%d.%m.%Y} gacha"),
+           "ru": f"✅ Оплата USDT получена — {name} " + ("активирован навсегда" if life else f"активен до {until:%d.%m.%Y}"),
+           "en": f"✅ USDT payment received — {name} " + ("lifetime activated" if life else f"active until {until:%d.%m.%Y}")}
+    try:
+        await notify.send(inv["user_id"], txt.get(lang, txt["en"]), lang, "/app")
+    except Exception:
+        pass
+    _log.info("BSC: hisob #%s to'landi (%s USDT, %s)", inv["id"], amount, ref)
+    return True
+
+
+async def _admin(kind: str, amount, sender: str, tx: str, why: str, iid=None) -> None:
+    import notify
+    t = {"review": "⚠️ USDT to'lovi AML tekshiruvida (qo'lda ko'rib chiqing)", "unmatched": "⚠️ USDT to'lovi hech bir hisobga bog'lanmadi"}[kind]
+    msg = (f"{t}\nSumma: {amount} USDT\nYuboruvchi: <code>{sender}</code>\nHisob: {'#' + str(iid) if iid else '—'}\n"
+           f"Sabab: {why or '—'}\nhttps://bscscan.com/tx/{tx}")
+    for a in config.ADMIN_IDS:
+        try:
+            await notify.send(a, msg, "uz", "/app")
+        except Exception:
+            pass
+
+
+async def handle(c: httpx.AsyncClient, url: str, item: dict) -> bool:
+    import db
+    tp = item.get("topics") or []
+    if len(tp) != 3 or tp[0].lower() != "0x" + TRANSFER or item.get("removed"):
+        return False
+    if (item.get("address") or "").lower() != USDT_BSC:
+        return False
+    to = "0x" + tp[2][-40:].lower()
+    if to != config.USDT_BEP20_ADDR.lower():
+        return False
+    tx = item["transactionHash"].lower()
+    ref = f"{tx}:{int(item['logIndex'], 16)}"
+    if await db.chain_seen(ref):
+        return False
+    sender = "0x" + tp[1][-40:].lower()
+    amount = Decimal(int(item.get("data") or "0x0", 16)) / Decimal(10) ** 18
+    if any(cp["status"] in ("matched", "review") for cp in await db.chain_by_tx(tx)):
+        # mijoz TxID'si orqali allaqachon qabul qilingan — ikkinchi marta hisoblanmasin
+        await db.chain_add(ref, tx, sender, amount, int(item["blockNumber"], 16), "ok", "TxID orqali qabul qilingan", "dup", None)
+        return False
+    aml, detail = await aml_check(c, url, sender)
+    inv = await db.usdt_invoice_by_claim(tx)
+    why = ""
+    if inv is None:
+        inv, why = await match_invoice(amount)
+    if inv is not None and amount < Decimal(inv["amount"]):
+        inv, why = None, "summa kam"
+    if inv is None:
+        await db.chain_add(ref, tx, sender, amount, int(item["blockNumber"], 16), aml, detail, "unmatched", None)
+        await _admin("unmatched", amount, sender, tx, why)
+        return True
+    if aml in ("flagged", "error"):
+        await db.chain_add(ref, tx, sender, amount, int(item["blockNumber"], 16), aml, detail, "review", inv["id"])
+        await db.usdt_invoice_update(inv["id"], status="review")
+        await _admin("review", amount, sender, tx, f"{aml}: {detail}", inv["id"])
+        return True
+    await db.chain_add(ref, tx, sender, amount, int(item["blockNumber"], 16), aml, detail, "matched", inv["id"])
+    if not await complete(inv, ref, amount):
+        await db.chain_set(ref, "unmatched", None)
+        await _admin("unmatched", amount, sender, tx, f"hisob #{inv['id']} allaqachon to'langan")
+    return True
+
+
+async def scan_once() -> int:
+    """Yangi bloklarni o'qiydi (bitta aylanish bitta RPC bilan; ishlamasa — keyingisi). Qayta ishlangan o'tkazmalar soni."""
+    import db
+    if not re.fullmatch(r"0x[0-9a-fA-F]{40}", config.USDT_BEP20_ADDR or ""):
+        return 0
+    urls = rpc_urls()
+    err = None
+    async with httpx.AsyncClient(timeout=20) as c:
+        for i in range(len(urls)):
+            idx = (_S["pref"] + i) % len(urls)
+            url = urls[idx]
+            try:
+                head = int(await _call(c, url, "eth_blockNumber", []), 16) - CONFIRMATIONS
+                last = await db.get_setting(STATE_KEY)
+                start = int(last) + 1 if last else max(0, head - FIRST_LOOKBACK)
+                end = min(head, start + MAX_SCAN - 1)
+                n = 0
+                size = _S["chunk"].get(url, CHUNK)
+                lo, budget = start, 80
+                to_topic = "0x" + "0" * 24 + config.USDT_BEP20_ADDR.lower()[2:]
+                while lo <= end and budget > 0:
+                    hi = min(end, lo + size - 1)
+                    budget -= 1
+                    try:
+                        logs = await _call(c, url, "eth_getLogs", [{"fromBlock": hex(lo), "toBlock": hex(hi), "address": USDT_BSC,
+                                                                     "topics": ["0x" + TRANSFER, None, to_topic]}])
+                    except Exception as e:
+                        if size > MIN_CHUNK and _range_error(e):
+                            size = _S["chunk"][url] = max(MIN_CHUNK, min(size // 2, 50) if size <= 100 else size // 5)
+                            continue
+                        raise
+                    for it in sorted(logs, key=lambda x: (int(x["blockNumber"], 16), int(x["logIndex"], 16))):
+                        if await handle(c, url, it):
+                            n += 1
+                    await db.set_setting(STATE_KEY, str(hi))
+                    lo = hi + 1
+                _S["pref"] = idx
+                return n
+            except Exception as e:
+                err = e
+                _log.info("BSC RPC %s ishlamadi: %s", url.split("/")[2], type(e).__name__)
+    raise RuntimeError(f"BSC RPC'larning hech biri ishlamadi: {type(err).__name__}")
+
+
+async def claim(inv, tx: str) -> str:
+    """Mijoz TxID kiritdi: o'tkazma skanerda bor (bog'lanmagan) bo'lsa — darhol bog'lanadi; yo'q bo'lsa — receipt bo'yicha
+    tekshiriladi (skaner boshlanishidan oldingi to'lov ham), aks holda saqlanadi va skaner topganda bog'laydi."""
+    import db
+    await db.usdt_invoice_update(inv["id"], claim_tx=tx)
+    for cp in await db.chain_by_tx(tx):
+        if cp["status"] == "unmatched" and Decimal(cp["amount"]) >= Decimal(inv["amount"]):
+            if cp["aml"] in ("flagged", "error"):
+                await db.chain_set(cp["ref"], "review", inv["id"])
+                await db.usdt_invoice_update(inv["id"], status="review")
+                return "review"
+            await db.chain_set(cp["ref"], "matched", inv["id"])
+            return "ok" if await complete(inv, cp["ref"], Decimal(cp["amount"])) else "used"
+        if cp["status"] in ("matched", "review"):
+            return "used" if cp["invoice_id"] != inv["id"] else ("review" if cp["status"] == "review" else "ok")
+    st, info = await verify("BEP20", tx, config.USDT_BEP20_ADDR, float(inv["amount"]), inv["created"].timestamp() - 600)
+    if st != "ok":
+        return "saved" if st == "pending" else st
+    ref = f"{tx}:claim"
+    async with httpx.AsyncClient(timeout=20) as c:
+        rc = await _call(c, rpc_urls()[0], "eth_getTransactionReceipt", [tx])
+        sender = "0x" + (rc.get("from") or "0x" + "0" * 40)[-40:].lower()
+        aml, detail = await aml_check(c, rpc_urls()[0], sender)
+    if await db.chain_seen(ref):
+        return "used"
+    amount = Decimal(str(info["got"]))
+    if aml in ("flagged", "error"):
+        await db.chain_add(ref, tx, sender, amount, 0, aml, detail, "review", inv["id"])
+        await db.usdt_invoice_update(inv["id"], status="review")
+        await _admin("review", amount, sender, tx, f"{aml}: {detail}", inv["id"])
+        return "review"
+    await db.chain_add(ref, tx, sender, amount, 0, aml, detail, "matched", inv["id"])
+    return "ok" if await complete(inv, ref, amount) else "used"
