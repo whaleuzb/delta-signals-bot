@@ -314,3 +314,9 @@ FREE_ALERT_MAX = 10
 def plan_stars(code: str) -> int:
     import math
     return int(math.ceil(PRO_PLANS[code][2] / STAR_USD))
+
+# 538: USDT to'lovi — qabul qiluvchi manzillar (bo'sh bo'lsa tarmoq ko'rsatilmaydi). Tekshiruv: BSC ochiq RPC, Tron — TronGrid.
+USDT_BEP20_ADDR = os.getenv("USDT_BEP20_ADDR", "").strip()
+USDT_TRC20_ADDR = os.getenv("USDT_TRC20_ADDR", "").strip()
+BSC_RPC = os.getenv("BSC_RPC", "https://bsc-dataseed.bnbchain.org")
+TRONGRID = os.getenv("TRONGRID_URL", "https://api.trongrid.io")

@@ -352,6 +352,39 @@ async def api_pro(request):
     """529: Pro holati va bepul tarif cheklovlari. 532: {op: "buy", plan} — Telegram Stars hisob-faktura havolasi."""
     body, uid = await _body(request)
     plans = [{"code": k, "name": v[0], "days": v[1], "usd": v[2], "stars": config.plan_stars(k)} for k, v in config.PRO_PLANS.items()]
+    nets = [n for n, a in (("TRC20", config.USDT_TRC20_ADDR), ("BEP20", config.USDT_BEP20_ADDR)) if a]
+    if body.get("op") == "usdt_new":                       # 538: USDT hisob-fakturasi (noyob summa)
+        code, net = str(body.get("plan") or ""), str(body.get("net") or "")
+        if code not in config.PRO_PLANS or net not in nets:
+            raise web.HTTPBadRequest()
+        inv = await db.usdt_invoice_new(uid, code, net, config.PRO_PLANS[code][2])
+        return web.json_response({"ok": True, "id": inv["id"], "amount": inv["amount"], "net": net,
+                                  "addr": config.USDT_TRC20_ADDR if net == "TRC20" else config.USDT_BEP20_ADDR}, headers=NO_CACHE)
+    if body.get("op") == "usdt_check":                     # 538: tx hash bo'yicha blokcheynda tekshirish
+        import usdtpay
+        try:
+            inv = await db.usdt_invoice_get(int(body.get("id") or 0), uid)
+        except (TypeError, ValueError):
+            inv = None
+        if not inv:
+            raise web.HTTPNotFound()
+        if inv["paid_at"]:
+            return web.json_response({"ok": True, "st": "ok", "done": True}, headers=NO_CACHE)
+        tx = usdtpay.tx_ok(inv["net"], str(body.get("tx") or ""))
+        if not tx:
+            return web.json_response({"ok": False, "st": "badtx"}, headers=NO_CACHE)
+        addr = config.USDT_TRC20_ADDR if inv["net"] == "TRC20" else config.USDT_BEP20_ADDR
+        st, info = await usdtpay.verify(inv["net"], tx, addr, float(inv["amount"]), inv["created"].timestamp() - 600)
+        if st != "ok":
+            return web.json_response({"ok": False, "st": st, "got": info.get("got")}, headers=NO_CACHE)
+        name, days, _usd = config.PRO_PLANS[inv["plan"]]
+        until = await db.pro_pay(f"usdt:{inv['net']}:{tx}", uid, inv["plan"], int(round(float(inv["amount"]) * 100)), days)
+        if until is None:
+            return web.json_response({"ok": False, "st": "used"}, headers=NO_CACHE)
+        await db.usdt_invoice_paid(inv["id"], tx)
+        _PRO_C.pop(uid, None)
+        log.info("USDT to'lovi: uid=%s tarif=%s %s %.4f", uid, inv["plan"], inv["net"], info.get("got") or 0)
+        return web.json_response({"ok": True, "st": "ok", "until": int(until.timestamp())}, headers=NO_CACHE)
     if body.get("op") == "buy":
         code = str(body.get("plan") or "")
         if code not in config.PRO_PLANS:
@@ -374,7 +407,7 @@ async def api_pro(request):
         return web.json_response({"ok": bool(j.get("ok")), "url": j.get("result")}, headers=NO_CACHE)
     st = await pro_status(uid, fresh=bool(body.get("fresh")))
     return web.json_response({**st, "ind_max": FREE_IND_MAX, "dom_days": FREE_DOM_DAYS, "alert_max": config.FREE_ALERT_MAX,
-                              "plans": plans}, headers=NO_CACHE)
+                              "plans": plans, "usdt": nets}, headers=NO_CACHE)
 
 
 async def api_me(request):

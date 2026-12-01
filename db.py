@@ -836,6 +836,17 @@ CREATE TABLE IF NOT EXISTS oai_subs (
     at      TIMESTAMPTZ NOT NULL DEFAULT now(),
     PRIMARY KEY (user_id, sym)
 );
+-- 538: USDT hisob-fakturalari — noyob summa (narx + 0.0001..0.0999), tx hash tekshiruvdan keyin yoziladi
+CREATE TABLE IF NOT EXISTS usdt_invoices (
+    id       SERIAL PRIMARY KEY,
+    user_id  BIGINT NOT NULL,
+    plan     TEXT NOT NULL,
+    net      TEXT NOT NULL,
+    amount   NUMERIC(18,4) NOT NULL,
+    created  TIMESTAMPTZ NOT NULL DEFAULT now(),
+    tx       TEXT,
+    paid_at  TIMESTAMPTZ
+);
 -- 532: Pro to'lovlari (Telegram Stars) — charge_id bir marta hisoblanadi
 CREATE TABLE IF NOT EXISTS pro_payments (
     charge_id TEXT PRIMARY KEY,
@@ -3573,7 +3584,7 @@ async def pro_extend(uid: int, days: int, src: str = "paid", note: str | None = 
             "src = EXCLUDED.src, note = EXCLUDED.note, at = now() RETURNING until", uid, days, src, note)
 
 
-async def pro_pay(charge_id: str, uid: int, plan: str, stars: int, days: int):
+async def pro_pay(charge_id: str, uid: int, plan: str, stars: int, days: int, src: str | None = None):
     """532: to'lov bir marta: yangi charge_id bo'lsa Pro muddatini uzaytiradi va yangi tugash vaqtini qaytaradi, aks holda None."""
     async with pool().acquire() as c:
         async with c.transaction():
@@ -3582,9 +3593,10 @@ async def pro_pay(charge_id: str, uid: int, plan: str, stars: int, days: int):
             if not ok:
                 return None
             return await c.fetchval(
-                "INSERT INTO user_pro (user_id, until, src, note) VALUES ($1, now() + make_interval(days => $2), 'stars', $3) "
+                "INSERT INTO user_pro (user_id, until, src, note) VALUES ($1, now() + make_interval(days => $2), $4, $3) "
                 "ON CONFLICT (user_id) DO UPDATE SET until = GREATEST(user_pro.until, now()) + make_interval(days => $2), "
-                "src = 'stars', note = EXCLUDED.note, at = now() RETURNING until", uid, days, plan)
+                "src = EXCLUDED.src, note = EXCLUDED.note, at = now() RETURNING until", uid, days, plan,
+                src or ("usdt" if charge_id.startswith("usdt:") else "stars"))
 
 
 async def oai_sub_set(uid: int, sym: str) -> None:
@@ -3607,3 +3619,28 @@ async def oai_subs_all() -> list:
 async def oai_sub_last(uid: int, sym: str, last: str) -> None:
     async with pool().acquire() as c:
         await c.execute("UPDATE oai_subs SET last=$3 WHERE user_id=$1 AND sym=$2", uid, sym, last)
+
+
+async def usdt_invoice_new(uid: int, plan: str, net: str, base: float) -> dict:
+    """538: ochiq (24 soat ichidagi, to'lanmagan) hisob-fakturalar summasi bilan to'qnashmaydigan noyob summa."""
+    import random
+    async with pool().acquire() as c:
+        used = {float(r["amount"]) for r in await c.fetch(
+            "SELECT amount FROM usdt_invoices WHERE net=$1 AND paid_at IS NULL AND created > now() - interval '1 day'", net)}
+        for _ in range(200):
+            amt = round(base + random.randint(1, 999) / 10000, 4)
+            if amt not in used:
+                break
+        r = await c.fetchrow("INSERT INTO usdt_invoices (user_id, plan, net, amount) VALUES ($1,$2,$3,$4) "
+                             "RETURNING id, amount, created", uid, plan, net, _d(amt))
+        return {"id": r["id"], "amount": float(r["amount"]), "created": r["created"]}
+
+
+async def usdt_invoice_get(iid: int, uid: int):
+    async with pool().acquire() as c:
+        return await c.fetchrow("SELECT * FROM usdt_invoices WHERE id=$1 AND user_id=$2", iid, uid)
+
+
+async def usdt_invoice_paid(iid: int, tx: str) -> None:
+    async with pool().acquire() as c:
+        await c.execute("UPDATE usdt_invoices SET tx=$2, paid_at=now() WHERE id=$1", iid, tx)
