@@ -4279,8 +4279,11 @@ async def refresh_logo(bot, ws_id: int, chat_id: int) -> bool:
     va veb harf-avatarga qaytadi."""
     try:
         chat = await bot.get_chat(chat_id)
-    except Exception:
-        log.warning("Logotip: #%s guruh ma'lumoti olinmadi", ws_id, exc_info=True)
+    except Exception as e:
+        # 551: bot chiqarilgan / chat o'chirilgan — kutilgan holat, traceback'siz bir qator
+        gone = isinstance(e, (BadRequest, Forbidden)) and any(
+            x in str(e).lower() for x in ("chat not found", "kicked", "not a member", "forbidden"))
+        log.warning("Logotip: #%s guruh ma'lumoti olinmadi%s", ws_id, f" ({e})" if gone else "", exc_info=not gone)
         # Urinish belgilanadi, aks holda bu qator `meta_at IS NULL`
         # bilan har siklda navbat boshida turib qolardi (izohi
         # `db.mark_meta_attempt` da).

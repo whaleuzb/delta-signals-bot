@@ -1025,8 +1025,10 @@ async def mark_meta_attempt(workspace_id: int) -> None:
     belgisi qo'yiladi — keyingi urinish odatdagi 24 soatlik logotip
     sikli bilan keladi."""
     async with pool().acquire() as c:
+        # 551: logo_at ham — aks holda (logo_at NULL yoki eski) bot har qayta ishga tushganda (logo_job first=90 s)
+        # kira olmaydigan chatlarga qayta-qayta get_chat yuborardi («Chat not found» to'lqini). Logotip baytiga tegilmaydi.
         await c.execute(
-            "UPDATE workspaces SET meta_at=now() WHERE id=$1", workspace_id)
+            "UPDATE workspaces SET meta_at=now(), logo_at=now() WHERE id=$1", workspace_id)
 
 
 async def get_owned_group_workspaces(owner_id: int) -> list[asyncpg.Record]:
