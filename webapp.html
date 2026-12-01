@@ -2180,9 +2180,10 @@ function tnsStop(){clearTimeout(TNS.to);clearInterval(TNS.pi);clearInterval(TNS.
 function tnsOpen(sym,O,i,key){if(TNS.key!==key)return;tnsStop();if(i>=O.length){TNS.src='';TNS.st='none';tnsRender();return}
  var sc=O[i],n0=TNS.n,ws,next=function(){if(TNS.key===key&&TNS.n===n0)tnsOpen(sym,O,i+1,key)};TNS.src=sc;TNS.st='conn';tnsRender();
  var base=sym.replace(/USDT$/,'');
- if(sc=='srv'){var last=0,busy=0,poll=function(){if(busy||TNS.key!==key)return;busy=1;api('tns',{sym:sym,since:last}).then(function(d){busy=0;if(TNS.key!==key)return;
+ if(sc=='srv'){var last=0,busy=0,on=0,poll=function(){if(busy||TNS.key!==key)return;busy=1;api('tns',{sym:sym,since:last}).then(function(d){busy=0;if(TNS.key!==key)return;
+   if(d.on&&d.n>0){on=1;if(TNS.st=='conn'){TNS.st='live';tnsRender()}}   /* 561: server juftlikni kuzatyapti — kam savdoli bo'lsa ham shu yerda qolamiz */
    (d.tr||[]).forEach(function(z){if(z[0]>last)last=z[0];tnsPush(+z[1],+z[2],z[3]==1,+z[0])})}).catch(function(){busy=0})};
-  poll();TNS.pl=setInterval(poll,1500);TNS.to=setTimeout(function(){if(TNS.n===n0)next()},15000);return}
+  poll();TNS.pl=setInterval(poll,1500);TNS.to=setTimeout(function(){if(TNS.n===n0&&!on)next()},20000);return}
  try{ws=new WebSocket(sc=='bs'?'wss://stream.binance.com:9443/ws/'+sym.toLowerCase()+'@aggTrade':sc=='bf'?'wss://fstream.binance.com/ws/'+sym.toLowerCase()+'@aggTrade':'wss://contract.mexc.com/edge')}catch(e){next();return}
  TNS.ws=ws;TNS.to=setTimeout(function(){if(TNS.n===n0)next()},12000);
  if(sc=='mf'){pairsGet('fut').then(function(L){L.forEach(function(r){if(r[2])TNS.cs[r[0]]=+r[2]})}).catch(function(){});
