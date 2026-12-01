@@ -479,7 +479,8 @@ html.dwide #lwfs .fsh .chip,html.dwide #lwfs .fsl .chip,#lwrail span,.dtf span,#
 #mcg .mcs{display:flex;align-items:center;gap:6px;cursor:pointer;padding:3px 6px;border-radius:7px;min-width:0;overflow:hidden}#mcg .mcs:hover{background:rgba(255,255,255,.07)}#mcg .mcs b{font-size:12.5px}#mcg .mcs small{font-size:9px;font-weight:800;padding:1px 4px;border-radius:4px;background:rgba(232,236,223,.12)}#mcg .mcs em{font-style:normal;opacity:.5;font-size:10px}
 #mcg .mcp{font-variant-numeric:tabular-nums;color:rgba(232,236,223,.85)}#mcg .mcp small{margin-left:5px}#mcg .mcp .u{color:#c2f23a}#mcg .mcp .d{color:#ff5c5c}#mcg .mcsp{flex:1}
 #mcg select{background:rgba(255,255,255,.06);color:#e8ecdf;border:0;border-radius:6px;font:700 11px sans-serif;padding:3px 4px;cursor:pointer}#mcg .mco{cursor:pointer;color:#c2f23a;font-weight:800;padding:0 4px}
-#mcg .mcx{flex:1;min-height:0;position:relative}#mcg .mcc{position:relative}
+#mcg .mcx{flex:1;min-height:0;position:relative}#mcg .mcc{position:relative}#mcg .mcc iframe{border:0;width:100%;height:100%;display:block;background:#0b0b0c}
+html.mcf #lwrail,html.mcf [data-t=mc],html.mcf #adbox{display:none!important}html.mcf .dtfs{background:rgba(255,255,255,.07);color:#e8ecdf;border:0;border-radius:7px;font:700 12px sans-serif;padding:4px 6px;cursor:pointer;margin:0 4px}html.mcf .dlb{display:none}
 #mcg .mcf{cursor:pointer;font:italic 700 12px serif;padding:2px 6px;border-radius:6px;color:rgba(232,236,223,.75);background:rgba(255,255,255,.06)}#mcg .mcf:hover{color:#c2f23a}
 html.mcon #ibm,html.mcon #lwset{z-index:9996!important}html.mcon #drfly{z-index:9997!important}
 #drfly{position:fixed;z-index:9995;min-width:170px;padding:5px;border-radius:12px;background:rgba(24,26,21,.98);border:1px solid rgba(255,255,255,.12);box-shadow:0 10px 28px rgba(0,0,0,.55)}
@@ -733,9 +734,12 @@ var I={home:'<path d="M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z"/>',
  layers:'<path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/>'};
 function ic(n,z){z=z||22;return '<svg class="ic" width="'+z+'" height="'+z+'" viewBox="0 0 24 24">'+I[n]+'</svg>'}
 var tg=window.Telegram&&window.Telegram.WebApp;
+/* 570: multi-chart katagi — ilovaning o'zi iframe ichida (/app?desk=1&emb=1&solo=1&mc=1&mci=N&sym&tf&mk&ex): to'liq grafik, barcha indikatorlar.
+   Auth — ota oynaning initData'si; indikatorlar ro'yxati katakka alohida (tc_inds_mcN); reklama, watchlist, o'ng panel yo'q. */
+var MCF=window.top!==window&&/[?&]mc=1/.test(location.search),MCQ=MCF?new URLSearchParams(location.search):null,MCX=MCF?Math.max(0,Math.min(8,+MCQ.get('mci')||0)):0;
 /* 452: kompyuter ilovasi (Tauri, /app?desk=1) — Telegram tashqarisida. Telegram orqali kirish (bot /start desk_<tok>) bilan olingan
    sessiya `desk.<uid>.<exp>.<sig>` initData o'rnida yuboriladi; tg — Telegram.WebApp o'rniga shim (confirm, havolalar, haptic yo'q). */
-var DESK=(function(){if(tg&&tg.initData)return false;var q=/[?&]desk=1/.test(location.search);try{if(q)localStorage.setItem('tc_desk','1');return q||localStorage.getItem('tc_desk')==='1'}catch(e){return q}})();
+var DESK=(function(){if(tg&&tg.initData)return false;var q=/[?&]desk=1/.test(location.search);try{if(q&&!MCF)localStorage.setItem('tc_desk','1');return q||localStorage.getItem('tc_desk')==='1'}catch(e){return q}})();
 function deskGet(){try{return JSON.parse(localStorage.getItem('tc_dsk')||'null')}catch(e){return null}}
 /* 471: tashqi havola — kompyuter ilovasida (Tauri) asosiy oyna shu manzilga yo'naltiriladi: ilova o'tishni to'xtatib,
    tizim brauzerida ochadi (on_navigation). Oddiy brauzerda yangi tab; bloklansa — shu oynada. */
@@ -753,15 +757,16 @@ if(DESK){(function(){var d=deskGet()||{},n=function(){},hf={impactOccurred:n,not
   HapticFeedback:hf,BackButton:bb,safeAreaInset:{top:0,bottom:0,left:0,right:0},contentSafeAreaInset:{top:0,bottom:0,left:0,right:0},
   showConfirm:function(m,cb){var r=window.confirm(m);if(cb)cb(r)},showAlert:function(m,cb){window.alert(m);if(cb)cb()},openLink:deskOpen,openTelegramLink:deskOpen,
   downloadFile:function(o){var a=document.createElement('a');a.href=o.url;a.download=o.file_name||'';document.body.appendChild(a);a.click();a.remove()}};
- document.documentElement.classList.add('desk')})()}
+ document.documentElement.classList.add('desk');
+ if(MCF){try{var pt=parent.tg;if(pt&&pt.initData){tg.initData=pt.initData;tg.initDataUnsafe=pt.initDataUnsafe||tg.initDataUnsafe}}catch(e){}document.documentElement.classList.add('mcf')}})()}
 function deskGet2(){var u=location.origin+'/desktop';try{if(tg&&tg.openLink&&tg.initData){tg.openLink(u);return}}catch(e){}window.open(u,'_blank')}
 function dw(){return document.documentElement.classList.contains('dwide')}
-function dwSet(){var on=DESK&&window.innerWidth>=1100,was=dw();document.documentElement.classList.toggle('dwide',on);if(on&&!was&&S.ws)setTimeout(deskChart,50);if(!on&&was&&LW.fs&&S.page&&S.page.ch){lwFs(false)}}
+function dwSet(){var on=DESK&&(window.innerWidth>=1100||MCF),was=dw();document.documentElement.classList.toggle('dwide',on);if(on&&!was&&S.ws)setTimeout(deskChart,50);if(!on&&was&&LW.fs&&S.page&&S.page.ch){lwFs(false)}}
 if(DESK){window.addEventListener('resize',function(){clearTimeout(window.__dwT);window.__dwT=setTimeout(dwSet,200)})}
 /* keng oynada grafik doim ochiq: sahifa yopilsa yoki hech narsa ochiq bo'lmasa — oxirgi tanga grafigi (tc_dsym) */
-function dwFs(n){n=n||0;if(!dw()||LW.fs&&LW.g===S.page)return;if(LW.el&&LW.g&&LW.g===S.page){lwFs(true);if(!LW.wl)wlTog();return}if(n<60)setTimeout(function(){dwFs(n+1)},150)}
+function dwFs(n){n=n||0;if(!dw()||LW.fs&&LW.g===S.page)return;if(LW.el&&LW.g&&LW.g===S.page){lwFs(true);if(!LW.wl&&!MCF)wlTog();return}if(n<60)setTimeout(function(){dwFs(n+1)},150)}
 function deskChart(){if(!dw()||window.__dsig)return;if(S.page&&S.page.id=='term'){dwFs();return}if(S.page)return;
- var b='BTC';try{b=localStorage.getItem('tc_dsym')||'BTC'}catch(e){}var qs=(location.search.match(/[?&]sym=([A-Za-z0-9]{1,20})/)||[])[1];if(qs&&!window.__dsq){window.__dsq=1;b=qs.toUpperCase()}chTerm(b);dwFs()}
+ var b='BTC';try{b=localStorage.getItem('tc_dsym')||'BTC'}catch(e){}var qs=(location.search.match(/[?&]sym=([A-Za-z0-9]{1,20})/)||[])[1];if(qs&&!window.__dsq){window.__dsq=1;b=qs.toUpperCase()}if(MCF){var tf0=MCQ.get('tf');chTerm(b,null,tf0);if(S.page){S.page.mk=MCQ.get('mk')=='fut'?'fut':null;S.page.ex=XEN[MCQ.get('ex')]?MCQ.get('ex'):null}}else chTerm(b);dwFs()}
 function pgOn(){return!!S.page&&!(dw()&&S.page.ch)}
 function dwPage(){var p=document.getElementById('page');if(p)p.classList.toggle('dhid',dw()&&!!(S.page&&S.page.ch))}
 function deskOut(){try{localStorage.removeItem('tc_dsk')}catch(e){}location.reload()}
@@ -821,7 +826,7 @@ function admShow(force){var A=admList();if(!A.length)return;var tot=A.reduce(fun
   +'<button class="amg'+(a.cls?' '+a.cls:'')+'" data-a="go">'+esc(a.b)+'</button>'+(a.k=='pro'?'':'<div class="amf">'+esc(['Hamkor reklamasi','Партнёрская реклама','Partner offer'][Math.max(0,['uz','ru','en'].indexOf(S.lang))])+'</div>')+'</div>';
  o.addEventListener('click',function(e){var b=e.target.closest('[data-a]');if(e.target===o||(b&&b.getAttribute('data-a')=='x')){o.remove();return}if(b&&b.getAttribute('data-a')=='go'){o.remove();try{a.go()}catch(_){}}});
  document.body.appendChild(o)}
-function admMaybe(){try{if(document.hidden||document.getElementById('adm')||document.getElementById('prow')||document.getElementById('ibm')||document.getElementById('ssm')||document.getElementById('ppm'))return;
+function admMaybe(){try{if(MCF||document.hidden||document.getElementById('adm')||document.getElementById('prow')||document.getElementById('ibm')||document.getElementById('ssm')||document.getElementById('ppm'))return;
   var gap=(typeof dw=='function'&&dw()?6:12)*3600000,l=+localStorage.getItem('tc_adm')||0;if(Date.now()-l<gap)return;localStorage.setItem('tc_adm',String(Date.now()));admShow()}catch(e){}}
 setTimeout(admMaybe,45000);setInterval(admMaybe,600000);
 function adCard(k,L,cls){if(k=='df'&&bfOn()){var bt=BF.t[L]||BF.t.uz;return'<a class="adc df bf'+(cls?' '+cls:'')+'" data-ad="df" onclick="bfGo();return false" href="'+BF.u+'"><span class="adl">'+(typeof dfLogo=='function'?dfLogo(26):'')+'</span><span><b>'+esc(bt[0])+'</b><small>'+esc(bt[1])+'</small></span><em>'+esc(bt[2])+' ›</em></a>'}
@@ -1842,7 +1847,7 @@ function drAct(g){var u='<span data-u="1" class="chip glass lwun" onclick="lwUnd
 var DWL=[['Indikatorlar','Индикаторы','Indicators'],['Alert','Алерт','Alert'],['Replay','Replay','Replay']];
 function tfLb(x){return x=='1d'?'D':x=='1w'?'W':x=='1M'?'M':x}
 function drActW(g){var L=gxL(),u='<span data-u="1" class="chip glass lwun" onclick="lwUndo()" style="display:'+(g.uh&&g.uh.length?'inline-flex':'none')+'" title="Ctrl+Z">'+DWI.un+'</span><span data-r="1" class="chip glass" onclick="lwRedo()" style="display:'+(g.rh&&g.rh.length?'inline-flex':'none')+'" title="Ctrl+Y">'+DWI.re+'</span>';
- return'<span class="dtf">'+TFL.map(function(x){return'<span class="'+(g.tf==x?'on':'')+'" onclick="termTf(\''+x+'\')">'+tfLb(x)+'</span>'}).join('')+'</span><span class="lwsep"></span>'
+ return(MCF?'<select class="dtfs" onchange="termTf(this.value)">'+TFL.map(function(x){return'<option value="'+x+'"'+(g.tf==x?' selected':'')+'>'+tfLb(x)+'</option>'}).join('')+'</select>':'<span class="dtf">'+TFL.map(function(x){return'<span class="'+(g.tf==x?'on':'')+'" onclick="termTf(\''+x+'\')">'+tfLb(x)+'</span>'}).join('')+'</span>')+'<span class="lwsep"></span>'
   +'<span class="chip glass" data-t="ct" onclick="ctMenu()" title="'+esc(stl('ct'))+'">'+CTI[ctS().t]+'</span><span class="lwsep"></span>'
   +'<span class="chip glass'+(indList().some(function(x){return x.on})?' on':'')+'" data-t="ind" onclick="indSet()" title="'+esc(stl('ind'))+'"><b class="dfx">ƒx</b><i class="dlb">'+DWL[0][L]+'</i></span><span class="lwsep"></span>'
   +'<span class="chip glass'+(g.tool=='al'?' on':'')+'" data-t="al" onclick="drTool(\'al\')" title="Alert">'+ALI+'<i class="dlb">'+DWL[1][L]+'</i></span>'
@@ -1978,7 +1983,7 @@ function dtCopyImg(){var L=gxL();lwShotCanvas().then(function(o){o.toBlob(functi
 /* o'ng vertikal panel: LW.rp = 'al' | 'tr' (ro'yxat — LW.wl) */
 /* 490: grafik chetidagi hamkor reklamasi (faqat kompyuter ilovasi): pastki-chap burchak, 25 s da almashadi, ✕ — 24 soatga yashirinadi */
 var AD={k:0,tm:null};
-function adMount(){var c=document.getElementById('lwfsc');if(!c||!dw())return;var x=0;try{x=+localStorage.getItem('tc_adx')||0}catch(e){}
+function adMount(){var c=document.getElementById('lwfsc');if(!c||!dw()||MCF)return;var x=0;try{x=+localStorage.getItem('tc_adx')||0}catch(e){}
  var el=document.getElementById('lwad');if(Date.now()<x){if(el)el.remove();return}
  if(!el){el=document.createElement('div');el.id='lwad';c.appendChild(el);el.addEventListener('click',function(e){if(e.target.closest('.adx')){e.preventDefault();e.stopPropagation();try{localStorage.setItem('tc_adx',String(Date.now()+864e5))}catch(_){}el.remove();clearInterval(AD.tm);AD.tm=null}})}
  var draw=function(){var L=(S&&S.lang)||'uz',k=(bfOn()?['df','df','dw']:['df','dw'])[AD.k%(bfOn()?3:2)];el.innerHTML=adCard(k,L)+'<span class="adx" title="✕">✕</span>';el.classList.remove('in');void el.offsetWidth;el.classList.add('in')};
@@ -2788,8 +2793,8 @@ function setClick(e){var ia=e.target.closest('[data-ia]');if(ia){indAct(ia);retu
 function setInput(e){var el=e.target,p=el.getAttribute&&el.getAttribute('data-p');if(!p||!SET)return;var v;
  if(el.type=='checkbox')v=el.checked?1:0;else if(el.type=='text'||el.type=='color')v=el.value;else{v=+el.value;if(el.value===''||isNaN(v))return;if(el.getAttribute('data-pos')&&!(v>0))return}
  setPut(SET.W,p,v);SET.ap(SET.W);if(el.type=='color'&&el.parentNode)el.parentNode.style.background=v;if(el.type=='range'){var b=el.parentNode.querySelector('b');if(b)b.textContent=+el.step<1?Math.round(v*100)+'%':v}}
-function setOk(){var s=SET;SET=null;if(s&&s.ok)s.ok(s.W);var m=document.getElementById('lwset');if(m)m.remove();if(typeof ibxGc=='function')ibxGc()}
-function setClose(silent){var s=SET;SET=null;if(s&&s.cancel)s.cancel();var m=document.getElementById('lwset');if(m)m.remove();if(typeof ibxGc=='function')ibxGc()}
+function setOk(){var s=SET;SET=null;if(s&&s.ok)s.ok(s.W);var m=document.getElementById('lwset');if(m)m.remove()}
+function setClose(silent){var s=SET;SET=null;if(s&&s.cancel)s.cancel();var m=document.getElementById('lwset');if(m)m.remove()}
 /* chizma sozlamalari */
 /* 460: TradingView'dagi kabi to'liq chizma asboblari katalogi — bo'limlar, ikonkalar, qisqa tugmalar, sevimlilar (★) va
    grafik ustida suriladigan sevimlilar paneli. Yangi asboblar (kalit «x…») — umumiy ko'p nuqtali mexanizm: d.pts=[{t,p},…] (d.a/d.b = 1-/2-nuqta). */
@@ -3156,10 +3161,10 @@ function lastGet(n){try{return JSON.parse(localStorage.getItem(n)||'{}')||{}}cat
 function lastPut(n,k,v){var a=lastGet(n),v2=JSON.parse(JSON.stringify(v||{}));if(n=='tc_drlast'&&k!='tx')delete v2.tx;if(JSON.stringify(a[k])===JSON.stringify(v2))return;a[k]=v2;try{localStorage.setItem(n,JSON.stringify(a))}catch(e){}csPush(n=='tc_drlast'?'dl':'il',a)}
 function indLastP(t){var d=indDefP(t),l=lastGet('tc_indlast')[t];if(l)for(var k in l)if(k in d)d[k]=l[k];return d}
 function indDefP(t){return JSON.parse(JSON.stringify(INDC[t].p))}
-function indList(){if(IBX&&MC)return mcIndL(IBX.i);var L=null;try{L=JSON.parse(localStorage.getItem('tc_inds')||'null')}catch(e){}if(Array.isArray(L)){try{if(!localStorage.getItem('tc_mig537')){L.forEach(function(z){if(z&&z.t=='doml'&&z.p&&z.p.un=='q')z.p.un='usd'});localStorage.setItem('tc_inds',JSON.stringify(L));localStorage.setItem('tc_mig537','1')}}catch(e){}return L.filter(function(z){return z&&z.t!='hm'})}
+function indList(){var L=null;try{L=JSON.parse(localStorage.getItem(MCF?'tc_inds_mc'+MCX:'tc_inds')||(MCF&&!MCX?localStorage.getItem('tc_inds'):null)||'null')}catch(e){}if(Array.isArray(L)){try{if(!MCF&&!localStorage.getItem('tc_mig537')){L.forEach(function(z){if(z&&z.t=='doml'&&z.p&&z.p.un=='q')z.p.un='usd'});localStorage.setItem('tc_inds',JSON.stringify(L));localStorage.setItem('tc_mig537','1')}}catch(e){}return L.filter(function(z){return z&&z.t!='hm'})}
  var old={};try{old=(JSON.parse(localStorage.getItem('tc_ind')||'{}')||{}).vd||{}}catch(e){}var p=indDefP('vd');for(var k in old)p[k]=old[k];
  var on=1;try{on=localStorage.getItem('tc_vd')!=='0'?1:0}catch(e){}return[{id:'vd',t:'vd',on:on,p:p}]}
-function indLSave(L){if(IBX&&MC){MC.c[IBX.i].ind=L;mcSave();var C9=MC.C[IBX.i];if(C9)C9.ik='';try{mcInd(IBX.i)}catch(e){}return}try{localStorage.setItem('tc_inds',JSON.stringify(L))}catch(e){}csPush('inds',L)}
+function indLSave(L){if(MCF){try{localStorage.setItem('tc_inds_mc'+MCX,JSON.stringify(L))}catch(e){}return}try{localStorage.setItem('tc_inds',JSON.stringify(L))}catch(e){}csPush('inds',L)}
 /* 420: grafik sozlamalari serverda — chizmalar (dr:<TANGA>), shablonlar (tpl/tpd), indikatorlar (inds); oxirgi yozuv yutadi (at, ms). tc_sync — mahalliy vaqt belgilari */
 var CSQ={},CST=null,CSL=0;
 function csSt(){try{return JSON.parse(localStorage.getItem('tc_sync')||'{}')||{}}catch(e){return{}}}
@@ -3244,7 +3249,7 @@ function ofNeed(t){var g=LW.g;if(!g)return;var k=alKey(g);if(!k||k.m!='crypto'){
 /* 509: pastki panel indikatori YANGI yoqilganda panellar yashirin bo'lsa (ikki marta bosish bilan) — ochiladi, aks holda «ishlamayapti» ko'rinardi */
 function paneAuto(){var on=indList().filter(function(x){return x.on&&INDC[x.t]&&!INDC[x.t].ov}).map(function(x){return x.id}).sort().join(',');var pv=LW.pnOn;LW.pnOn=on;
  if(pv==null||!paneHid())return;var nw=on.split(',').filter(function(id){return id&&(','+pv+',').indexOf(','+id+',')<0});if(nw.length){try{localStorage.setItem('tc_ph','0')}catch(e){}indLayout();toast(esc(stl('ph_shw')))}}
-function indApply(full,c,rows){if(IBX)return;try{paneAuto()}catch(e){}var ch=LW.ch,g=LW.g;if(!ch||!g)return;c=c||g.c||[];if(!rows)rows=c.map(function(x){return{time:Math.floor(x[0]/1000),open:+x[1],high:+x[2],low:+x[3],close:+x[4]}});
+function indApply(full,c,rows){try{paneAuto()}catch(e){}var ch=LW.ch,g=LW.g;if(!ch||!g)return;c=c||g.c||[];if(!rows)rows=c.map(function(x){return{time:Math.floor(x[0]/1000),open:+x[1],high:+x[2],low:+x[3],close:+x[4]}});
  if(rows.length&&LW.rlast){rows=rows.slice();var lr=rows[rows.length-1];rows[rows.length-1]={time:lr.time,open:lr.open,high:Math.max(lr.high,LW.rlast),low:Math.min(lr.low,LW.rlast),close:LW.rlast}}
  var tu=indTfU(g.tf),L=indList().filter(function(x){return x.on&&INDC[x.t]&&x.t!='vd'&&indTfOk(x,tu)}),key=JSON.stringify(L)+tu;
  if(LW.indKey!==key){(LW.indSer||[]).forEach(function(z){z.s.forEach(function(s){try{ch.removeSeries(s)}catch(e){}})});LW.indSer=[];LW.indKey=key;full=true;
@@ -3269,7 +3274,7 @@ function indApply(full,c,rows){if(IBX)return;try{paneAuto()}catch(e){}var ch=LW.
  (LW.indSer||[]).forEach(function(z){var D=indCalc(z.x,c,rows);z.s.forEach(function(s,i){var d=D[i]||[];if(full)s.setData(d);else if(d.length){try{s.update(d[d.length-1])}catch(e){}}})})}
 function paneHid(){try{return localStorage.getItem('tc_ph')==='1'}catch(e){return false}}
 function paneTog(){var h=!paneHid();try{localStorage.setItem('tc_ph',h?'1':'0')}catch(e){}indLayout();try{ilgDraw()}catch(e){}haptic('success');var n=(LW.indSer||[]).filter(function(z){return!INDC[z.x.t].ov}).length+(lwVdOn()?1:0);if(n)toast(esc(stl(h?'ph_hid':'ph_shw')))}
-function indLayout(){if(IBX)return;var ch=LW.ch;if(!ch)return;var PH=paneHid();try{if(LW.vd)LW.vd.applyOptions({visible:!PH})}catch(e){}(LW.indSer||[]).forEach(function(z){if(!INDC[z.x.t].ov)z.s.forEach(function(s2){try{s2.applyOptions({visible:!PH})}catch(e){}})});
+function indLayout(){var ch=LW.ch;if(!ch)return;var PH=paneHid();try{if(LW.vd)LW.vd.applyOptions({visible:!PH})}catch(e){}(LW.indSer||[]).forEach(function(z){if(!INDC[z.x.t].ov)z.s.forEach(function(s2){try{s2.applyOptions({visible:!PH})}catch(e){}})});
  if(PH){ch.priceScale('right').applyOptions({scaleMargins:{top:.1,bottom:.08}});return}var vd=lwVdOn(),O=(LW.indSer||[]).filter(function(z){return!INDC[z.x.t].ov}),n=O.length+(vd?1:0),hb=n?Math.min(.17,.5/n):0,b=.01;
  if(vd){try{ch.priceScale('vd').applyOptions({scaleMargins:{top:1-b-hb,bottom:b},visible:false})}catch(e){}b+=hb}
  O.forEach(function(z){try{ch.priceScale('o_'+z.x.id).applyOptions({scaleMargins:{top:1-b-hb+.01,bottom:b+.01},visible:false})}catch(e){}b+=hb});
@@ -3291,20 +3296,19 @@ var IB={c:'fav',q:''};
 function ibFav(){try{var a=JSON.parse(localStorage.getItem('tc_indfav')||'null');if(Array.isArray(a))return a}catch(e){}return['ich','rsi','macd','vd','sess','svp']}
 function indSet(){ibOpen()}   /* 535: mobilda ham kompyuterdagi oyna (tor ekranga moslangan) */
 function ibOpen(c){ibClose();if(c)IB.c=c;IB.q='';var m=document.createElement('div');m.id='ibm';
- m.innerHTML='<div class="ibx"><div class="ibh"><b>'+esc(ibT('t'))+(IBX&&MC?' — '+esc(MC.c[IBX.i].s+'USDT'+(MC.c[IBX.i].mk=='fut'?'.P':'')+' · '+MC.c[IBX.i].tf):'')+'</b><span class="bx" data-ix="1">✕</span></div><div class="ibs">'+TRS.q+'<input id="ibin" autocomplete="off" spellcheck="false" placeholder="'+esc(ibT('q'))+'"></div><div class="ibb"><div class="ibn" id="ibn"></div><div class="ibl" id="ibl"></div></div></div>';
+ m.innerHTML='<div class="ibx"><div class="ibh"><b>'+esc(ibT('t'))+'</b><span class="bx" data-ix="1">✕</span></div><div class="ibs">'+TRS.q+'<input id="ibin" autocomplete="off" spellcheck="false" placeholder="'+esc(ibT('q'))+'"></div><div class="ibb"><div class="ibn" id="ibn"></div><div class="ibl" id="ibl"></div></div></div>';
  document.body.appendChild(m);m.addEventListener('mousedown',function(e){if(e.target===m)ibClose()});m.addEventListener('click',function(e){if(e.target===m){ibClose();return}ibClick(e)});
  var inp=m.querySelector('#ibin');inp.addEventListener('input',function(){IB.q=inp.value;ibDraw()});inp.addEventListener('keydown',function(e){if(e.key=='Escape')ibClose()});if(dw())setTimeout(function(){inp.focus()},0);ibDraw()}
-function ibClose(){fadeRm(document.getElementById('ibm'),260);ibxGc()}
-function ibxGc(){setTimeout(function(){if(IBX&&!document.getElementById('ibm')&&!document.getElementById('lwset'))IBX=null},400)}
+function ibClose(){fadeRm(document.getElementById('ibm'),260)}
 function ibDraw(){var n=document.getElementById('ibn'),l=document.getElementById('ibl');if(!n||!l)return;var A=indList(),F=ibFav(),q=String(IB.q||'').trim().toLowerCase();
  var it=function(c,cnt){return'<div class="ibc'+(IB.c==c&&!q?' on':'')+'" data-ic="'+c+'">'+IBI[c]+'<span>'+esc(ibT(c))+'</span>'+(cnt?'<i>'+cnt+'</i>':'')+'</div>'};
  n.innerHTML='<div class="ibg">'+esc(ibT('me'))+'</div>'+it('fav')+it('act',A.length||'')+it('sets')+'<div class="ibg">'+esc(ibT('bi'))+'</div>'+IBC.map(function(c){return it(c[0])}).join('');
  var has=function(t){return A.some(function(x){return x.t==t})},row=function(t){var f=F.indexOf(t)>=0,ov=INDC[t].ov;return'<div class="ibr" data-ia2="'+t+'"><b class="ibf'+(f?' on':'')+'" data-if="'+t+'">★</b><span class="ibm">'+esc(IBN[t]||INDC[t].n)+(has(t)?' <em>●</em>':'')+'</span><span class="ibty">'+esc(ov?ibT('ov'):ibT('pn'))+'</span></div>'};
  var hd='<div class="ibhd"><span></span><span>'+esc(ibT('nm'))+'</span><span>'+esc(ibT('ty'))+'</span></div>',E=function(k){return'<div class="ibe">'+esc(ibT(k))+'</div>'};
- if(q){var R=Object.keys(INDC).filter(function(t){return t!='hm'&&(!IBX||MCI.indexOf(t)>=0)&&((IBN[t]||'').toLowerCase().indexOf(q)>=0||INDC[t].n.toLowerCase().indexOf(q)>=0||t.indexOf(q)==0)});l.innerHTML=hd+(R.length?R.map(row).join(''):E('none'));return}
+ if(q){var R=Object.keys(INDC).filter(function(t){return t!='hm'&&((IBN[t]||'').toLowerCase().indexOf(q)>=0||INDC[t].n.toLowerCase().indexOf(q)>=0||t.indexOf(q)==0)});l.innerHTML=hd+(R.length?R.map(row).join(''):E('none'));return}
  if(IB.c=='act'){l.innerHTML=A.length?A.map(function(x){return'<div class="ibr iba'+(x.on?'':' off')+'"><b class="ibv" data-iv="'+esc(x.id)+'">'+(x.on?IBI.eye:IBI.eyx)+'</b><span class="ibm">'+esc(indName(x))+'</span><b class="ibk" data-is="'+esc(x.id)+'">'+MTI.set+'</b><b class="ibk ibd" data-id2="'+esc(x.id)+'">✕</b></div>'}).join(''):E('noact');return}
  if(IB.c=='sets'){var TS=Object.keys(tplAll().inds||{});l.innerHTML=TS.length?TS.map(function(nm){return'<div class="ibr" data-it2="'+esc(nm)+'"><b class="ibf"></b><span class="ibm">'+esc(nm)+'</span><span class="ibty">'+esc(ibT('sets'))+'</span></div>'}).join(''):E('nosets');return}
- var T=IB.c=='fav'?F.filter(function(t){return INDC[t]}):(IBC.filter(function(c){return c[0]==IB.c})[0]||[0,[]])[1];if(IBX)T=T.filter(function(t){return MCI.indexOf(t)>=0});l.innerHTML=hd+(T.length?T.map(row).join(''):E(IB.c=='fav'?'nofav':'none'))}
+ var T=IB.c=='fav'?F.filter(function(t){return INDC[t]}):(IBC.filter(function(c){return c[0]==IB.c})[0]||[0,[]])[1];l.innerHTML=hd+(T.length?T.map(row).join(''):E(IB.c=='fav'?'nofav':'none'))}
 function ibClick(e){var x;if(e.target.closest('[data-ix]')){ibClose();return}
  if((x=e.target.closest('[data-ic]'))){IB.c=x.getAttribute('data-ic');IB.q='';var i=document.getElementById('ibin');if(i)i.value='';ibDraw();return}
  if((x=e.target.closest('[data-if]'))){e.stopPropagation();var t=x.getAttribute('data-if'),F=ibFav();F=F.indexOf(t)>=0?F.filter(function(z){return z!==t}):F.concat([t]);try{localStorage.setItem('tc_indfav',JSON.stringify(F))}catch(q){}ibDraw();return}
@@ -3440,9 +3444,8 @@ function indAct(el){var W=SET&&SET.W;if(!W||!W.L)return;var a=el.getAttribute('d
  if(a=='open'&&W.L[i]&&W.L[i].t!='sess'){var id=W.L[i].id;indLSave(W.L);SET.cancel=null;indApply(true);lwVdRefresh();indLayout();indChip();indDlg(id);return}
  if(a=='add'){if(!proIndOk(W.L,el.getAttribute('data-it')))return;var t=el.getAttribute('data-it'),x={id:t=='vd'?'vd':t+Date.now().toString(36),t:t,on:1,p:indLastP(t)};W.L.push(x);W.op=x.id}
  else if(a=='open'){var id=W.L[i]&&W.L[i].id;W.op=W.op===id?null:id}else if(a=='del')W.L.splice(i,1);SET.ap(W);setDraw()}
-function indChip(){if(IBX)return;try{ilgDraw()}catch(e){}var on=indList().some(function(x){return x.on});[].forEach.call(document.querySelectorAll('.lwtb [data-t=ind]'),function(b){b.classList.toggle('on',on)})}
-function lwVdRefresh(){if(IBX)return;return lwVdRefresh_.apply(this,arguments)}
-function lwVdRefresh_(){var g=LW.g;if(!g||!LW.vd)return;lwVdSet(g.c||[],(g.c||[]).map(function(x){return{time:Math.floor(x[0]/1000),open:+x[1],high:+x[2],low:+x[3],close:+x[4]}}),true)}
+function indChip(){try{ilgDraw()}catch(e){}var on=indList().some(function(x){return x.on});[].forEach.call(document.querySelectorAll('.lwtb [data-t=ind]'),function(b){b.classList.toggle('on',on)})}
+function lwVdRefresh(){var g=LW.g;if(!g||!LW.vd)return;lwVdSet(g.c||[],(g.c||[]).map(function(x){return{time:Math.floor(x[0]/1000),open:+x[1],high:+x[2],low:+x[3],close:+x[4]}}),true)}
 /* tanlangan chizma ustidagi kichik panel (TradingView kabi): ⚙ · 🔒 · nusxa · 🗑 */
 var MTI={set:'<svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8" cy="8" r="2.2"/><path d="M8 1.8v1.6M8 12.6v1.6M1.8 8h1.6M12.6 8h1.6M3.6 3.6l1.1 1.1M11.3 11.3l1.1 1.1M3.6 12.4l1.1-1.1M11.3 4.7l1.1-1.1"/></svg>',
  lk:'<svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3.5" y="7" width="9" height="6.5" rx="1.2"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg>',
@@ -3777,7 +3780,8 @@ function wlDel(s){wlSet(wlGet().filter(function(x){return x!==s}));wlRender()}
 function wlGo(s,mk,ex){var g=LW.g;if(!g)return;mk=mk=='fut'?'fut':null;ex=XEN[ex]?ex:null;try{tg.HapticFeedback.selectionChanged()}catch(e){}
  if(g.cx){if(s!==wlBase(g.cx.sym))cxSym(s+'USDT');setTimeout(wlRender,50);return}
  var own=termOwnSym(),nv=s===own&&!mk&&!ex?null:s;if(nv===(g.view||null)&&mk===(g.mk||null)&&ex===(g.ex||null))return;g.view=nv;g.mk=mk;g.ex=nv?ex:null;g.c=null;g.cEnd=0;g.src=null;g.vr=null;tick();termRender();termLoad();setTimeout(wlRender,50)}
-function lwFsHdr(){var h=document.getElementById('lwfsh'),g=LW.g;if(!h||!g)return;var i=termItem()||{};
+function mcPost(){if(!MCF||!LW.g)return;var g=LW.g,s=g.view||g.ch||'',k=[s,g.tf,g.mk||'',g.ex||''].join('|');if(k===LW.mcpk)return;LW.mcpk=k;try{parent.postMessage({tc:'mc',i:MCX,s:s,tf:g.tf,mk:g.mk||null,ex:g.ex||null},location.origin)}catch(e){}}
+function lwFsHdr(){setTimeout(mcPost,0);var h=document.getElementById('lwfsh'),g=LW.g;if(!h||!g)return;var i=termItem()||{};
  var vs=g.view,vp=vs&&LW.wlp&&LW.wlp[vs]?LW.wlp[vs][0]:null;
  h.innerHTML='<span class="fsx" onclick="lwFs(false)">✕</span>'+(dw()?'':'<span class="fsx'+(LW.wl?' on':'')+'" onclick="wlTog()" title="watchlist">☰</span>')+''+(dw()?'<span class="dsy" onclick="ssOpen()" title="'+esc(SST[gxL()][0])+'">'+coinIc(vs||wlBase(i.symbol)||'',18)+'<b>'+esc(vs?vs+'USDT':String(i.symbol||''))+'</b>'+(g.mk=='fut'?'<small class="dmk">PERP</small>':'')+(g.ex&&g.view?'<small class="dmk">'+esc(XEN[g.ex].toUpperCase())+'</small>':'')+TRS.q+'</span><span class="dsc" onclick="ssOpen(\'\',1)" title="'+esc(SST[gxL()][1])+'">'+TRS.p+'</span>':'<span class="sym">'+esc(vs?vs+'USDT':String(i.symbol||''))+(g.mk=='fut'?' <small class="dmk">PERP</small>':'')+(g.ex&&g.view?' <small class="dmk">'+esc(XEN[g.ex].toUpperCase())+'</small>':'')+'</span>')+'<span class="px">'+(vs?(vp!=null?fp(vp):''):(i.price!=null?fp(i.price):''))+'</span><span class="lwsep"></span><span class="lwtb fsa">'+(dw()?drActW(g):drAct(g))+'</span>'+(dw()?'<span id="gxslot"></span>':'')+'<span class="sp"></span>'+(dw()?drActR(g):'')
   +(dw()?'':'<span class="fsx wd" onclick="lwShot(\'dl\')" title="download">'+FSI.dl+'</span><span class="fsx wd" onclick="lwShot(\'share\')" title="share">'+FSI.sh+'</span>')+'<span class="fsx" onclick="lwFs(false)" title="exit">'+FSI.out+'</span>';
@@ -3876,82 +3880,28 @@ function rpStop(g){if(g.rp)clearInterval(g.rp.tm);g.rp=null;LW.dk='';lwData(g);v
 function rpUi(g){var el=LW.el;if(!el)return;var u=el.querySelector('.rpui');if(!g.rp){if(u)u.remove();return}if(!u){u=document.createElement('div');u.className='rpui';el.appendChild(u)}
  var d=new Date(g.rp.t*1000),ds=d.toLocaleString(S.lang=='ru'?'ru-RU':'en-GB',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'});
  u.innerHTML='<span onclick="rpPlay(LW.g,'+(g.rp.on?0:1)+')">'+(g.rp.on?PI.pause:PI.play)+'</span><span onclick="rpPlay(LW.g,0);rpStep(LW.g)">'+PI.next+'</span><span onclick="rpSpeed(LW.g)" style="font-size:12px;font-weight:800">'+g.rp.sp+'x</span><i>'+esc(ds)+'</i><span onclick="rpStop(LW.g)">✕</span>'}
-/* 566: Multi-chart (qayta yozildi) — 2/3/4/6/8/9 grafik, har katakda O'Z tangasi (katak sarlavhasi → qidiruv), o'z TF'i, bozori (spot/PERP)
-   va birjasi; jonli (5 s, since bilan), hajm; ↗ — asosiy grafikni shu tanga/TF ga o'tkazadi. Sozlama tc_mc2 {n, c:[{s,tf,mk,ex}]}. */
+/* 566/570: Multi-chart — 2/3/4/6/8/9 katak (4 tadan ko'pi Pro). Har katak — to'liq grafik (ilova iframe'da, MCF rejimi): o'z tangasi, TF, bozor/birja,
+   asosiy grafikdagi BARCHA indikatorlar, chizmalar, order flow. Katak holati (tanga/TF) postMessage bilan keladi; sozlama tc_mc2 {n, c:[{s,tf,mk,ex}]}. */
 var MC=null,MCN=[2,3,4,6,8,9],MCD=['BTC','ETH','SOL','XRP','BNB','DOGE','SUI','LINK','AVAX'];
 function mcCfg(){var c=null;try{c=JSON.parse(localStorage.getItem('tc_mc2')||'null')}catch(e){}if(!c||MCN.indexOf(c.n)<0||!Array.isArray(c.c))c={n:4,c:[]};return c}
-function mcSave(){if(!MC)return;try{localStorage.setItem('tc_mc2',JSON.stringify({n:MC.n,c:MC.c.map(function(x){return{s:x.s,tf:x.tf,mk:x.mk||null,ex:x.ex||null,ind:x.ind||[]}})}))}catch(e){}}
-function mcOpen(){var g=LW.g;if(!g)return;mcClose();var cf=mcCfg(),k=alKey(g),own=wlBase(g.view||(k&&k.s)||'')||'BTC';
- MC={g:g,n:cf.n>4&&!isPro()?4:cf.n,c:cf.c.slice(0,9),C:[]};   /* 567: 4 tadan ko'pi — Pro */
- /* 1-katak — doimo joriy grafik tangasi; qolganlari saqlangan yoki standart ro'yxatdan */
- MC.c[0]={s:own,tf:(cf.c[0]&&cf.c[0].tf)||g.tf||'1h',mk:g.mk||null,ex:g.ex||null,ind:(cf.c[0]&&cf.c[0].ind)||[]};
+function mcSave(){if(!MC)return;try{localStorage.setItem('tc_mc2',JSON.stringify({n:MC.n,c:MC.c.map(function(x){return{s:x.s,tf:x.tf,mk:x.mk||null,ex:x.ex||null}})}))}catch(e){}}
+function mcOpen(){var g=LW.g;if(!g||MCF)return;mcClose();var cf=mcCfg(),k=alKey(g),own=wlBase(g.view||(k&&k.s)||'')||'BTC';
+ MC={g:g,n:cf.n>4&&!isPro()?4:cf.n,c:cf.c.slice(0,9)};   /* 567: 4 tadan ko'pi — Pro */
+ MC.c[0]={s:own,tf:g.tf||'1h',mk:g.mk||null,ex:g.ex||null};   /* 1-katak — joriy grafik */
  for(var i=1;i<9;i++)if(!MC.c[i]||!MC.c[i].s){var d=MCD.filter(function(x){return!MC.c.some(function(y){return y&&y.s==x})})[0]||'BTC';MC.c[i]={s:d,tf:'1h'}}
- var o=document.createElement('div');o.id='mcg';document.body.appendChild(o);document.documentElement.classList.add('mcon');mcBuild();
- MC.iv=setInterval(function(){if(!MC)return;if(!document.getElementById('mcg')){mcClose();return}if(!document.hidden)for(var i=0;i<MC.n;i++)mcLoad(i,1)},5000)}
-function mcBuild(){var o=document.getElementById('mcg');if(!o||!MC)return;MC.C.forEach(function(c){try{c&&c.ch.remove()}catch(e){}});MC.C=[];
+ var o=document.createElement('div');o.id='mcg';document.body.appendChild(o);document.documentElement.classList.add('mcon');mcBuild()}
+function mcUrl(i){var c=MC.c[i],q='desk=1&emb=1&solo=1&mc=1&mci='+i+'&sym='+encodeURIComponent(c.s)+'&tf='+encodeURIComponent(c.tf||'1h');if(c.mk=='fut')q+='&mk=fut';if(c.ex)q+='&ex='+encodeURIComponent(c.ex);return'/app?'+q}
+function mcBuild(){var o=document.getElementById('mcg');if(!o||!MC)return;
  var cols={2:2,3:3,4:2,6:3,8:4,9:3}[MC.n],rows=Math.ceil(MC.n/cols);
  o.innerHTML='<div class="mch"><b>Multi-chart</b><span class="mcn">'+MCN.map(function(n){return'<i class="'+(n==MC.n?'on':'')+(n>4&&!isPro()?' lk':'')+'" data-n="'+n+'" title="'+(n>4?'Pro':'')+'">'+mcIc(n)+'</i>'}).join('')+'</span><span class="mcq" data-x="1">✕</span></div>'
-  +'<div class="mcw" style="--mcc:'+cols+';--mcr:'+rows+'">'+MC.c.slice(0,MC.n).map(function(c,i){return'<div class="mcc" data-i="'+i+'"><div class="mct"><span class="mcs" data-s="'+i+'"></span><span class="mcp" data-p="'+i+'"></span><span class="mcsp"></span>'
-  +'<span class="mcf" data-fx="'+i+'" title="Indicators">ƒx</span><select data-tf="'+i+'">'+TFL.map(function(x){return'<option'+(x==c.tf?' selected':'')+'>'+x+'</option>'}).join('')+'</select><span class="mco" data-go="'+i+'" title="↗">↗</span></div><div class="mcx"></div></div>'}).join('')+'</div>';
- o.onclick=function(e){var t=e.target.closest('[data-n],[data-x],[data-s],[data-go],[data-fx]');if(!t)return;
-  if(t.hasAttribute('data-x')){mcClose();return}if(t.hasAttribute('data-n')){if(+t.getAttribute('data-n')>4&&!isPro()){proWall('mc');return}MC.n=+t.getAttribute('data-n');mcSave();mcBuild();return}
-  if(t.hasAttribute('data-s')){var i=+t.getAttribute('data-s');SS.cb=function(s,mk,ex){if(!MC)return;MC.c[i]={s:s,tf:MC.c[i].tf,mk:mk=='fut'?'fut':null,ex:ex||null,ind:MC.c[i].ind||[]};mcSave();mcMount(i)};ssOpen('');return}
-  if(t.hasAttribute('data-fx')){mcFx(+t.getAttribute('data-fx'));return}
-  if(t.hasAttribute('data-go')){var c=MC.c[+t.getAttribute('data-go')];mcClose();wlGo(c.s,c.mk,c.ex);if(c.tf&&LW.g&&LW.g.tf!=c.tf)termTf(c.tf)}};
- o.onchange=function(e){var t=e.target.closest('[data-tf]');if(!t)return;var i=+t.getAttribute('data-tf');MC.c[i].tf=t.value;mcSave();mcMount(i)};
- for(var i=0;i<MC.n;i++)mcMount(i)}
+  +'<div class="mcw" style="--mcc:'+cols+';--mcr:'+rows+'">'+MC.c.slice(0,MC.n).map(function(c,i){return'<div class="mcc" data-i="'+i+'"><iframe src="'+esc(mcUrl(i))+'" loading="eager"></iframe></div>'}).join('')+'</div>';
+ o.onclick=function(e){var t=e.target.closest('[data-n],[data-x]');if(!t)return;
+  if(t.hasAttribute('data-x')){mcClose();return}if(+t.getAttribute('data-n')>4&&!isPro()){proWall('mc');return}MC.n=+t.getAttribute('data-n');mcSave();mcBuild()}}
 function mcIc(n){var c={2:2,3:3,4:2,6:3,8:4,9:3}[n],r=Math.ceil(n/c),w=16/c,h=12/r,s='';for(var y=0;y<r;y++)for(var x=0;x<c;x++)s+='<rect x="'+(x*w+1)+'" y="'+(y*h+1)+'" width="'+(w-1.6)+'" height="'+(h-1.6)+'" rx=".8"/>';
  return'<svg viewBox="0 0 18 14" width="18" height="14" fill="none" stroke="currentColor" stroke-width="1.1">'+s+'</svg>'}
-function mcHdr(i){var c=MC.c[i],el=document.querySelector('#mcg [data-s="'+i+'"]');if(!el)return;
- el.innerHTML=coinIc(c.s,16)+'<b>'+esc(c.s)+'USDT'+(c.mk=='fut'?'.P':'')+'</b>'+(c.ex&&XEN[c.ex]?'<small>'+esc(XEN[c.ex])+'</small>':'')+'<em>▾</em>'}
-function mcMount(i){var o=document.querySelector('#mcg .mcc[data-i="'+i+'"]'),el=o&&o.querySelector('.mcx');if(!el||!MC)return;if(MC.C[i]){try{MC.C[i].ch.remove()}catch(e){}}
- var sel=o.querySelector('select');if(sel)sel.value=MC.c[i].tf;mcHdr(i);var pp=o.querySelector('[data-p]');if(pp)pp.innerHTML='';
- var ch=LightweightCharts.createChart(el,{autoSize:true,layout:{attributionLogo:false,background:{type:'solid',color:'rgba(0,0,0,0)'},textColor:'rgba(200,205,194,.62)',fontSize:10},
-  grid:{vertLines:{color:'rgba(255,255,255,.03)'},horzLines:{color:'rgba(255,255,255,.03)'}},rightPriceScale:{borderColor:'rgba(255,255,255,.08)',scaleMargins:{top:.08,bottom:.18}},
-  timeScale:{borderColor:'rgba(255,255,255,.08)',timeVisible:true,rightOffset:4},crosshair:{mode:0},localization:{locale:'en-US',timeFormatter:lwTimeFmt}});
- ch.timeScale().applyOptions({tickMarkFormatter:lwTickFmt});
- var se=ch.addCandlestickSeries({upColor:'#c2f23a',downColor:'#ff5c5c',borderVisible:false,wickUpColor:'#c2f23a',wickDownColor:'#ff5c5c'});
- var vo=ch.addHistogramSeries({priceScaleId:'v',priceFormat:{type:'volume'},lastValueVisible:false,priceLineVisible:false});ch.priceScale('v').applyOptions({scaleMargins:{top:.84,bottom:0}});
- MC.C[i]={ch:ch,se:se,vo:vo,first:1,last:0,raw:[],is:[],ik:'',k:MC.c[i].s+'|'+MC.c[i].tf+'|'+MC.c[i].mk+'|'+MC.c[i].ex};mcLoad(i)}
-function mcLoad(i,live){if(!MC)return;var c=MC.c[i],C=MC.C[i];if(!C||C.busy)return;if(live&&!C.last)return;C.busy=1;
- var q={tf:c.tf,view:c.s,mk:c.mk,ex:c.ex};
- termReq(q,null,live?C.last*1000:0).then(function(d){C.busy=0;if(!MC||MC.C[i]!==C)return;
-  var R=(d.c||[]).map(function(x){return{time:Math.floor(x[0]/1000),open:+x[1],high:+x[2],low:+x[3],close:+x[4],v:+x[5]||0}});if(!R.length)return;
-  var vc=function(r){return{time:r.time,value:r.v,color:r.close>=r.open?'rgba(194,242,58,.28)':'rgba(255,92,92,.28)'}};
-  if(!live||!d.inc)C.raw=(d.c||[]).slice();else(d.c||[]).forEach(function(x){var n=C.raw.length;if(n&&C.raw[n-1][0]==x[0])C.raw[n-1]=x;else if(!n||x[0]>C.raw[n-1][0])C.raw.push(x)});
-  if(!live||!d.inc){var p=R[R.length-1].close,pf=p>=1000?2:p>=1?Math.min(4,Math.max(2,5-String(Math.floor(p)).length)):Math.min(8,Math.max(4,Math.ceil(-Math.log10(p))+3));
-   C.se.applyOptions({priceFormat:{type:'price',precision:pf,minMove:Math.pow(10,-pf)}});C.se.setData(R);C.vo.setData(R.map(vc))}
-  else R.forEach(function(r){if(r.time>=C.last){try{C.se.update(r);C.vo.update(vc(r))}catch(e){}}});
-  C.last=Math.max(C.last,R[R.length-1].time);try{mcInd(i)}catch(e){}
-  if(C.first){C.first=0;var n=C.se.data().length;C.ch.timeScale().setVisibleLogicalRange({from:n-90,to:n+3})}
-  var L=C.se.data(),lc=L[L.length-1],pc=L.length>1?L[L.length-2].close:null,pp=document.querySelector('#mcg [data-p="'+i+'"]');
-  if(pp&&lc)pp.innerHTML=fp(lc.close)+(pc?'<small class="'+(lc.close>=pc?'u':'d')+'">'+(lc.close>=pc?'+':'')+((lc.close/pc-1)*100).toFixed(2)+'%</small>':'')}).catch(function(){C.busy=0})}
-/* 568: katak indikatorlari — asosiy grafik hisobi (indCalc) bilan; narx asosidagilar (OI/likvidatsiya/order flow — faqat asosiy grafikda).
-   Pastki panellar (RSI, MACD, …) katak ichida pastdan ustma-ust; bepulda katakka S.indMax tagacha */
-var MCI=['ema','sma','vwap','bb','st','ich','piv','afib','atl','rsi','macd','sto','atr','obv'];
-var IBX=null;
-function mcFxClose(){}
-function mcFx(i){if(!MC)return;IBX={i:i};document.documentElement.classList.add('mcon');ibOpen((MC.c[i].ind||[]).length?'act':'tech')}
-/* katak ro'yxati asosiy grafik formatida {id,t,on,p}; eski {t,p} yozuvlari o'giriladi */
-function mcIndL(i){var c=MC.c[i];c.ind=(c.ind||[]).filter(function(x){return x&&INDC[x.t]}).map(function(x,k){return{id:x.id||x.t+k+'m',t:x.t,on:x.on===0?0:1,p:x.p||indDefP(x.t)}});return c.ind}
-function mcInd(i){var C=MC&&MC.C[i],c=MC&&MC.c[i];if(!C||!c)return;var ch=C.ch,tu=indTfU(c.tf),L=(c.ind||[]).filter(function(x){return INDC[x.t]&&x.on!==0&&MCI.indexOf(x.t)>=0&&indTfOk(x,tu)}),key=JSON.stringify(L);
- if(C.ik!==key){C.is.forEach(function(z){z.s.forEach(function(s){try{ch.removeSeries(s)}catch(e){}})});C.is=[];C.ik=key;
-  var osc=L.filter(function(x){return!INDC[x.t].ov}),k=osc.length,H=k?Math.min(.22,.6/k):0,top=1-k*H;
-  C.se.priceScale().applyOptions({scaleMargins:{top:.06,bottom:1-top+.14}});ch.priceScale('v').applyOptions({scaleMargins:{top:top-.12,bottom:1-top+.01}});
-  L.forEach(function(x){var p=indEff(x.p||indDefP(x.t)),j=osc.indexOf(x),id='m_'+x.t,ls=function(col,w,ps){return ch.addLineSeries({color:col,lineWidth:Math.max(1,Math.round(+w||1)),priceScaleId:ps||'right',lastValueVisible:false,priceLineVisible:false,crosshairMarkerVisible:false})},S=[];
-   if(x.t=='ema'||x.t=='sma'||x.t=='vwap')S=[ls(p.c,p.w)];else if(x.t=='bb')S=[ls(p.c,p.w),ls(hexA(p.c,.7),p.w),ls(hexA(p.c,.7),p.w)];
-   else if(x.t=='st')S=[ls(p.up,p.w)];else if(x.t=='ich')S=[ls(p.c,1),ls(p.c2,1),ls(p.up,1),ls(p.dn,1),ls(p.lg||'#66bb6a',1)];
-   else if(x.t=='piv')S=[0,1,2,3,4,5,6].map(function(q){var sr=ls(q==0?p.c:q<4?'#c2f23a':'#ff5c5c',p.w);sr.applyOptions({lineStyle:q?2:0,autoscaleInfoProvider:function(){return null}});return sr});
-   else if(x.t=='afib')S=FIBL.map(function(f,q){var sr=ls(FIBC[q]||p.c,1);sr.applyOptions({title:String(f),lineStyle:f==0||f==1?0:2,autoscaleInfoProvider:function(){return null}});return sr});
-   else if(x.t=='atl')S=[ls(p.dn,p.w),ls(p.up,p.w)];
-   else if(x.t=='rsi'||x.t=='sto'){S=x.t=='rsi'?[ls(p.c,p.w,id)]:[ls(p.c,1.4,id),ls(p.c2,1.4,id)];[+p.ob||(x.t=='rsi'?70:80),+p.os||(x.t=='rsi'?30:20)].forEach(function(v){S[0].createPriceLine({price:v,color:'rgba(255,255,255,.2)',lineWidth:1,lineStyle:2,axisLabelVisible:false})})}
-   else if(x.t=='macd')S=[ch.addHistogramSeries({priceScaleId:id,lastValueVisible:false,priceLineVisible:false}),ls(p.c,1.4,id),ls(p.c2,1.4,id)];
-   else if(x.t=='atr'||x.t=='obv')S=[ls(p.c,p.w,id)];
-   if(j>=0)ch.priceScale(id).applyOptions({scaleMargins:{top:top+j*H+.015,bottom:Math.max(0,1-top-(j+1)*H)}});
-   C.is.push({x:{t:x.t,p:p},s:S})})}
- if(!C.is.length||!C.raw.length)return;var raw=C.raw,rows=raw.map(function(x){return{time:Math.floor(x[0]/1000),open:+x[1],high:+x[2],low:+x[3],close:+x[4]}}),sv=LW.g;
- LW.g={tf:c.tf};try{C.is.forEach(function(z){var D=indCalc(z.x,raw,rows);z.s.forEach(function(s,q){try{s.setData(D[q]||[])}catch(e){}})})}finally{LW.g=sv}}
-function mcClose(){if(MC){clearInterval(MC.iv);MC.C.forEach(function(c){try{c&&c.ch.remove()}catch(e){}})}MC=null;SS.cb=null;IBX=null;document.documentElement.classList.remove('mcon');var o=document.getElementById('mcg');if(o)o.remove()}
+window.addEventListener('message',function(e){if(e.origin!==location.origin||!MC||!e.data||e.data.tc!=='mc')return;var d=e.data,i=+d.i;if(!(i>=0&&i<9)||!/^[A-Z0-9]{1,20}$/.test(String(d.s||'')))return;
+ MC.c[i]={s:d.s,tf:TFS[d.tf]?d.tf:'1h',mk:d.mk=='fut'?'fut':null,ex:XEN[d.ex]?d.ex:null};mcSave()});
+function mcClose(){MC=null;document.documentElement.classList.remove('mcon');var o=document.getElementById('mcg');if(o)o.remove()}
 /* 425: klaviatura (kompyuter): Del — tanlangan chizmani o'chirish; Ctrl/⌘+Z — orqaga; Esc — asbob/tanlov/oyna/to'liq ekrandan chiqish;
    Alt+T trend, Alt+H gorizontal, Alt+R blok, Alt+F Fib, Alt+V AVP, Alt+A alert, Alt+I indikatorlar, Shift+F to'liq ekran, ←/→ replay qadam */
 document.addEventListener('keydown',function(e){var g=S.page;if(!g||g.id!='term'||!LW.g)return;var tg_=e.target,tn=tg_&&tg_.tagName;if(tn=='INPUT'||tn=='TEXTAREA'||tg_&&tg_.isContentEditable)return;
@@ -4004,7 +3954,7 @@ function wpGo(s){try{tg.HapticFeedback.selectionChanged()}catch(e){}clearTimeout
 function wpLists(){var o=wlAll();sheetOpen('<h4>'+esc(wpL(0))+'</h4>'+Object.keys(o.L).map(function(n){return'<div class="wpli'+(n==o.n?' on':'')+'" onclick="wpUse(this.dataset.n)" data-n="'+esc(n)+'"><span>'+esc(n)+'</span><small>'+o.L[n].length+'</small></div>'}).join('')
   +'<div class="wpli" onclick="sheetClose();wlNew()"><span>+ '+esc(stl('wl_new'))+'</span></div>'+(Object.keys(o.L).length>1?'<div class="wpli" style="color:#ff5c5c" onclick="sheetClose();wlRm()"><span>✕ '+esc(stl('wl_rm'))+': '+esc(o.n)+'</span></div>':''))}
 function wpUse(n){sheetClose();var o=wlAll();if(!o.L[n])return;o.n=n;wlPut(o);WP.P={};WP.old={};wpDraw();wpPoll()}
-function chTerm(base,sh,tf){base=wlBase(base);if(!base)return;tick();try{localStorage.setItem('tc_dsym',base)}catch(e){}S.page={id:'term',ch:base,chi:{symbol:base+'USDT',price:null,market:'crypto',ch:1},tf:tf&&TFS[tf]?tf:'1h',c:null,adds:[],drag:null,pend:null,sh:sh||null};
+function chTerm(base,sh,tf){base=wlBase(base);if(!base)return;tick();try{if(!MCF)localStorage.setItem('tc_dsym',base)}catch(e){}S.page={id:'term',ch:base,chi:{symbol:base+'USDT',price:null,market:'crypto',ch:1},tf:tf&&TFS[tf]?tf:'1h',c:null,adds:[],drag:null,pend:null,sh:sh||null};
  var p=document.getElementById('page');p.scrollTop=0;termRender();if(!p.classList.contains('show'))pageShow();termLoad()}
 function chTermRender(g){var i=g.chi,p=document.getElementById('page');TER.W=Math.max(280,Math.min(560,(p.clientWidth||390)-28-12));
  var h='<div class="ghd"><div class="bk glass" onclick="closeGroup()">'+ic('back',18)+'</div><div class="av">'+coinIc(i.symbol,30)+'</div><div style="flex:1;min-width:0"><h2>'+esc(i.symbol)+'</h2><div class="rs">'+(i.price!=null?'<b>'+fp(i.price)+'</b>':'')+'</div></div></div>';
