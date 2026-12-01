@@ -166,6 +166,46 @@ async def of_live(sym: str) -> dict:
     return h
 
 
+_TNS_C: dict = {}
+
+
+async def api_tns(request):
+    """560: Time & Sales server orqali — relay'ning Binance futures savdo oqimidan (O'zbekistonda brauzerdan Binance/MEXC
+    bloklangan bo'lishi mumkin). {sym, since} → {on, n, tr: [[T, narx, miqdor, xarid 1/0], ...]}; 1 s kesh."""
+    body, _uid = await _body(request)
+    sym = re.sub(r"[^A-Z0-9]", "", str(body.get("sym") or "").upper())
+    sym = re.sub(r"(USDT|USDC|FDUSD)$", "", sym) + "USDT"
+    if not re.fullmatch(r"[A-Z0-9]{2,20}USDT", sym):
+        raise web.HTTPBadRequest()
+    try:
+        since = int(body.get("since") or 0)
+    except (TypeError, ValueError):
+        since = 0
+    hit = _TNS_C.get(sym)
+    if not hit or time.monotonic() - hit[0] > 1.0:
+        url = os.getenv("CEX_RELAY_URL", "").rstrip("/")
+        try:
+            if url:
+                import httpx
+                async with httpx.AsyncClient(timeout=10) as c:
+                    r_ = await c.post(f"{url}/mkt", json={"kind": "tns", "sym": sym, "period": "0"},
+                                      headers={"X-Relay-Token": os.getenv("RELAY_TOKEN", "")})
+                d = r_.json().get("d") or {}
+            else:
+                import cexrelay
+                d = await cexrelay.mkt_fetch("tns", sym, "0")
+        except Exception as e:
+            log.info("T&S (relay) olinmadi (%s): %s", sym, type(e).__name__)
+            d = {}
+        hit = _TNS_C[sym] = (time.monotonic(), d)
+        if len(_TNS_C) > 200:
+            for k in sorted(_TNS_C, key=lambda k: _TNS_C[k][0])[:50]:
+                _TNS_C.pop(k, None)
+    d = hit[1]
+    return web.json_response({"on": bool(d.get("on")), "n": d.get("n") or 0, "tr": [x for x in d.get("tr") or [] if x[0] > since]},
+                             headers=NO_CACHE)
+
+
 async def api_oflive(request):
     """530: avtomatik aysberglar va absorbsiya voqealari (Pro). {sym}"""
     body, uid = await _body(request)
@@ -4689,6 +4729,7 @@ def routes() -> list:
         web.post("/api/app/wallalert", api_wallalert),
         web.post("/api/app/pro", api_pro),
         web.post("/api/app/oflive", api_oflive),
+        web.post("/api/app/tns", api_tns),
         web.post("/api/app/oai", api_oai),
         web.post("/api/app/oaisub", api_oaisub),
         web.post("/api/app/chart", api_chart),

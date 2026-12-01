@@ -241,6 +241,17 @@ async def depth_wide(sym: str, step: float, lite: bool = False, mode: str = "") 
 async def mkt_fetch(kind: str, sym: str, period: str) -> list:
     import re
     import httpx
+    if kind == "tns":                              # 560: Time & Sales (brauzer Binance/MEXC'ga ulana olmasa — server orqali)
+        if not re.fullmatch(r"[A-Z0-9]{2,20}USDT", sym):
+            raise ValueError("bad")
+        try:
+            since = int(float(period or 0))
+        except ValueError:
+            since = 0
+        OF["want"][sym] = _time.time() + 7200
+        S = OF["syms"].get(sym)
+        tr = [list(x) for x in S.tr if x[0] > since][-400:] if S is not None else []
+        return {"on": sym in OF["conn"], "n": len(S.mins) if S is not None else 0, "tr": tr}
     if kind == "of":                               # 530: real vaqt order flow
         if not re.fullmatch(r"[A-Z0-9]{2,20}USDT", sym):
             raise ValueError("bad")
@@ -340,7 +351,7 @@ def _of_nice(x: float) -> float:
 
 
 class _OS:
-    __slots__ = ("st", "mins", "cur", "bids", "asks", "ice", "ev", "absd", "absv")
+    __slots__ = ("st", "mins", "cur", "bids", "asks", "ice", "ev", "absd", "absv", "tr")
 
     def __init__(self):
         self.st = 0.0
@@ -352,6 +363,7 @@ class _OS:
         self.ev = _col.deque(maxlen=300)
         self.absd = _col.deque(maxlen=120)
         self.absv = _col.deque(maxlen=120)
+        self.tr = _col.deque(maxlen=800)   # 560: Time & Sales — oxirgi savdolar (≥$300) [T, narx, miqdor, xarid?]
 
 
 def _of_roll(S: _OS) -> None:
@@ -393,6 +405,8 @@ def _of_trade(S: _OS, d: dict) -> None:
         p, q, T, sell = float(d["p"]), float(d["q"]), int(d["T"]), bool(d["m"])
     except (KeyError, TypeError, ValueError):
         return
+    if p * q >= 300:
+        S.tr.append((T, p, q, 0 if sell else 1))
     if not S.st:
         S.st = _of_nice(p * 0.0001)
     t = T - T % 60000

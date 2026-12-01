@@ -2175,11 +2175,14 @@ function tnsSync(P){var x=tnsOn(),el=document.getElementById('tns'),box=document
  if(!el){el=document.createElement('div');el.id='tns';box.appendChild(el)}el.style.display='block';
  var wd=dw()?186:150;el.style.setProperty('width',wd+'px','important');var ob=ofOn('obw'),obw=ob?P&&P.w*Math.max(6,Math.min(40,+(ob.p||{}).wp||16))/100+6:0;if(P)el.style.setProperty('left',Math.max(4,P.w-wd-8-obw)+'px','important');   /* Order Book ustuni bilan ustma-ust tushmasin */
  var pref=p.src=='spot'?'spot':p.src=='mexc'?'mexc':(g.mk=='fut'||p.src=='fut'?'fut':'auto'),key=k.s+'|'+pref;
- if(TNS.key!==key){TNS.key=key;TNS.rows=[];TNS.n=0;TNS.us=[];tnsStop();var O=pref=='spot'?['bs','bf','mf']:pref=='mexc'?['mf','bf','bs']:['bf','bs','mf'];tnsOpen(k.s,O,0,key);tnsRender()}}
-function tnsStop(){clearTimeout(TNS.to);clearInterval(TNS.pi);if(TNS.ws){try{TNS.ws.onclose=null;TNS.ws.onerror=null;TNS.ws.close()}catch(e){}}TNS.ws=null}
+ if(TNS.key!==key){TNS.key=key;TNS.rows=[];TNS.n=0;TNS.us=[];tnsStop();var O=pref=='spot'?['bs','bf','srv','mf']:pref=='mexc'?['mf','srv','bf','bs']:['srv','bf','bs','mf'];   /* 560: srv — server orqali (brauzerdan Binance/MEXC bloklangan bo'lsa ham) */tnsOpen(k.s,O,0,key);tnsRender()}}
+function tnsStop(){clearTimeout(TNS.to);clearInterval(TNS.pi);clearInterval(TNS.pl);TNS.pl=0;if(TNS.ws){try{TNS.ws.onclose=null;TNS.ws.onerror=null;TNS.ws.close()}catch(e){}}TNS.ws=null}
 function tnsOpen(sym,O,i,key){if(TNS.key!==key)return;tnsStop();if(i>=O.length){TNS.src='';TNS.st='none';tnsRender();return}
  var sc=O[i],n0=TNS.n,ws,next=function(){if(TNS.key===key&&TNS.n===n0)tnsOpen(sym,O,i+1,key)};TNS.src=sc;TNS.st='conn';tnsRender();
  var base=sym.replace(/USDT$/,'');
+ if(sc=='srv'){var last=0,busy=0,poll=function(){if(busy||TNS.key!==key)return;busy=1;api('tns',{sym:sym,since:last}).then(function(d){busy=0;if(TNS.key!==key)return;
+   (d.tr||[]).forEach(function(z){if(z[0]>last)last=z[0];tnsPush(+z[1],+z[2],z[3]==1,+z[0])})}).catch(function(){busy=0})};
+  poll();TNS.pl=setInterval(poll,1500);TNS.to=setTimeout(function(){if(TNS.n===n0)next()},15000);return}
  try{ws=new WebSocket(sc=='bs'?'wss://stream.binance.com:9443/ws/'+sym.toLowerCase()+'@aggTrade':sc=='bf'?'wss://fstream.binance.com/ws/'+sym.toLowerCase()+'@aggTrade':'wss://contract.mexc.com/edge')}catch(e){next();return}
  TNS.ws=ws;TNS.to=setTimeout(function(){if(TNS.n===n0)next()},12000);
  if(sc=='mf'){pairsGet('fut').then(function(L){L.forEach(function(r){if(r[2])TNS.cs[r[0]]=+r[2]})}).catch(function(){});
@@ -2195,7 +2198,7 @@ function tnsPush(px,q,buy,t){if(!(px>0&&q>0))return;var u=px*q;TNS.n++;TNS.us.pu
  if(!TNS.tm)TNS.tm=setTimeout(function(){TNS.tm=0;tnsRender()},200)}
 function tnsRender(){var el=document.getElementById('tns');if(!el||el.style.display=='none')return;var p=TNS.p||{},mn=tnsMin(),n=Math.max(5,Math.min(40,+p.rows||18)),L=gxL(),k=(TNS.key||'').split('|');
  var aK=function(v){return v>=1e6?(v/1e6).toFixed(2)+'M':v>=1e3?(v/1e3).toFixed(1)+'k':v>=10?Math.round(v)+'':(+v).toPrecision(3)},hm=function(t){var d=new Date(t);return('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2)+':'+('0'+d.getSeconds()).slice(-2)};
- var SN={bf:'Binance perp',bs:'Binance spot',mf:'MEXC perp'}[TNS.src]||'—';
+ var SN={bf:'Binance perp',bs:'Binance spot',mf:'MEXC perp',srv:'Binance perp · server'}[TNS.src]||'—';
  var h='<div class="tnh"><b>Time &amp; Sales</b><span>'+esc((k[0]||'').replace(/USDT$/,''))+' · '+SN+' · ≥$'+aK(mn)+'</span></div>';
  if(!TNS.rows.length)h+='<div class="tne">'+(TNS.st=='none'?['Bu juftlik uchun savdo oqimi topilmadi (Binance/MEXC)','Поток сделок для этой пары не найден (Binance/MEXC)','No trade stream for this pair (Binance/MEXC)']:TNS.st=='live'?['Savdolar keladi — ≥$'+aK(mn)+' kutilmoqda…','Сделки идут — ждём ≥$'+aK(mn)+'…','Trades flowing — waiting for ≥$'+aK(mn)+'…']:['Ulanmoqda…','Подключение…','Connecting…'])[L]+'</div>';
  TNS.rows.slice(0,n).forEach(function(r){var big=r.u>=mn*5;h+='<div class="tnr'+(r.buy?' b':' s')+(big?' g':'')+'"><span>'+hm(r.t)+'</span><span>'+fp(r.px)+'</span><span>'+usdK(r.u)+'</span><span>$'+aK(r.u)+'</span></div>'});
