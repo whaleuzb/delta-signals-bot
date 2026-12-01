@@ -207,7 +207,15 @@ h3 small{font-size:12px;color:var(--mut);font-weight:600}
 #lwad.in .adc{animation:adIn .6s cubic-bezier(.16,1,.3,1)}@keyframes adIn{from{opacity:0;transform:translateY(8px)}}
 /* 490: hamkor reklama kartasi (kirish ekrani va grafik cheti) */
 .adc{position:relative;display:flex;align-items:center;gap:12px;padding:11px 14px 11px 11px;border-radius:14px;background:linear-gradient(150deg,rgba(255,255,255,.07),rgba(255,255,255,.02));border:1px solid rgba(255,255,255,.12);cursor:pointer;text-decoration:none;color:inherit;transition:border-color .25s,transform .25s}
-.adc:hover{border-color:rgba(194,242,58,.45);transform:translateY(-1px)}.adc .adl{width:40px;height:40px;flex:none;border-radius:11px;display:grid;place-items:center;background:#0b0b0c;border:1px solid rgba(255,255,255,.1)}
+.adc:hover{border-color:rgba(194,242,58,.45);transform:translateY(-1px)}
+/* 553: Dip Funded Black Friday 1+1 (aksiya oynasida avtomatik) */
+.adc.bf{border-color:rgba(236,72,153,.55);background:linear-gradient(135deg,rgba(236,72,153,.16),rgba(14,15,16,.9) 45%,rgba(94,231,240,.14))}.adc.bf b{background:linear-gradient(90deg,#f472b6,#5ee7f0);-webkit-background-clip:text;background-clip:text;color:transparent}.adc.bf em{background:#ec4899!important;color:#fff!important}
+.bfb{position:relative;overflow:hidden;border-radius:18px;padding:16px;margin:0 0 12px;cursor:pointer;border:1px solid rgba(236,72,153,.45);background:radial-gradient(120% 90% at 0 100%,rgba(236,72,153,.3),transparent 55%),radial-gradient(100% 80% at 100% 0,rgba(94,231,240,.24),transparent 55%),#121418}
+.bfb .bft{font-size:24px;font-weight:900;letter-spacing:-.02em;background:linear-gradient(90deg,#ec4899,#f9a8d4 45%,#5ee7f0);-webkit-background-clip:text;background-clip:text;color:transparent}
+.bfb .bfs{font-size:15px;font-weight:800;margin-top:2px}.bfb .bfs i{font-style:normal;color:#f472b6}.bfb .bfn{font-size:12px;opacity:.7;margin-top:6px;line-height:1.45}
+.bfb .bfr{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px}.bfb .bfcd{font:800 13px ui-monospace,Menlo,monospace;padding:7px 10px;border-radius:10px;background:rgba(255,255,255,.08)}
+.bfb .bfg{padding:9px 16px;border-radius:12px;background:#ec4899;color:#fff;font-weight:800;font-size:13.5px;white-space:nowrap}
+.bfb .bfl{position:absolute;right:14px;top:14px;opacity:.9}.adc .adl{width:40px;height:40px;flex:none;border-radius:11px;display:grid;place-items:center;background:#0b0b0c;border:1px solid rgba(255,255,255,.1)}
 .adc b{display:block;font-size:13px;color:#fff}.adc small{display:block;font-size:11.5px;color:rgba(232,236,223,.6);line-height:1.35;margin-top:1px}.adc em{font-style:normal;margin-left:auto;font-size:11.5px;font-weight:700;color:#0b0b0c;background:#c2f23a;padding:5px 10px;border-radius:99px;white-space:nowrap}
 .adc.dw .adl{background:linear-gradient(150deg,#1b1b1f,#0b0b0c)}.adc.dw .adl span{font-weight:900;font-size:20px;color:#fff;letter-spacing:-.04em}
 
@@ -734,7 +742,23 @@ function deskOut(){try{localStorage.removeItem('tc_dsk')}catch(e){}location.relo
 /* 490: hamkor reklama kartalari — Dip Funded va Delta Wear (kirish ekrani va grafik cheti) */
 var ADS={df:{u:'https://dipfunded.com',t:{uz:['Dip Funded','Prop-hisob oling va firma kapitali bilan savdo qiling','Hisob olish'],ru:['Dip Funded','Получите проп-счёт и торгуйте капиталом фирмы','Получить'],en:['Dip Funded','Get a prop account and trade the firm\'s capital','Get funded']}},
  dw:{u:'https://deltawear.co',t:{uz:['Delta Wear','Kripto uslubidagi kiyim brendi — treyderlar uchun','Do\'kon'],ru:['Delta Wear','Одежда в крипто-стиле — для трейдеров','Магазин'],en:['Delta Wear','Crypto-style clothing brand for traders','Shop']}}};
-function adCard(k,L,cls){var a=ADS[k],t=a.t[L]||a.t.uz,lg=k=='df'?(typeof dfLogo=='function'?dfLogo(26):''):'<span>Δ</span>';
+/* 553: Dip Funded Black Friday 1+1 — delta-prop promos.BOGO_WINDOW: 01.12 00:00 – 04.12 00:00 Toshkent (UTC 30.11 19:00 – 03.12 19:00).
+   Shu oraliqda Dip Funded reklama kartasi aksiyaga almashadi, grafik burchagida tez-tez chiqadi, Dip Funded bo'limida taymerli banner. */
+var BF={s:Date.UTC(2026,10,30,19),e:Date.UTC(2026,11,3,19),u:'https://dipfunded.com/account/buy',
+ t:{uz:['Black Friday 1+1','Challenge oling — ikkinchisi sovg\'a · 04.12 gacha','Olish'],ru:['Black Friday 1+1','Купите челлендж — второй в подарок · до 04.12','Купить'],en:['Black Friday 1+1','Buy a challenge, get the second free · until 04.12','Buy']}};
+function bfOn(){var n=Date.now();return n>=BF.s&&n<BF.e}
+function bfLeft(){var m=Math.max(0,Math.floor((BF.e-Date.now())/60000)),d=Math.floor(m/1440),h=Math.floor(m%1440/60),mm=m%60,L=['uz','ru','en'].indexOf((typeof S!='undefined'&&S.lang)||'uz');L=L<0?0:L;
+ return(d?d+['k ','д ','d '][L]:'')+('0'+h).slice(-2)+':'+('0'+mm).slice(-2)}
+function bfGo(){var u=(typeof S!='undefined'&&S.dfbuy)||BF.u;try{if(typeof extOpen=='function'){extOpen(u);return}}catch(e){}try{if(typeof openLink=='function'){openLink(u);return}}catch(e){}window.open(u,'_blank')}
+function bfBan(){if(!bfOn())return'';var L=['uz','ru','en'].indexOf((typeof S!='undefined'&&S.lang)||'uz');L=L<0?0:L;
+ var X=[['Bitta challenge oling — ','ikkinchisi sovg\'a','Har qanday dastur, hajm va bozor · promo-kod kerak emas · ikkinchi hisob to\'lovdan so\'ng avtomatik ochiladi','Tugashiga','Challenge olish'],
+  ['Купите челлендж — ','второй в подарок','Любая программа, размер и рынок · без промокода · второй счёт откроется сразу после оплаты','До конца','Купить челлендж'],
+  ['Buy a challenge — ','get the second free','Any program, size and market · no promo code · the second account opens right after payment','Ends in','Buy a challenge']][L];
+ return'<div class="bfb rise" onclick="bfGo()"><span class="bfl">'+(typeof dfLogo=='function'?dfLogo(24):'')+'</span><div class="bft">Black Friday 1+1</div><div class="bfs">'+esc(X[0])+'<i>'+esc(X[1])+'</i></div><div class="bfn">'+esc(X[2])+'</div>'
+  +'<div class="bfr"><span class="bfcd">'+esc(X[3])+' <b data-bfcd>'+bfLeft()+'</b></span><span class="bfg">'+esc(X[4])+' ›</span></div></div>'}
+setInterval(function(){var a=document.querySelectorAll('[data-bfcd]');if(!a.length)return;var v=bfLeft();for(var i=0;i<a.length;i++)a[i].textContent=v;if(!bfOn())for(var j=0;j<a.length;j++){var b=a[j].closest('.bfb');if(b)b.remove()}},30000);
+function adCard(k,L,cls){if(k=='df'&&bfOn()){var bt=BF.t[L]||BF.t.uz;return'<a class="adc df bf'+(cls?' '+cls:'')+'" data-ad="df" onclick="bfGo();return false" href="'+BF.u+'"><span class="adl">'+(typeof dfLogo=='function'?dfLogo(26):'')+'</span><span><b>'+esc(bt[0])+'</b><small>'+esc(bt[1])+'</small></span><em>'+esc(bt[2])+' ›</em></a>'}
+ var a=ADS[k],t=a.t[L]||a.t.uz,lg=k=='df'?(typeof dfLogo=='function'?dfLogo(26):''):'<span>Δ</span>';
  return'<a class="adc '+k+(cls?' '+cls:'')+'" data-ad="'+k+'" onclick="adGo(\''+k+'\');return false" href="'+a.u+'"><span class="adl">'+lg+'</span><span><b>'+esc(t[0])+'</b><small>'+esc(t[1])+'</small></span><em>'+esc(t[2])+' ›</em></a>'}
 function adGo(k){var u=(k=='df'&&typeof S!='undefined'&&S.df)||(ADS[k]&&ADS[k].u);if(!u)return;try{if(typeof extOpen=='function'){extOpen(u);return}}catch(e){}try{if(typeof openLink=='function'){openLink(u);return}}catch(e){}window.open(u,'_blank')}
 function deskLogin(){var L=S.lang||'uz';try{var sl=localStorage.getItem('tc_lang');if(sl&&T[sl])L=sl}catch(e){}var TX={uz:['Kompyuter uchun ilova','Kirish uchun Telegram\'da botni oching va «Start» tugmasini bosing.','Telegram orqali kirish','Telegram\'da tasdiqlanishini kutyapmiz…','Havola ochilmadimi? Uni nusxalab Telegram\'da oching:'],
@@ -863,6 +887,7 @@ function render(){var ae=document.activeElement;if(ae&&ae.id&&ae.id.indexOf('tv_
  v.className=(S.anim?'anim ':'')+(S.dir||'');
  if(S.tab=='wallet')walletView(v);else if(S.tab=='top')topView(v);else if(S.tab=='dip')dipView(v);else if(S.tab=='tour')tourView(v);else if(S.tab=='profile')profile(v,w);
  else if(!w)noWs(v);else if(w.type=='cex'){if(S.tab=='signals')tvView(v,w);else if(w.ex=='dipfunded')dfHome(v);else cxHome(v,w)}else if(S.tab=='signals')signals(v,w);else home(v,w);
+ if(S.tab=='home'&&bfOn()&&!v.querySelector('.bfb')){var hh=v.querySelector('h3');if(hh)hh.insertAdjacentHTML('afterend',bfBan());else v.insertAdjacentHTML('afterbegin',bfBan())}   /* 553 */
  var k=0;v.querySelectorAll('.rise').forEach(function(e){e.style.animationDelay=(k++*60)+'ms'});
  if(S.anim){setTimeout(countUp,80)}
  v.insertAdjacentHTML('beforeend','<div class="endsp"></div>');
@@ -987,7 +1012,7 @@ function cxHome(v,w){var a=w.acc,ex=w.ex,m=cexMeta(ex);
  +'<div class="card glass rise" onclick="go(\'tour\')"><h2>'+esc(t('tour'))+'</h2><div class="s">'+esc(t('tour_sub'))+'</div><div class="deco">'+ic('trophy',36)+'</div></div></div>'
  +'<div class="card glass rise" onclick="cexTrades(\''+ex+'\')"><h2>'+esc(t('cx_trades'))+'</h2><div class="s">Futures · Spot</div><div class="deco">'+ic('clock',40)+'</div></div>'
  +dfAd()}
-function tourAd(){return'<div class="card glass rise" onclick="go(\'tour\')"><h2>'+esc(t('tour'))+'</h2><div class="s">'+esc(t('tour_sub'))+'</div><div class="deco">'+ic('trophy',40)+'</div></div>'}
+function tourAd(){if(bfOn())return bfBan();return'<div class="card glass rise" onclick="go(\'tour\')"><h2>'+esc(t('tour'))+'</h2><div class="s">'+esc(t('tour_sub'))+'</div><div class="deco">'+ic('trophy',40)+'</div></div>'}
 /* 338: Dip Funded reklamasi — har doim (oddiy Bosh, birja Bosh sahifasi, Birja bo'limi) */
 function dfAd(){return'<div class="card glass acc rise" onclick="openDf()"><h2>'+esc(t('df'))+'</h2><div class="s">'+esc(t('df_sub'))+'</div><div class="deco" style="opacity:1">'+dfLogo(52)+'</div></div>'}
 function cxSignals(v,w){var a=w.acc,ex=w.ex;if(!a){v.innerHTML='<div class="spk"><div class="sk"></div></div>';return}
@@ -1857,7 +1882,7 @@ var AD={k:0,tm:null};
 function adMount(){var c=document.getElementById('lwfsc');if(!c||!dw())return;var x=0;try{x=+localStorage.getItem('tc_adx')||0}catch(e){}
  var el=document.getElementById('lwad');if(Date.now()<x){if(el)el.remove();return}
  if(!el){el=document.createElement('div');el.id='lwad';c.appendChild(el);el.addEventListener('click',function(e){if(e.target.closest('.adx')){e.preventDefault();e.stopPropagation();try{localStorage.setItem('tc_adx',String(Date.now()+864e5))}catch(_){}el.remove();clearInterval(AD.tm);AD.tm=null}})}
- var draw=function(){var L=(S&&S.lang)||'uz',k=['df','dw'][AD.k%2];el.innerHTML=adCard(k,L)+'<span class="adx" title="✕">✕</span>';el.classList.remove('in');void el.offsetWidth;el.classList.add('in')};
+ var draw=function(){var L=(S&&S.lang)||'uz',k=(bfOn()?['df','df','dw']:['df','dw'])[AD.k%(bfOn()?3:2)];el.innerHTML=adCard(k,L)+'<span class="adx" title="✕">✕</span>';el.classList.remove('in');void el.offsetWidth;el.classList.add('in')};
  draw();if(!AD.tm)AD.tm=setInterval(function(){var e2=document.getElementById('lwad');if(!e2||document.hidden){if(!e2){clearInterval(AD.tm);AD.tm=null}return}AD.k++;draw()},25000)}
 function rlDraw(){var f=document.getElementById('lwfsb');if(!f)return;var r=document.getElementById('lwrail');if(!r){r=document.createElement('div');r.id='lwrail';f.appendChild(r);
   r.addEventListener('click',function(e){var x=e.target.closest('[data-rl]');if(x)rlClick(x.getAttribute('data-rl'))})}
@@ -4217,7 +4242,7 @@ function dfHome(v){var x=S.dfx,s=S.dfs;
  if(x.err){v.innerHTML='<div class="card glass rise" onclick="dfxLoad(1)"><h2>Dip Funded</h2><div class="s r">'+esc(t('df_unav'))+'</div><div class="deco" style="opacity:1">'+dfLogo(44)+'</div></div>'+tourAd();return}
  var L=x.accs||[];
  if(!L.length){v.innerHTML='<div class="empty glass rise">'+dfLogo(44)+'<div style="margin:10px 0 14px">'+esc(t('df_none'))+'</div><button class="btn p full" style="width:100%" onclick="openLink(S.dfbuy)">'+esc(t('df_buy'))+'</button></div>'+tourAd();return}
- var h='';
+ var h=bfBan();   /* 553 */
  if(L.length>1)h+='<div class="chips rise" style="margin-bottom:10px;flex-wrap:nowrap;overflow-x:auto">'+L.map(function(a){return'<span class="chip glass'+(a.id==x.cur?' on':'')+'" style="white-space:nowrap" onclick="dfSwitch('+a.id+')">'+(a.tour?PI.cup+' ':'')+'#'+a.id+' · $'+mn(+a.equity||0)+'</span>'}).join('')+'</div>';
  if(!s||s.id!=x.cur){if(!s)dfOneLoad();v.innerHTML=h+'<div class="spk"><div class="sk"></div></div><div class="spk"><div class="sk"></div></div>';return}
  var P=s.positions||[],up=0;P.forEach(function(p){up+=+p.upnl||0});var st=(S.cxst||{}).dipfunded;if(!st)cxStatLoad('dipfunded','ytd');var sy=st&&st.ytd;
