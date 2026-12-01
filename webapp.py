@@ -1396,6 +1396,83 @@ async def api_stocks(request):
     return web.json_response({"r": r}, headers={"Cache-Control": "private, max-age=300"})
 
 
+# 563: Delta Wear katalogi — reklama oynasi uchun. Manba: deltawear backend'ining ochiq /products ro'yxati
+# (whaleuzb/deltawear-webhook); 1 soat kesh. Ochilmasa — repodagi boshlang'ich katalog (rasmlari landing/dw_*.webp).
+_DW_API = os.getenv("DW_API", "https://perpetual-gentleness-production-2e17.up.railway.app").rstrip("/")
+_DW_SITE = "https://deltawear.co"
+# sayt rasmi -> (bizdagi nusxa, fon rangi): rasm butun ko'rinishi uchun (contain) fon rasm chetiga mos
+_DW_IMG = {"hoodie-1.jpg": ("dw_hd", "#fefefe"), "sweatshirt-1.jpg": ("dw_sw", "#c3c2c3"), "p2.png": ("dw_p2", "#b8b9bc"),
+           "p3.jpeg": ("dw_p3", "#b3afb0"), "p4.jpeg": ("dw_p4", "#a8a3a2"), "p8.jpeg": ("dw_p8", "#fefefe"),
+           "p9.jpeg": ("dw_p9", "#fefefe")}
+_DW_SEED = [
+    ("Delta Hoodie — Binary", "Yuvilgan qora xudi. Orqada DELTAWEAR ikkilik kodi.", "hoodie-1.jpg", 36.49, 459000, "New", "hoodie"),
+    ("Delta Sweatshirt — Yuvilgan", "Yuvilgan qora svitshot. Yengda Δ logo.", "sweatshirt-1.jpg", 31.49, 399000, "New", "sweatshirt"),
+    ("Buy the dip — Yuvilgan", "Orqada BITCOIN BUY THE DIP print.", "p2.png", 24.99, 299000, "Bitcoin Drop", "tshirt"),
+    ("Buy the dip — Oq", "Oq oversized tee. Ayollar uchun.", "p3.jpeg", 24.99, 299000, "Genesis", "tshirt"),
+    ("Buy the dip — Qora", "Qora oversized. Ayollar uchun.", "p4.jpeg", 24.99, 299000, "Core", "tshirt"),
+    ("Buy the dip — Oq", "Oq premium oversized.", "p8.jpeg", 24.99, 299000, "New", "tshirt"),
+    ("Buy the dip — Qora", "Qora premium oversized.", "p9.jpeg", 24.99, 299000, "Core", "tshirt"),
+]
+_DW_C: dict = {"at": 0.0, "r": None}
+
+
+def _dw_row(name, desc, img, usd, uzs, tag, cat, stock=1):
+    img = str(img or "").strip()
+    loc = _DW_IMG.get(img.rsplit("/", 1)[-1]) if img else None
+    if loc:
+        u, bg = "/l/" + loc[0] + ".webp", loc[1]
+    elif img.startswith("https://"):
+        u, bg = img, "#eeeeec"
+    elif img and re.fullmatch(r"[\w .()-]{1,80}\.(?:png|jpe?g|webp)", img, re.I):
+        u, bg = _DW_SITE + "/" + img.replace(" ", "%20"), "#eeeeec"
+    else:
+        return None
+    try:
+        usd, uzs = round(float(usd or 0), 2), int(uzs or 0)
+    except (TypeError, ValueError):
+        usd, uzs = 0.0, 0
+    return {"n": str(name or "")[:60], "d": str(desc or "")[:140], "img": u, "bg": bg, "usd": usd, "uzs": uzs,
+            "tag": str(tag or "")[:20], "cat": str(cat or "tshirt")[:20], "st": 1 if stock else 0}
+
+
+async def _dw_catalog():
+    if _DW_C["r"] is not None and time.time() - _DW_C["at"] < 3600:
+        return _DW_C["r"]
+    import aiohttp
+    out = []
+    try:
+        async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=10)) as cs:
+            async with cs.get(_DW_API + "/products") as r:
+                data = await r.json(content_type=None) if r.status == 200 else None
+        for p in data if isinstance(data, list) else []:
+            if not isinstance(p, dict) or not p.get("active", 1):
+                continue
+            if int(p.get("id") or 0) == 1 and p.get("name") == "DELTA limited — Oq":
+                continue  # saytda ham ko'rsatilmaydi
+            st = sum(int(p.get(k) or 0) for k in ("stock_m", "stock_l", "stock_xl", "stock_xxl"))
+            row = _dw_row(p.get("name"), p.get("description"), p.get("image_url"), p.get("price_usdt"),
+                          p.get("price_uzs"), p.get("tag"), p.get("category"), st)
+            if row:
+                out.append(row)
+        log.info("Delta Wear katalogi: %s ta mahsulot", len(out))
+    except Exception as e:
+        log.info("Delta Wear katalogi olinmadi: %s", e)
+    if not out:
+        out = [r for r in (_dw_row(*x) for x in _DW_SEED) if r]
+        _DW_C["at"] = time.time() - 3000  # zaxira — 10 daqiqadan keyin qayta urinadi
+    else:
+        _DW_C["at"] = time.time()
+    _DW_C["r"] = out
+    return out
+
+
+async def api_dwcat(request):
+    """563: Delta Wear mahsulotlari (reklama oynasi va reklama kartasi uchun)."""
+    r = await _dw_catalog()
+    return web.json_response({"r": [x for x in r if x["st"]] or r, "u": _DW_SITE},
+                             headers={"Cache-Control": "public, max-age=1800"})
+
+
 async def api_wlsearch(request):
     """439: watchlist qidiruvi — barcha USDT juftliklari (MEXC spot + fyuchers) ichidan: avval nom bilan boshlanadiganlar
     (hajm bo'yicha), keyin ichida bo'lganlari; ≤30 ta. [nom, narx, 24s %, faqat_fyuchers]."""
@@ -4725,6 +4802,7 @@ def routes() -> list:
         web.post("/api/app/wlsearch", api_wlsearch),
         web.post("/api/app/wllist", api_wllist),
         web.post("/api/app/stocks", api_stocks),
+        web.get("/api/app/dwcat", api_dwcat),
         web.post("/api/app/alerts", api_alerts),
         web.post("/api/app/wallalert", api_wallalert),
         web.post("/api/app/pro", api_pro),

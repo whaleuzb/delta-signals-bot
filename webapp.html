@@ -214,6 +214,8 @@ h3 small{font-size:12px;color:var(--mut);font-weight:600}
 #adm .amm{position:relative;aspect-ratio:2/1;border-radius:12px;overflow:hidden;background:#0c0d0e;display:flex;align-items:center;justify-content:center}#adm .amm img{width:100%;height:100%;object-fit:cover;display:block}
 #adm .amm.g1{background:radial-gradient(90% 90% at 15% 100%,rgba(194,242,58,.35),transparent 60%),radial-gradient(80% 80% at 100% 0,rgba(46,211,183,.3),transparent 60%),#0f1112}
 #adm .amm.g2{background:radial-gradient(90% 90% at 10% 0,rgba(232,236,223,.18),transparent 60%),radial-gradient(80% 80% at 100% 100%,rgba(120,120,130,.25),transparent 60%),#101113}
+#adm .amm.fit img{object-fit:contain}#adm .amm .amtg{position:absolute;left:12px;top:12px;z-index:1;font:800 11px/1 sans-serif;padding:6px 9px;border-radius:7px;background:#111;color:#fff;letter-spacing:.02em}
+#adm .amm .ambr{position:absolute;right:12px;bottom:12px;z-index:1;font:900 12px/1 sans-serif;letter-spacing:.12em;padding:6px 9px;border-radius:7px;background:rgba(17,17,17,.82);color:#f1f3ec}
 #adm .amm .aml{display:flex;align-items:center;gap:14px;font:900 40px/1 sans-serif;letter-spacing:-.03em;color:#f1f3ec}
 #adm .amx{position:absolute;right:-10px;top:-10px;z-index:3;width:32px;height:32px;border-radius:50%;background:#26282c;border:1px solid rgba(232,236,223,.2);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:15px}
 #adm .amt{font-size:26px;font-weight:800;letter-spacing:-.01em;margin:18px 14px 8px;line-height:1.15;color:#f1f3ec}#adm .amd{font-size:15px;line-height:1.6;opacity:.82;margin:0 14px 18px}
@@ -775,6 +777,10 @@ function bfBan(){if(!bfOn())return'';var L=['uz','ru','en'].indexOf((typeof S!='
 setInterval(function(){var a=document.querySelectorAll('[data-bfcd]');if(!a.length)return;var v=bfLeft();for(var i=0;i<a.length;i++)a[i].textContent=v;if(!bfOn())for(var j=0;j<a.length;j++){var b=a[j].closest('.bfb');if(b)b.remove()}},30000);
 /* 562: katta reklama oynasi — kampaniyalar: bf (aksiya vaqtida), df, dw, pro (Pro bo'lmaganlarga); tasodifiy (og'irlik bilan);
    ilova ochilgandan 45 s keyin, kompyuterda 6 soatda / telefonda 12 soatda ≤1 marta, boshqa oyna ochiq bo'lsa — yo'q, desk tablari orasida bitta */
+/* 563: Delta Wear katalogi (/api/app/dwcat — deltawear backend'idan, 1 soat kesh): reklama oynasi tasodifiy mahsulotni ko'rsatadi */
+var DWC=null;function dwCat(){if(DWC)return;DWC=[];try{fetch('/api/app/dwcat').then(function(r){return r.json()}).then(function(j){if(j&&j.r&&j.r.length)DWC=j.r}).catch(function(){})}catch(e){}}
+function dwPick(){return DWC&&DWC.length?DWC[Math.floor(Math.random()*DWC.length)]:null}
+setTimeout(dwCat,8000);
 function admList(){var L=['uz','ru','en'].indexOf((typeof S!='undefined'&&S.lang)||'uz');L=L<0?0:L;var A=[],pk=function(a){return a[L]};
  if(bfOn())A.push({k:'bf',w:3,img:'/l/ad_bf.webp',t:pk(['Black Friday 1+1 — Dip Funded','Black Friday 1+1 — Dip Funded','Black Friday 1+1 — Dip Funded']),
   d:pk(['Bitta challenge oling — ikkinchisi sovg\'a: o\'sha dastur, hajm va bozor. Promo-kod kerak emas, ikkinchi hisob to\'lovdan so\'ng avtomatik ochiladi. 04.12 00:00 gacha (Toshkent).','Купите челлендж — второй в подарок: та же программа, размер и рынок. Без промокода, второй счёт откроется сразу после оплаты. До 04.12 00:00 (Ташкент).','Buy a challenge, get the second one free: same program, size and market. No promo code, the second account opens right after payment. Until 04.12 00:00 (Tashkent).']),
@@ -784,8 +790,15 @@ function admList(){var L=['uz','ru','en'].indexOf((typeof S!='undefined'&&S.lang
   d:pk(['Dip Funded — prop-hisob oling, challenge\'dan o\'ting va foydaning katta qismini oling. Kripto va US Stocks.','Dip Funded — получите проп-счёт, пройдите челлендж и забирайте большую часть прибыли. Крипто и US Stocks.','Dip Funded — get a prop account, pass the challenge and keep most of the profit. Crypto and US Stocks.']),
   c:[[pk(['Hozir','Сейчас','Now']),pk(['O\'z pulingiz','Свои деньги','Your own money']),0],[pk(['Tavsiya','Рекомендуем','Recommended']),pk(['Prop-hisob','Проп-счёт','Prop account']),1]],
   b:pk(['Hisob olish','Получить счёт','Get funded']),go:function(){adGo('df')}});
- A.push({k:'dw',w:1,g:'g2',logo:'dw',t:pk(['Delta Wear — treyderlar uchun kiyim','Delta Wear — одежда для трейдеров','Delta Wear — clothing for traders']),
-  d:pk(['Kripto uslubidagi kiyim brendi: futbolka, xudi va aksessuarlar.','Бренд одежды в крипто-стиле: футболки, худи и аксессуары.','Crypto-style clothing brand: tees, hoodies and accessories.']),b:pk(['Do\'konga o\'tish','В магазин','Visit the shop']),go:function(){adGo('dw')}});
+ var dp=dwPick();
+ if(dp){var cn={tshirt:['Futbolka','Футболка','T-shirt'],hoodie:['Xudi','Худи','Hoodie'],sweatshirt:['Svitshot','Свитшот','Sweatshirt']}[dp.cat],
+   sm=dp.uzs?String(dp.uzs).replace(/\B(?=(\d{3})+(?!\d))/g,' ')+pk([' so\'m',' сум',' UZS']):'';
+  A.push({k:'dw',w:2,img:dp.img,bg:dp.bg,fit:1,tag:dp.tag,t:(/^delta/i.test(dp.n)?'':'Delta Wear — ')+dp.n,
+   d:pk([(dp.d?dp.d+' ':'')+'Treyderlar uchun kripto uslubidagi kiyim, M — XXL o\'lchamlar.','Одежда в крипто-стиле для трейдеров'+(cn?' — '+cn[1].toLowerCase():'')+', размеры M — XXL.','Crypto-style clothing for traders'+(cn?' — '+cn[2].toLowerCase():'')+', sizes M — XXL.']),
+   c:[[pk(['Narxi','Цена','Price']),(dp.usd?'$'+dp.usd:'')+(sm?(dp.usd?' · ':'')+sm:''),2],[pk(['To\'lov','Оплата','Payment']),pk(['Karta yoki USDT','Карта или USDT','Card or USDT']),2]],
+   b:pk(['Sotib olish','Купить','Buy now']),go:function(){adGo('dw')}})}
+ else A.push({k:'dw',w:1,g:'g2',logo:'dw',t:pk(['Delta Wear — treyderlar uchun kiyim','Delta Wear — одежда для трейдеров','Delta Wear — clothing for traders']),
+  d:pk(['Kripto uslubidagi kiyim brendi: futbolka, xudi va svitshotlar.','Бренд одежды в крипто-стиле: футболки, худи и свитшоты.','Crypto-style clothing brand: tees, hoodies and sweatshirts.']),b:pk(['Do\'konga o\'tish','В магазин','Visit the shop']),go:function(){adGo('dw')}});
  if(!(typeof isPro=='function'&&isPro()))A.push({k:'pro',w:2,img:'/l/ad_pro.webp',t:pk(['Order flow — Pro bilan to\'liq','Ордер-флоу — полностью с Pro','Order flow — all of it with Pro']),
   d:pk(['Cheksiz indikatorlar, 1 yillik DOM tarixi, avto tahlil va avto aysberglar, botga signallar. Bir martalik to\'lov — avtomatik yechilmaydi.','Безлимит индикаторов, история DOM за год, автоанализ и автоайсберги, сигналы в бот. Разовый платёж — без автосписаний.','Unlimited indicators, 1-year DOM history, auto analysis and icebergs, bot signals. One-time payment, no auto-renewal.']),
   c:[[pk(['Hozirgi tarif','Текущий план','Current plan']),pk(['Bepul','Бесплатный','Free']),0],[pk(['Tavsiya','Рекомендуем','Recommended']),'Pro',1,'−37%']],
@@ -794,9 +807,9 @@ function admList(){var L=['uz','ru','en'].indexOf((typeof S!='undefined'&&S.lang
 function admShow(force){var A=admList();if(!A.length)return;var tot=A.reduce(function(a,x){return a+x.w},0),r=Math.random()*tot,a=A[0];for(var i=0;i<A.length;i++){r-=A[i].w;if(r<=0){a=A[i];break}}
  var o=document.getElementById('adm');if(o)o.remove();o=document.createElement('div');o.id='adm';
  var lg=a.logo=='df'?(typeof dfLogo=='function'?dfLogo(54):'')+'<span>Dip Funded</span>':a.logo=='dw'?'<span style="font-size:58px">Δ</span><span>Delta Wear</span>':'';
- o.innerHTML='<div class="amb"><span class="amx" data-a="x">✕</span><div class="amm'+(a.g?' '+a.g:'')+'">'+(a.img?'<img src="'+a.img+'" alt="">':'<div class="aml">'+lg+'</div>')+'</div>'
+ o.innerHTML='<div class="amb"><span class="amx" data-a="x">✕</span><div class="amm'+(a.g?' '+a.g:'')+(a.fit?' fit':'')+'"'+(a.bg?' style="background:'+esc(a.bg)+'"':'')+'>'+(a.tag?'<span class="amtg">'+esc(a.tag)+'</span>':'')+(a.fit?'<span class="ambr">Δ DELTA WEAR</span>':'')+(a.img?'<img src="'+esc(a.img)+'" alt=""'+(a.fit?' onerror="this.remove()"':'')+'>':'<div class="aml">'+lg+'</div>')+'</div>'
   +'<div class="amt">'+esc(a.t)+'</div><div class="amd">'+esc(a.d)+'</div>'
-  +(a.c?'<div class="amc">'+a.c.map(function(c){return'<div class="'+(c[2]?'on':'')+'"><small>'+esc(c[0])+'</small><b>'+esc(c[1])+'</b>'+(c[3]?'<em>'+esc(c[3])+'</em>':'')+'<i>'+(c[2]?'✓':'✕')+'</i></div>'}).join('')+'</div>':'')
+  +(a.c?'<div class="amc">'+a.c.map(function(c){return'<div class="'+(c[2]===1?'on':'')+'"><small>'+esc(c[0])+'</small><b>'+esc(c[1])+'</b>'+(c[3]?'<em>'+esc(c[3])+'</em>':'')+(c[2]===2?'':'<i>'+(c[2]?'✓':'✕')+'</i>')+'</div>'}).join('')+'</div>':'')
   +'<button class="amg'+(a.cls?' '+a.cls:'')+'" data-a="go">'+esc(a.b)+'</button>'+(a.k=='pro'?'':'<div class="amf">'+esc(['Hamkor reklamasi','Партнёрская реклама','Partner offer'][Math.max(0,['uz','ru','en'].indexOf(S.lang))])+'</div>')+'</div>';
  o.addEventListener('click',function(e){var b=e.target.closest('[data-a]');if(e.target===o||(b&&b.getAttribute('data-a')=='x')){o.remove();return}if(b&&b.getAttribute('data-a')=='go'){o.remove();try{a.go()}catch(_){}}});
  document.body.appendChild(o)}
@@ -804,9 +817,9 @@ function admMaybe(){try{if(document.hidden||document.getElementById('adm')||docu
   var gap=(typeof dw=='function'&&dw()?6:12)*3600000,l=+localStorage.getItem('tc_adm')||0;if(Date.now()-l<gap)return;localStorage.setItem('tc_adm',String(Date.now()));admShow()}catch(e){}}
 setTimeout(admMaybe,45000);setInterval(admMaybe,600000);
 function adCard(k,L,cls){if(k=='df'&&bfOn()){var bt=BF.t[L]||BF.t.uz;return'<a class="adc df bf'+(cls?' '+cls:'')+'" data-ad="df" onclick="bfGo();return false" href="'+BF.u+'"><span class="adl">'+(typeof dfLogo=='function'?dfLogo(26):'')+'</span><span><b>'+esc(bt[0])+'</b><small>'+esc(bt[1])+'</small></span><em>'+esc(bt[2])+' ›</em></a>'}
- var a=ADS[k],t=a.t[L]||a.t.uz,lg=k=='df'?(typeof dfLogo=='function'?dfLogo(26):''):'<span>Δ</span>';
+ var a=ADS[k],t=a.t[L]||a.t.uz,dp=k=='dw'&&dwPick();if(dp)t=[t[0],dp.n+(dp.usd?' — $'+dp.usd:''),t[2]];var lg=k=='df'?(typeof dfLogo=='function'?dfLogo(26):''):'<span>Δ</span>';
  return'<a class="adc '+k+(cls?' '+cls:'')+'" data-ad="'+k+'" onclick="adGo(\''+k+'\');return false" href="'+a.u+'"><span class="adl">'+lg+'</span><span><b>'+esc(t[0])+'</b><small>'+esc(t[1])+'</small></span><em>'+esc(t[2])+' ›</em></a>'}
-function adGo(k){var u=(k=='df'&&typeof S!='undefined'&&S.df)||(ADS[k]&&ADS[k].u);if(!u)return;try{if(typeof extOpen=='function'){extOpen(u);return}}catch(e){}try{if(typeof openLink=='function'){openLink(u);return}}catch(e){}window.open(u,'_blank')}
+function adGo(k){var u=(k=='df'&&typeof S!='undefined'&&S.df)||(ADS[k]&&ADS[k].u);if(k=='dw')u+='/#catalog-browse';if(!u)return;try{if(typeof extOpen=='function'){extOpen(u);return}}catch(e){}try{if(typeof openLink=='function'){openLink(u);return}}catch(e){}window.open(u,'_blank')}
 function deskLogin(){var L=S.lang||'uz';try{var sl=localStorage.getItem('tc_lang');if(sl&&T[sl])L=sl}catch(e){}var TX={uz:['Kompyuter uchun ilova','Kirish uchun Telegram\'da botni oching va «Start» tugmasini bosing.','Telegram orqali kirish','Telegram\'da tasdiqlanishini kutyapmiz…','Havola ochilmadimi? Uni nusxalab Telegram\'da oching:'],
   ru:['Приложение для компьютера','Чтобы войти, откройте бота в Telegram и нажмите «Start».','Войти через Telegram','Ждём подтверждения в Telegram…','Ссылка не открылась? Скопируйте её и откройте в Telegram:'],
   en:['Desktop app','To sign in, open the bot in Telegram and press “Start”.','Sign in with Telegram','Waiting for confirmation in Telegram…','Link did not open? Copy it and open in Telegram:']}[L]||[];
