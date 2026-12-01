@@ -211,6 +211,97 @@ async def _oai_walls(sym: str) -> list:
     return [((g + .5) * gs, x, "bid" if (g + .5) * gs < mid else "ask") for g, x in W]
 
 
+def _book_walls(snap, st: float) -> list:
+    ts, b0, v, mid = snap
+    gs = _nice(mid * 0.001)
+    G: dict = {}
+    for i, x in enumerate(v):
+        if x:
+            p_ = (b0 + i + .5) * st
+            if abs(p_ - mid) <= mid * 0.05:
+                g = int(p_ // gs)
+                G[g] = G.get(g, 0.0) + x
+    if not G:
+        return []
+    mean = sum(G.values()) / len(G)
+    return [((g + .5) * gs, x, "bid" if (g + .5) * gs < mid else "ask") for g, x in G.items() if x >= 5 * mean]
+
+
+def _oai_book(sym: str) -> tuple:
+    """548: (spoof, nomutanosiblik): ~10 daqiqa oldingi devor hozir yo'q va narx unga yaqinlashgan — spoof;
+    bid/ask USD nisbati joriy narxdan ±0.5% ichida. DOM yozuvi bo'lmasa — ([], None)."""
+    h = _HM.get(sym)
+    if not h or len(h["S"]) < 3:
+        return [], None
+    st = h["step"]
+    now_s, old_s = h["S"][-1], h["S"][-min(11, len(h["S"]))]
+    mid = now_s[3]
+    gs = _nice(mid * 0.001)
+    nw = _book_walls(now_s, st)
+    sp = []
+    for p_, x, sd in _book_walls(old_s, st):
+        if not any(abs(q - p_) <= gs * 1.01 and sd2 == sd for q, _x, sd2 in nw) and abs(mid - p_) < abs(old_s[3] - p_):
+            sp.append((p_, sd))
+    ts, b0, v, _m = now_s
+    bid = ask = 0.0
+    for i, x in enumerate(v):
+        if x:
+            p_ = (b0 + i + .5) * st
+            if mid * 0.995 <= p_ < mid:
+                bid += x
+            elif mid < p_ <= mid * 1.005:
+                ask += x
+    return sp, (bid / ask if ask > 0 and bid > 0 else None)
+
+
+_HTF_C: dict = {}
+
+
+async def _htf_bias(sym: str, tf: str) -> str:
+    import oflowai
+    hit = _HTF_C.get((sym, tf))
+    if hit and time.time() - hit[0] < 300:
+        return hit[1]
+    tms = _TF_MS[tf]
+    now = int(time.time() * 1000)
+    bk = await _sub_klines(sym, tf, now - now % tms - 59 * tms, now)
+    b = oflowai.bias([(c.open_ms, c.open, c.high, c.low, c.close, c.volume, getattr(c, "tb", c.volume / 2)) for c in bk])
+    _HTF_C[(sym, tf)] = (time.time(), b)
+    if len(_HTF_C) > 400:
+        _HTF_C.clear()
+    return b
+
+
+# 548: statistika (oxirgi 30 kun yopilgan setup'lar) — TF bo'yicha va zona turi bo'yicha; og'irlik ko'paytuvchilari
+_OAI_ST: dict = {"at": 0.0, "tf": {}, "k": {}, "w": {}}
+
+
+async def oai_stats(fresh: bool = False) -> dict:
+    if not fresh and time.time() - _OAI_ST["at"] < 1800:
+        return _OAI_ST
+    try:
+        rows = await db.oai_track_closed(int(time.time() * 1000) - 30 * 86_400_000)
+    except Exception:
+        log.info("oai statistika", exc_info=True)
+        return _OAI_ST
+    agg = lambda L: {"n": len(L), "wr": round(100 * sum(1 for x in L if (x["r"] or 0) > 0) / len(L)), "ar": round(sum(x["r"] or 0 for x in L) / len(L), 2)} if L else None
+    T: dict = {}
+    K: dict = {}
+    for x in rows:
+        T.setdefault(x["tf"], []).append(x)
+        for k in filter(None, (x["kinds"] or "").split(",")):
+            K.setdefault(k, []).append(x)
+    allwr = (sum(1 for x in rows if (x["r"] or 0) > 0) / len(rows)) if rows else 0
+    W = {}
+    for k, L in K.items():
+        if len(L) >= 20 and allwr > 0:
+            wr = sum(1 for x in L if (x["r"] or 0) > 0) / len(L)
+            W[k] = round(min(1.5, max(0.6, wr / allwr)), 2)
+    _OAI_ST.update(at=time.time(), tf={t: agg(L) for t, L in T.items()}, k={k: agg(L) for k, L in K.items()}, w=W,
+                   all=agg(rows))
+    return _OAI_ST
+
+
 async def oai_run(sym: str, tf: str) -> dict:
     import oflowai
     tf = _oai_tf(tf)
@@ -240,11 +331,42 @@ async def oai_run(sym: str, tf: str) -> dict:
             _z, step = oflowai.zones(bars, subs, walls, eva)
             atr = oflowai._atr(bars[:-1]) or bars[-1][4] * 0.003
             Z = Z + oflowai.clusters(bars, [m for m in mins if m[0] >= bars[0][0]], fst, subs, step, bars[-1][4], atr)
-            stp = oflowai.setups(bars, Z, eva)
+            ST = await oai_stats()
+            stp = oflowai.setups(bars, Z, eva, ST.get("w"))
+            # 548: kontekst — OI, L/S, funding, likvidatsiyalar, katta TF, spoof, book nomutanosibligi
+            ctx: dict = {}
+            for kd in ("oi", "ls", "fund", "liq"):
+                try:
+                    ctx[kd] = await _of_get(kd, sym, tf) or []
+                except Exception:
+                    ctx[kd] = []
+            hb = {}
+            for ht in oflowai.htf_list(tf):
+                try:
+                    hb[ht] = await _htf_bias(sym, ht)
+                except Exception:
+                    pass
+            ctx["htf"] = hb
+            ctx["spoof"], ctx["imb"] = _oai_book(sym)
+            stp = oflowai.apply_ctx(stp, bars, ctx)
+            for x in stp:
+                x["stat"] = ST.get("tf", {}).get(tf)
             lv = oflowai.live(bars, ev)
+            lv["htf"] = hb
+            lv["fund"] = ctx["fund"][-1][1] if ctx["fund"] else None
+            lv["ls"] = ctx["ls"][-1][1] if ctx["ls"] else None
+            if ctx["oi"] and len(ctx["oi"]) >= 4 and ctx["oi"][-4][1]:
+                lv["oi"] = round((ctx["oi"][-1][1] / ctx["oi"][-4][1] - 1) * 100, 2)
+            for x in stp:
+                if x["st"] == "go":
+                    try:
+                        await db.oai_track_add(sym, tf, x, bars[-1][0], tms)
+                    except Exception:
+                        log.info("oai_track yozilmadi", exc_info=True)
         except Exception:
             log.info("Avto tahlil setup (%s %s)", sym, tf, exc_info=True)
-    res = {"tf": tf, "sig": sig, "zones": Z, "setups": stp, "live": lv, "bias": oflowai.bias(bars), "px": bars[-1][4] if bars else None}
+    res = {"tf": tf, "sig": sig, "zones": Z, "setups": stp, "live": lv, "bias": oflowai.bias(bars), "px": bars[-1][4] if bars else None,
+           "stat": (_OAI_ST.get("tf") or {}).get(tf)}
     _OAI_C[key] = (time.time(), res)
     if len(_OAI_C) > 200:
         for k in sorted(_OAI_C, key=lambda k: _OAI_C[k][0])[:50]:
@@ -365,6 +487,55 @@ async def oai_loop(_app=None):
                         await db.oai_sub_last(uid, sym, json.dumps(last))
             except Exception:
                 log.info("Avto tahlil signallari", exc_info=True)
+            await asyncio.sleep(300)
+    asyncio.get_running_loop().create_task(run())
+
+
+_TRACK_SYMS = ("BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT", "DOGEUSDT")
+
+
+async def oai_track_loop(_app=None):
+    """548: har 5 daqiqada — asosiy coinlar + obunalar + oxirgi so'ralganlar uchun 15m/1h/4h avto tahlil (tasdiqlangan
+    setup'lar oai_track'ga yoziladi); ochiq setup'lar natijasi (SL / TP1 / muddat) tekshiriladi; statistika yangilanadi."""
+    import oflowai
+
+    async def run():
+        await asyncio.sleep(180)
+        while True:
+            try:
+                syms = list(_TRACK_SYMS)
+                try:
+                    syms += [r_["sym"] for r_ in await db.oai_subs_all()]
+                except Exception:
+                    pass
+                syms += [k[0] for k in list(_OAI_C)]
+                seen = []
+                for sy in syms:
+                    if sy not in seen:
+                        seen.append(sy)
+                for sy in seen[:20]:
+                    for tf in OAI_MTF:
+                        try:
+                            await oai_run(sy, tf)
+                        except Exception:
+                            log.info("oai_track run %s %s", sy, tf, exc_info=True)
+                        await asyncio.sleep(0.5)
+                now = int(time.time() * 1000)
+                for row in await db.oai_track_open():
+                    try:
+                        tms = _TF_MS[row["tf"]]
+                        bk = await _sub_klines(row["sym"], row["tf"], row["t0"], now)
+                        bars = [(c.open_ms, c.open, c.high, c.low, c.close, c.volume, 0.0) for c in bk]
+                        res = oflowai.track_eval(row, bars)
+                        if res is None and now - row["t0"] > 60 * tms:
+                            res = ("exp", 0.0, now)
+                        if res:
+                            await db.oai_track_close(row["id"], res[0], res[1], res[2])
+                    except Exception:
+                        log.info("oai_track baho %s", row.get("id"), exc_info=True)
+                await oai_stats(fresh=True)
+            except Exception:
+                log.info("oai_track_loop", exc_info=True)
             await asyncio.sleep(300)
     asyncio.get_running_loop().create_task(run())
 
@@ -1146,14 +1317,23 @@ async def api_orderflow(request):
     period = _OF_P.get(str(body.get("tf") or ""), "1h")
     if kind not in ("oi", "ls", "fund", "depth", "liq") or not re.fullmatch(r"[A-Z0-9]{2,20}USDT", sym):
         raise web.HTTPBadRequest()
+    d = await _of_get(kind, sym, str(body.get("tf") or "1h"))
+    if d is None:
+        return web.json_response({"d": [], "err": 1}, headers=NO_CACHE)
+    return web.json_response({"d": d}, headers=NO_CACHE)
+
+
+async def _of_get(kind: str, sym: str, tf: str):
+    """548: OI / L-S / funding / depth / likvidatsiya — 60 s (depth 15 s) kesh bilan; avto tahlil ham ishlatadi. Xato → None."""
+    period = _OF_P.get(tf, "1h")
     key = (kind, sym, period if kind not in ("fund", "depth") else "")
     hit = _OF_C.get(key)
     if hit and time.monotonic() - hit[0] < (15 if kind == "depth" else 60):
-        return web.json_response({"d": hit[1]}, headers=NO_CACHE)
+        return hit[1]
     url = os.getenv("CEX_RELAY_URL", "").rstrip("/")
     try:
         if kind == "liq":
-            d = await _liq_hist(sym, str(body.get("tf") or "1h"))
+            d = await _liq_hist(sym, tf)
         elif kind == "depth":                     # 512: Order Book indikatori ham keng book'dan
             d = await _depth_fetch(sym, 0.0, mid=sym not in _HM_ALWAYS)
         elif url:
@@ -1170,11 +1350,11 @@ async def api_orderflow(request):
         log.info("Orderflow olinmadi (%s %s): %s", kind, sym, type(e).__name__)
         d = None
     if d is None:
-        return web.json_response({"d": [], "err": 1}, headers=NO_CACHE)
+        return None
     if len(_OF_C) > 500:
         _OF_C.clear()
     _OF_C[key] = (time.monotonic(), d)
-    return web.json_response({"d": d}, headers=NO_CACHE)
+    return d
 
 
 # ===== 493: Footprint va likvidlik heatmap'i =====

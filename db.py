@@ -836,6 +836,27 @@ CREATE TABLE IF NOT EXISTS oai_subs (
     at      TIMESTAMPTZ NOT NULL DEFAULT now(),
     PRIMARY KEY (user_id, sym)
 );
+-- 548: avto tahlil setup'lari natijasi (statistika va og'irliklarni moslash uchun)
+CREATE TABLE IF NOT EXISTS oai_track (
+    id     BIGSERIAL PRIMARY KEY,
+    sym    TEXT NOT NULL,
+    tf     TEXT NOT NULL,
+    side   TEXT NOT NULL,
+    lo     DOUBLE PRECISION NOT NULL,
+    hi     DOUBLE PRECISION NOT NULL,
+    e      DOUBLE PRECISION NOT NULL,
+    sl     DOUBLE PRECISION NOT NULL,
+    tp1    DOUBLE PRECISION NOT NULL,
+    kinds  TEXT NOT NULL DEFAULT '',
+    ctx    TEXT NOT NULL DEFAULT '',
+    score  REAL NOT NULL DEFAULT 0,
+    t0     BIGINT NOT NULL,
+    st     TEXT NOT NULL DEFAULT 'open',
+    t1     BIGINT,
+    r      REAL
+);
+CREATE INDEX IF NOT EXISTS oai_track_open ON oai_track (st, sym, tf);
+CREATE INDEX IF NOT EXISTS oai_track_t0 ON oai_track (t0);
 -- 538: USDT hisob-fakturalari — noyob summa (narx + 0.0001..0.0999), tx hash tekshiruvdan keyin yoziladi
 CREATE TABLE IF NOT EXISTS usdt_invoices (
     id       SERIAL PRIMARY KEY,
@@ -3715,3 +3736,35 @@ async def chain_by_tx(tx: str) -> list:
 async def chain_set(ref: str, status: str, iid) -> None:
     async with pool().acquire() as c:
         await c.execute("UPDATE chain_payments SET status=$2, invoice_id=$3 WHERE ref=$1", ref, status, iid)
+
+
+
+# ===== 548: avto tahlil setup natijalari =====
+async def oai_track_add(sym: str, tf: str, s: dict, t0: int, tfms: int) -> bool:
+    """Tasdiqlangan (go) setup'ni yozadi — shu zonada (±yarim kenglik) ochiq yoki oxirgi 6 shamda yozilgani bo'lsa, yozmaydi."""
+    w = max((s["hi"] - s["lo"]) / 2, 1e-12)
+    async with pool().acquire() as c:
+        ex = await c.fetchval("SELECT 1 FROM oai_track WHERE sym=$1 AND tf=$2 AND side=$3 AND abs(lo-$4) <= $5 "
+                              "AND (st='open' OR t0 >= $6) LIMIT 1", sym, tf, s["side"], s["lo"], w, t0 - 6 * tfms)
+        if ex:
+            return False
+        await c.execute("INSERT INTO oai_track (sym, tf, side, lo, hi, e, sl, tp1, kinds, ctx, score, t0) "
+                        "VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)",
+                        sym, tf, s["side"], s["lo"], s["hi"], s["e"], s["sl"], s["tp"][0], ",".join(s.get("why") or []),
+                        ",".join(a[0] for a in s.get("ctx") or []), float(s["score"]), t0)
+    return True
+
+
+async def oai_track_open() -> list:
+    async with pool().acquire() as c:
+        return [dict(r) for r in await c.fetch("SELECT * FROM oai_track WHERE st='open' ORDER BY t0 LIMIT 500")]
+
+
+async def oai_track_close(tid: int, st: str, r: float, t1: int) -> None:
+    async with pool().acquire() as c:
+        await c.execute("UPDATE oai_track SET st=$2, r=$3, t1=$4 WHERE id=$1", tid, st, r, t1)
+
+
+async def oai_track_closed(since_ms: int) -> list:
+    async with pool().acquire() as c:
+        return [dict(r) for r in await c.fetch("SELECT sym, tf, side, kinds, ctx, st, r FROM oai_track WHERE st<>'open' AND t0 >= $1", since_ms)]

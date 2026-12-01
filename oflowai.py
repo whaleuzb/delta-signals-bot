@@ -390,7 +390,7 @@ def live(bars: list, ev: list) -> dict:
             "ib": sum(1 for e in rec if e["k"] == "ice" and e.get("sd") == "bid"), "ia": sum(1 for e in rec if e["k"] == "ice" and e.get("sd") == "ask")}
 
 
-def setups(bars: list, Z: list, ev: list) -> list:
+def setups(bars: list, Z: list, ev: list, wmul: dict | None = None) -> list:
     """Oldinga qaraydigan savdo rejalari: joriy narxga yaqin (≤3 ATR) zonalar birlashtiriladi (konfluensiya), har biri —
     LONG (narx ostida) yoki SHORT (ustida): kirish (zona cheti yoki joriy narx), SL (zonadan 0.3 ATR tashqari), TP1/TP2
     (keyingi qarama-qarshi zonalar, yo'q bo'lsa 2R/3R). Holat: wait — narx zonagacha kelmagan; zone — narx zonada,
@@ -435,7 +435,7 @@ def setups(bars: list, Z: list, ev: list) -> list:
         side = g["s"]
         comp = g["z"]
         ks = sorted({z["k"] for z in comp})
-        sc = sum(ZW.get(k, 1) for k in ks)
+        sc = sum(ZW.get(k, 1) * (wmul or {}).get(k, 1.0) for k in ks)      # 548: statistikadan moslashgan og'irlik
         if sc < 2.0:
             continue
         inside = lo - 0.15 * atr <= px <= hi + 0.15 * atr
@@ -499,3 +499,99 @@ def ice_active(ev: list, bars: list) -> list:
         if ok:
             out.append(e)
     return out
+
+
+
+# ===== 548: kontekst filtrlari — OI, funding, long/short, likvidatsiyalar, katta TF, spoofing, book nomutanosibligi,
+# delta charchashi. Har biri setup balliga +/− qo'shadi (ctx ro'yxatida sababi bilan); ball < 2 yoki katta TF qarshi va
+# ball < 4 bo'lsa — setup tashlanadi. =====
+def apply_ctx(stp: list, bars: list, ctx: dict) -> list:
+    if not stp or len(bars) < 6:
+        return stp
+    out = []
+    oi, ls, fu, lq = ctx.get("oi") or [], ctx.get("ls") or [], ctx.get("fund") or [], ctx.get("liq") or []
+    H = ctx.get("htf") or {}
+    for s in stp:
+        side = 1 if s["side"] == "long" else -1
+        adj: list = []
+        # OI: zonaga yaqinlashish (oxirgi 3 sham) davomida OI kamaysa — pozitsiyalar yopilmoqda (qaytish ehtimoli),
+        # o'ssa — teskari pozitsiyalar yig'ilmoqda (zona yorilishi xavfi)
+        if len(oi) >= 4:
+            pc = bars[-1][4] - bars[-4][4]
+            o0, o1 = oi[-4][1], oi[-1][1]
+            ch = (o1 - o0) / o0 if o0 else 0.0
+            if pc * side < 0:
+                if ch <= -0.005:
+                    adj.append(["oi_flush", 1.0])
+                elif ch >= 0.01:
+                    adj.append(["oi_build", -1.0])
+        # olomon: funding va long/short nisbati — olomonga qarshi tomonga bonus
+        f = fu[-1][1] if fu else None
+        r = ls[-1][1] if ls else None
+        crl = (f is not None and f >= 0.03) or (r is not None and r >= 2.2)
+        crs = (f is not None and f <= -0.01) or (r is not None and r <= 0.8)
+        if crl:
+            adj.append(["crowd_long", -1.0 if side == 1 else 1.0])
+        elif crs:
+            adj.append(["crowd_short", 1.0 if side == 1 else -1.0])
+        # likvidatsiya to'lqini — zona tomonidagilar «tozalangan» bo'lsa, qaytish ehtimoli
+        if len(lq) >= 12:
+            col = 1 if side == 1 else 2
+            hist = sorted(x[col] for x in lq[-60:-2])
+            med = hist[len(hist) // 2] if hist else 0.0
+            rec = sum(x[col] for x in lq[-2:])
+            if rec > 0 and rec >= 3 * max(med, 1.0):
+                adj.append(["liq_flush", 1.0])
+        # katta taymfreym yo'nalishi
+        want = "bull" if side == 1 else "bear"
+        bad = "bear" if side == 1 else "bull"
+        ag = sum(1 for b in H.values() if b == want)
+        ad = sum(1 for b in H.values() if b == bad)
+        if ag and not ad:
+            adj.append(["htf_with", 1.0])
+        elif ad and not ag:
+            adj.append(["htf_against", -1.0])
+        # spoofing: zonadagi devor narx yaqinlashganda yo'qolgan
+        for p, sd in ctx.get("spoof") or []:
+            if s["lo"] - (s["hi"] - s["lo"]) <= p <= s["hi"] + (s["hi"] - s["lo"]) and sd == ("bid" if side == 1 else "ask"):
+                adj.append(["spoof", -1.5])
+                break
+        # order book nomutanosibligi (narxdan ±0.5%)
+        im = ctx.get("imb")
+        if im:
+            if (side == 1 and im >= 1.5) or (side == -1 and im <= 1 / 1.5):
+                adj.append(["imb", 0.5])
+            elif (side == 1 and im <= 1 / 1.5) or (side == -1 and im >= 1.5):
+                adj.append(["imb_neg", -0.5])
+        # delta charchashi: zonaga yaqinlashayotgan 3 yopilgan shamda teskari delta kamayib boradi
+        d = [2 * b[6] - b[5] for b in bars[-4:-1]]
+        if all(x * side < 0 for x in d) and abs(d[0]) > abs(d[1]) > abs(d[2]):
+            adj.append(["exh", 0.5])
+        sc = round(s["score"] + sum(a[1] for a in adj), 1)
+        if sc < 2.0 or (any(a[0] == "htf_against" for a in adj) and sc < 4.0):
+            continue
+        out.append({**s, "score": sc, "ctx": adj})
+    return out
+
+
+def htf_list(tf: str) -> list:
+    return {"5m": ["15m", "1h"], "15m": ["1h", "4h"], "30m": ["1h", "4h"], "1h": ["4h", "1d"], "4h": ["1d"]}.get(tf, [])
+
+
+def track_eval(row: dict, bars: list) -> tuple | None:
+    """548: setup natijasi — kirishdan keyingi shamlarda avval SL yoki TP1 (bir shamda ikkalasi — SL, ehtiyotkor).
+    48 shamda hech biri bo'lmasa — 'exp', natija joriy narx bo'yicha R. → (holat, R, vaqt) yoki None (hali ochiq)."""
+    side = 1 if row["side"] == "long" else -1
+    e, sl, tp = row["e"], row["sl"], row["tp1"]
+    risk = abs(e - sl) or 1e-12
+    later = [b for b in bars if b[0] > row["t0"]]
+    for i, b in enumerate(later):
+        hit_sl = b[3] <= sl if side == 1 else b[2] >= sl
+        hit_tp = b[2] >= tp if side == 1 else b[3] <= tp
+        if hit_sl:
+            return "sl", -1.0, b[0]
+        if hit_tp:
+            return "tp1", round(abs(tp - e) / risk, 2), b[0]
+        if i >= 47:
+            return "exp", round((b[4] - e) * side / risk, 2), b[0]
+    return None
