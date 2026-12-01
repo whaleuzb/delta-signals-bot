@@ -1901,7 +1901,9 @@ async def api_heatmap(request):
         if r_:
             U[k] = [{j: x * cnt for j, x in r_[1]}, cnt, r_[0] * cnt]
     lim = 0 if pro else int(time.time() * 1000) - FREE_DOM_DAYS * 86_400_000   # 529: bepulda 5 kundan eski tarix yo'q
-    if tms >= 900_000:
+    if True:
+        # 555: kichik TF (<15m) ham — bazadagi 15 daqiqalik yozuv o'sha oraliqdagi har bir shamga yoyiladi (avval faqat
+        # xotira ishlatilardi: server qayta ishga tushsa «DOM yozuvi shu yerdan» chizig'idan oldingi tarix yo'qolardi)
         # bazadagi qism TF shamlari bo'yicha bir marta yig'iladi va 5 daqiqa keshlanadi (har so'rovda qayta hisoblanmaydi)
         ck = ("agg", sym, tf, st, S0, int(time.time()) // 300)
         hit = _DH_C.get(ck)
@@ -1910,17 +1912,18 @@ async def api_heatmap(request):
         else:
             DA = {}
             for t, st0, mean0, bb, w in await _dh_load(sym, int(time.time() * 1000) - min(365 * 86_400_000, 400 * tms), S0):
-                k = t - (t - off) % tms
                 wt = 15 * w                      # bitta yozuv ≈ 15 ta daqiqalik snapshot (siqilgan — w marta ko'p)
                 if tms < 14_400_000 and w > 1:   # 4 soatlik siqilgan yozuv kichik TF ustunlariga to'g'ri kelmaydi
                     continue
-                a = DA.setdefault(k, [{}, 0, 0.0])
-                a[1] += wt
-                a[2] += mean0 * wt
-                m = a[0]
-                for bi, x in bb:
-                    j = int((bi + .5) * st0 // st)
-                    m[j] = m.get(j, 0.0) + x * wt
+                ks = [t - (t - off) % tms] if tms >= 900_000 else [t + i * tms for i in range(900_000 // tms) if t + i * tms < S0]
+                for k in ks:
+                    a = DA.setdefault(k, [{}, 0, 0.0])
+                    a[1] += wt
+                    a[2] += mean0 * wt
+                    m = a[0]
+                    for bi, x in bb:
+                        j = int((bi + .5) * st0 // st)
+                        m[j] = m.get(j, 0.0) + x * wt
             for k in DA:                         # har ustunda eng kattalari (≤300) qoladi
                 m = DA[k][0]
                 if len(m) > 300:
