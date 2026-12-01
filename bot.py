@@ -6021,7 +6021,13 @@ async def post_group_signal(bot, ws, sig_id: int, d: dict, uid: int, username, f
             if fid:
                 await db.set_chart_file(sig_id, fid)
             else:
-                log.info("Signal #%s: grafik file_id topilmadi (nusxada grafik bo'lmaydi)", sig_id)
+                # 552: rich xabar javobida file_id yo'q — baytlarni saqlaymiz (kanalga nusxa / repost rasm bilan ketsin)
+                try:
+                    raw = photo if isinstance(photo, (bytes, bytearray)) else (photo.getvalue() if hasattr(photo, "getvalue") else None)
+                    if raw:
+                        await db.chart_png_put(sig_id, raw)
+                except Exception:
+                    log.warning("Signal #%s: grafik baytlari saqlanmadi", sig_id, exc_info=True)
         _promo_emoji_seen(sent, ws)
     except Exception:
         log.exception("Guruhga yuborib bo'lmadi")
@@ -7401,15 +7407,29 @@ async def signal_copy_do(bot, uid: int, sig_id: int, target_id: int, lang):
              "market": sig["market"], "entry_mode": sig["entry_mode"]}
         body = draft_text(d, new_id, ws_lang(tgt))
         body = pub(tgt, body)
+        # 552: grafik — file_id yoki (rich postdan keyin) saqlangan baytlar
+        pic = sig["chart_file_id"]
+        if not pic:
+            try:
+                pic = await db.chart_png_get(sig_id)
+            except Exception:
+                pic = None
+        if not pic:                                   # eski signal (grafik saqlanmagan) — repost kabi chiziladi
+            try:
+                buf = await asyncio.wait_for(chart.setup_chart(dict(d, leverage=sig["leverage"]), tgt["name"], bot.username,
+                                                               tf=sig["chart_tf"] or "1h"), 15)
+                pic = buf.getvalue() if buf else None
+            except Exception:
+                log.warning("Nusxa: grafik yasalmadi (#%s)", sig_id, exc_info=True)
         rich = await rich_send(bot, tgt["group_chat_id"], body, await promo_button(bot, tgt),
-                               sig["chart_file_id"], thread_id=tgt["group_topic_id"]) if RICH_POSTS else None
-        body += await promo_line(bot, tgt, body, 1024 if sig["chart_file_id"] else 4096)
+                               pic, thread_id=tgt["group_topic_id"]) if RICH_POSTS else None
+        body += await promo_line(bot, tgt, body, 1024 if pic else 4096)
         try:
             if rich is not None:                      # 372
                 sent = rich
-            elif sig["chart_file_id"]:
+            elif pic:
                 sent = await bot.send_photo(
-                    tgt["group_chat_id"], sig["chart_file_id"], caption=body,
+                    tgt["group_chat_id"], pic if isinstance(pic, str) else InputFile(io.BytesIO(pic), "signal.png"), caption=body,
                     parse_mode=ParseMode.HTML,
                     message_thread_id=tgt["group_topic_id"])
             else:
@@ -7418,6 +7438,15 @@ async def signal_copy_do(bot, uid: int, sig_id: int, target_id: int, lang):
                     message_thread_id=tgt["group_topic_id"],
                     disable_web_page_preview=True)
             await db.set_group_msg(new_id, sent.message_id)
+            if pic is not None:                       # 552: nusxaning o'ziga ham grafik (repost uchun)
+                try:
+                    fid = pic if isinstance(pic, str) else _msg_photo_id(sent)
+                    if fid:
+                        await db.set_chart_file(new_id, fid)
+                    elif not isinstance(pic, str):
+                        await db.chart_png_put(new_id, pic)
+                except Exception:
+                    log.warning("Nusxa #%s grafigi saqlanmadi", new_id, exc_info=True)
         except Exception:
             # Xabar ketmasa ham NUSXA QOLADI: foydalanuvchi savdoni
             # o'sha kanalda ALLAQACHON qo'lda e'lon qilgan bo'lishi
@@ -11939,6 +11968,11 @@ async def cmd_repost(update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
          "entry_mode": sig["entry_mode"], "leverage": sig["leverage"]}
     photo = None
     if not sig["chart_file_id"]:
+        try:
+            photo = await db.chart_png_get(sid)          # 552: rich postdan saqlangan asl grafik
+        except Exception:
+            photo = None
+    if not sig["chart_file_id"] and not photo:
         try:
             buf = await asyncio.wait_for(chart.setup_chart(d, ws["name"], ctx.bot.username,
                                                            tf=sig["chart_tf"] or "1h"), 15)

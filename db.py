@@ -836,6 +836,12 @@ CREATE TABLE IF NOT EXISTS oai_subs (
     at      TIMESTAMPTZ NOT NULL DEFAULT now(),
     PRIMARY KEY (user_id, sym)
 );
+-- 552: signal grafigi baytlari — rich postda Telegram rasm file_id'sini qaytarmaydi, nusxa/repost uchun kerak
+CREATE TABLE IF NOT EXISTS signal_chart (
+    sig_id BIGINT PRIMARY KEY,
+    png    BYTEA NOT NULL,
+    at     TIMESTAMPTZ NOT NULL DEFAULT now()
+);
 -- 548: avto tahlil setup'lari natijasi (statistika va og'irliklarni moslash uchun)
 CREATE TABLE IF NOT EXISTS oai_track (
     id     BIGSERIAL PRIMARY KEY,
@@ -3776,3 +3782,19 @@ async def oai_track_close(tid: int, st: str, r: float, t1: int) -> None:
 async def oai_track_closed(since_ms: int) -> list:
     async with pool().acquire() as c:
         return [dict(r) for r in await c.fetch("SELECT sym, tf, side, kinds, ctx, st, r FROM oai_track WHERE st<>'open' AND t0 >= $1", since_ms)]
+
+
+
+# ===== 552: signal grafigi baytlari =====
+async def chart_png_put(sig_id: int, data: bytes) -> None:
+    if not data or len(data) > 5 * 1024 * 1024:
+        return
+    async with pool().acquire() as c:
+        await c.execute("INSERT INTO signal_chart (sig_id, png) VALUES ($1,$2) ON CONFLICT (sig_id) DO UPDATE SET png=EXCLUDED.png, at=now()",
+                        sig_id, bytes(data))
+        await c.execute("DELETE FROM signal_chart WHERE at < now() - interval '45 days'")
+
+
+async def chart_png_get(sig_id: int) -> bytes | None:
+    async with pool().acquire() as c:
+        return await c.fetchval("SELECT png FROM signal_chart WHERE sig_id=$1", sig_id)
