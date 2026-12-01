@@ -223,9 +223,10 @@ async def complete(inv, ref: str, amount: Decimal) -> bool:
 
 async def _admin(kind: str, amount, sender: str, tx: str, why: str, iid=None) -> None:
     import notify
-    t = {"review": "⚠️ USDT to'lovi AML tekshiruvida (qo'lda ko'rib chiqing)", "unmatched": "⚠️ USDT to'lovi hech bir hisobga bog'lanmadi"}[kind]
+    t = {"review": "⚠️ USDT to'lovi qo'lda ko'rib chiqilishi kerak (AML yoki TxID egasi aniq emas)", "unmatched": "⚠️ USDT to'lovi hech bir hisobga bog'lanmadi"}[kind]
     msg = (f"{t}\nSumma: {amount} USDT\nYuboruvchi: <code>{sender}</code>\nHisob: {'#' + str(iid) if iid else '—'}\n"
-           f"Sabab: {why or '—'}\nhttps://bscscan.com/tx/{tx}")
+           f"Sabab: {why or '—'}\nhttps://bscscan.com/tx/{tx}"
+           + (f"\n\nTasdiqlash: /usdtok {iid}\nRad etish: /usdtno {iid}" if iid else ""))
     for a in config.ADMIN_IDS:
         try:
             await notify.send(a, msg, "uz", "/app")
@@ -320,36 +321,57 @@ async def scan_once() -> int:
     raise RuntimeError(f"BSC RPC'larning hech biri ishlamadi: {type(err).__name__}")
 
 
+async def _rivals(inv, amount: Decimal) -> list:
+    """549: shu summaga mos boshqa mijozlarning to'lanmagan hisoblari (48 soat ichida) — bo'lsa, TxID kim to'laganini
+    isbotlamaydi (blokcheyn ochiq: birovning TxID'sini kiritish mumkin) → avtomatik emas, admin ko'rib chiqadi."""
+    import db
+    async with db.pool().acquire() as c:
+        rows = await c.fetch("SELECT id, user_id, amount FROM usdt_invoices WHERE net='BEP20' AND paid_at IS NULL "
+                             "AND status IN ('pending','review') AND created > now() - interval '48 hours' AND user_id <> $1 AND id <> $2",
+                             inv["user_id"], inv["id"])
+    return [r for r in rows if Decimal(r["amount"]) <= amount < Decimal(r["amount"]) + OVERPAY]
+
+
 async def claim(inv, tx: str) -> str:
-    """Mijoz TxID kiritdi: o'tkazma skanerda bor (bog'lanmagan) bo'lsa — darhol bog'lanadi; yo'q bo'lsa — receipt bo'yicha
-    tekshiriladi (skaner boshlanishidan oldingi to'lov ham), aks holda saqlanadi va skaner topganda bog'laydi."""
+    """Mijoz TxID kiritdi. 549 (xavfsizlik): TxID to'lovchini isbotlamaydi — shuning uchun avtomatik bog'lash faqat:
+    o'tkazma bizning manzilga, summa ≥ hisob, hisob ochilgandan KEYIN (≤60 s farq) va shu summaga boshqa mijozning ochiq
+    hisobi yo'q bo'lsa. Aks holda — 'review' (admin tasdiqlaydi). Skanerda 'unmatched' bo'lgan o'tkazmaga ham shu qoida."""
     import db
     await db.usdt_invoice_update(inv["id"], claim_tx=tx)
     for cp in await db.chain_by_tx(tx):
-        if cp["status"] == "unmatched" and Decimal(cp["amount"]) >= Decimal(inv["amount"]):
-            if cp["aml"] in ("flagged", "error"):
-                await db.chain_set(cp["ref"], "review", inv["id"])
-                await db.usdt_invoice_update(inv["id"], status="review")
-                return "review"
-            await db.chain_set(cp["ref"], "matched", inv["id"])
-            return "ok" if await complete(inv, cp["ref"], Decimal(cp["amount"])) else "used"
-        if cp["status"] in ("matched", "review"):
-            return "used" if cp["invoice_id"] != inv["id"] else ("review" if cp["status"] == "review" else "ok")
-    st, info = await verify("BEP20", tx, config.USDT_BEP20_ADDR, float(inv["amount"]), inv["created"].timestamp() - 600)
+        if cp["status"] in ("matched", "review", "dup"):
+            if cp.get("invoice_id") == inv["id"]:
+                return "review" if cp["status"] == "review" else "ok"
+            return "used"
+    st, info = await verify("BEP20", tx, config.USDT_BEP20_ADDR, float(inv["amount"]), inv["created"].timestamp() - 60)
     if st != "ok":
         return "saved" if st == "pending" else st
-    ref = f"{tx}:claim"
+    amount = Decimal(str(info["got"]))
     async with httpx.AsyncClient(timeout=20) as c:
         rc = await _call(c, rpc_urls()[0], "eth_getTransactionReceipt", [tx])
         sender = "0x" + (rc.get("from") or "0x" + "0" * 40)[-40:].lower()
         aml, detail = await aml_check(c, rpc_urls()[0], sender)
+    riv = await _rivals(inv, amount)
+    if aml in ("flagged", "error") or riv:
+        why = f"{aml}: {detail}" if aml in ("flagged", "error") else \
+            "TxID kiritildi, lekin shu summada boshqa mijoz hisobi ham ochiq: " + ", ".join(f"#{r['id']} (user {r['user_id']})" for r in riv[:5])
+        un = [cp for cp in await db.chain_by_tx(tx) if cp["status"] == "unmatched"]
+        if un:
+            await db.chain_set(un[0]["ref"], "review", inv["id"])
+        else:
+            ref = f"{tx}:claim"
+            if await db.chain_seen(ref):
+                return "used"
+            await db.chain_add(ref, tx, sender, amount, 0, aml, detail, "review", inv["id"])
+        await db.usdt_invoice_update(inv["id"], status="review")
+        await _admin("review", amount, sender, tx, why, inv["id"])
+        return "review"
+    un = [cp for cp in await db.chain_by_tx(tx) if cp["status"] == "unmatched"]
+    if un:
+        await db.chain_set(un[0]["ref"], "matched", inv["id"])
+        return "ok" if await complete(inv, un[0]["ref"], Decimal(un[0]["amount"])) else "used"
+    ref = f"{tx}:claim"
     if await db.chain_seen(ref):
         return "used"
-    amount = Decimal(str(info["got"]))
-    if aml in ("flagged", "error"):
-        await db.chain_add(ref, tx, sender, amount, 0, aml, detail, "review", inv["id"])
-        await db.usdt_invoice_update(inv["id"], status="review")
-        await _admin("review", amount, sender, tx, f"{aml}: {detail}", inv["id"])
-        return "review"
     await db.chain_add(ref, tx, sender, amount, 0, aml, detail, "matched", inv["id"])
     return "ok" if await complete(inv, ref, amount) else "used"

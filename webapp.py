@@ -586,7 +586,10 @@ async def api_pro(request):
         code, net = str(body.get("plan") or ""), str(body.get("net") or "")
         if code not in config.PRO_PLANS or net not in nets:
             raise web.HTTPBadRequest()
-        inv = await db.usdt_invoice_new(uid, code, net, config.PRO_PLANS[code][2])
+        try:
+            inv = await db.usdt_invoice_new(uid, code, net, config.PRO_PLANS[code][2])
+        except ValueError:
+            return web.json_response({"ok": False, "err": "rate"}, status=429, headers=NO_CACHE)
         return web.json_response(_usdt_inv_json(dict(inv, net=net, status="pending", plan=code)), headers=NO_CACHE)
     if body.get("op") in ("usdt_status", "usdt_cancel"):   # 540: holat (so'rovli kuzatuv) / bekor qilish
         try:

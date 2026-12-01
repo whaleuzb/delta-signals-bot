@@ -4545,6 +4545,39 @@ def desk_code(tok: str) -> str:
     return f"{int(_hl.sha256(tok.encode()).hexdigest()[:8], 16) % 10000:04d}"
 
 
+async def cmd_usdtrev(update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
+    """549: admin — qo'lda ko'rib chiqiladigan USDT to'lovi: /usdtok <hisob_id> — Pro beriladi; /usdtno <hisob_id> — rad."""
+    u = update.effective_user
+    if not u or u.id not in config.ADMIN_IDS or update.effective_chat.type != "private":
+        return
+    ok_cmd = (update.effective_message.text or "").split()[0].lower().startswith("/usdtok")
+    try:
+        iid = int(ctx.args[0])
+    except (IndexError, ValueError):
+        await update.effective_message.reply_text("Foydalanish: /usdtok <hisob_id> yoki /usdtno <hisob_id>")
+        return
+    async with db.pool().acquire() as c:
+        inv = await c.fetchrow("SELECT * FROM usdt_invoices WHERE id=$1", iid)
+    if not inv:
+        await update.effective_message.reply_text("Hisob topilmadi")
+        return
+    if inv["paid_at"] is not None:
+        await update.effective_message.reply_text("Bu hisob allaqachon to'langan")
+        return
+    import usdtpay
+    from decimal import Decimal
+    if ok_cmd:
+        done = await usdtpay.complete(inv, f"admin:{iid}", Decimal(str(inv["amount"])))
+        async with db.pool().acquire() as c:
+            await c.execute("UPDATE chain_payments SET status='matched' WHERE invoice_id=$1 AND status='review'", iid)
+        await update.effective_message.reply_text(f"✅ #{iid} tasdiqlandi — Pro berildi (user {inv['user_id']})" if done else "Allaqachon hisoblangan")
+    else:
+        await db.usdt_invoice_update(iid, status="cancelled")
+        async with db.pool().acquire() as c:
+            await c.execute("UPDATE chain_payments SET status='unmatched', invoice_id=NULL WHERE invoice_id=$1 AND status='review'", iid)
+        await update.effective_message.reply_text(f"❌ #{iid} rad etildi")
+
+
 async def cmd_desklogout(update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
     """483: /desklogout — barcha kompyuter ilovasi sessiyalarini bekor qilish (veb 30 s ichida qabul qiladi)."""
     if update.effective_chat.type != "private":
@@ -12546,6 +12579,7 @@ def main() -> None:
     app.add_handler(CallbackQueryHandler(on_widgets_cb, pattern=r"^wg:"))
     app.add_handler(CallbackQueryHandler(on_desk_cb, pattern=r"^dk:"))
     app.add_handler(CommandHandler("desklogout", cmd_desklogout))
+    app.add_handler(CommandHandler(["usdtok", "usdtno"], cmd_usdtrev))
     app.add_handler(CommandHandler("help", cmd_help))
     app.add_handler(CommandHandler("menu", cmd_start))
     app.add_handler(CommandHandler("setup", cmd_setup))

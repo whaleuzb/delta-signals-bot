@@ -37,7 +37,11 @@ logging.getLogger("aiohttp.access").setLevel(logging.WARNING)
 
 def _auth(request) -> bool:
     tok = os.getenv("RELAY_TOKEN", "")
-    return not tok or hmac.compare_digest(request.headers.get("X-Relay-Token", ""), tok)
+    # 549: token sozlanmagan bo'lsa — rad (avval hammaga ochiq edi: begona odam relay orqali Binance'ga so'rov yuborib
+    # IP'ni ban qildirishi yoki kalitlar bilan so'rov o'tkazishi mumkin edi). Lokal test: RELAY_OPEN=1.
+    if not tok:
+        return os.getenv("RELAY_OPEN") == "1"
+    return hmac.compare_digest(request.headers.get("X-Relay-Token", ""), tok)
 
 
 async def _args(request):

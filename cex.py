@@ -58,6 +58,15 @@ def _aes_key() -> bytes:
     return hashlib.sha256(raw.encode()).digest()
 
 
+def _aes_keys() -> list:
+    """549: ochish uchun kalitlar — joriy (EXCH_ENC_KEY bo'lsa u), keyin eski (bot tokenidan). EXCH_ENC_KEY o'rnatilgach
+    eski yozuvlar ham ochiladi va keyingi saqlashda yangi kalit bilan qayta shifrlanadi (`needs_reseal`)."""
+    ks = [_aes_key()]
+    if os.getenv("EXCH_ENC_KEY") and config.BOT_TOKEN:
+        ks.append(hashlib.sha256(("tc-cex-v1:" + config.BOT_TOKEN).encode()).digest())
+    return ks
+
+
 def seal(text: str) -> str:
     from cryptography.hazmat.primitives.ciphers.aead import AESGCM
     nonce = os.urandom(12)
@@ -66,9 +75,16 @@ def seal(text: str) -> str:
 
 
 def unseal(blob: str) -> str:
+    from cryptography.exceptions import InvalidTag
     from cryptography.hazmat.primitives.ciphers.aead import AESGCM
     raw = base64.b64decode(blob)
-    return AESGCM(_aes_key()).decrypt(raw[:12], raw[12:], b"cex").decode()
+    err = None
+    for k in _aes_keys():
+        try:
+            return AESGCM(k).decrypt(raw[:12], raw[12:], b"cex").decode()
+        except InvalidTag as e:
+            err = e
+    raise err
 
 
 def mask(key: str) -> str:

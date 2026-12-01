@@ -3664,6 +3664,12 @@ async def usdt_invoice_new(uid: int, plan: str, net: str, base: float) -> dict:
     TRC20 — noyob summa (narx + 0.0001..0.0999), faqat TxID bilan tekshiriladi."""
     import random
     async with pool().acquire() as c:
+        # 549: bitta mijozga bitta ochiq hisob (eski kutilayotganlari bekor) va soatiga ≤10 ta — boshqalar to'lovining
+        # summaga qarab avtomatik bog'lanishini ko'p hisob ochib buzib bo'lmasin
+        if await c.fetchval("SELECT count(*) FROM usdt_invoices WHERE user_id=$1 AND created > now() - interval '1 hour'", uid) >= 10:
+            raise ValueError("rate")
+        await c.execute("UPDATE usdt_invoices SET status='cancelled' WHERE user_id=$1 AND net=$2 AND paid_at IS NULL "
+                        "AND status='pending' AND claim_tx IS NULL", uid, net)
         if net == "BEP20":
             amt = round(base, 2)
         else:
