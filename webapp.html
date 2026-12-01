@@ -522,6 +522,16 @@ html.dwide #toast{z-index:990!important}#ibm{position:fixed;inset:0;z-index:960;
 #ibm .ibl{flex:1;overflow:auto;padding:0 16px 12px}#ibm .ibhd{display:grid;grid-template-columns:28px 1fr 150px;padding:10px 6px 6px;font-size:11px;font-weight:700;letter-spacing:.06em;color:rgba(232,236,223,.45);position:sticky;top:0;background:rgba(22,23,20,.6);backdrop-filter:blur(8px)}
 #ibm .ibr{display:grid;grid-template-columns:28px 1fr 150px;align-items:center;padding:8px 6px;border-radius:7px;cursor:pointer;font-size:13.5px;transition:background-color .25s}#ibm .ibr:hover{background:rgba(255,255,255,.06)}#ibm .ibr.flash{animation:ibfl .6s}@keyframes ibfl{from{background:rgba(194,242,58,.25)}to{background:transparent}}
 #ibm .ibf{font-size:15px;color:rgba(232,236,223,.25);font-weight:400;transition:color .2s,transform .2s}#ibm .ibf:hover{transform:scale(1.2)}#ibm .ibf.on{color:#e8ecdf}#ibm .ibm em{font-style:normal;color:#c2f23a;font-size:10px}#ibm .ibty{font-size:12px;color:rgba(232,236,223,.5)}#ibm .ibe{padding:40px;text-align:center;color:rgba(232,236,223,.45)}
+/* 535: telefon — pastdan chiqadigan oyna, toifalar tepada gorizontal qator, ro'yxat ichida aylanadi */
+@media (max-width:640px){#ibm{align-items:flex-end;padding-top:0}
+ #ibm .ibx{width:100vw;height:88vh;border-radius:16px 16px 0 0;border-bottom:0;padding-bottom:var(--bot,0px)}
+ #ibm .ibh{padding:14px 16px 10px;font-size:16px}#ibm .ibs{margin:0 12px 8px}#ibm .ibs input{font-size:16px;padding:9px 0}
+ #ibm .ibb{flex-direction:column;flex:1 1 auto;min-height:0}
+ #ibm .ibn{width:auto;display:flex;gap:6px;overflow-x:auto;overflow-y:hidden;padding:0 12px 8px;flex:none;-webkit-overflow-scrolling:touch;scrollbar-width:none}#ibm .ibn::-webkit-scrollbar{display:none}
+ #ibm .ibg{display:none}#ibm .ibc{flex:none;padding:7px 11px;border:1px solid rgba(255,255,255,.12);border-radius:18px;font-size:13px;gap:6px;white-space:nowrap}#ibm .ibc svg{width:16px;height:16px}#ibm .ibc span{flex:none}
+ #ibm .ibl{flex:1 1 auto;min-height:0;overflow-y:auto;padding:0 10px 12px;-webkit-overflow-scrolling:touch}
+ #ibm .ibhd,#ibm .ibr{grid-template-columns:30px 1fr 86px}#ibm .ibr{padding:11px 4px;font-size:14px}#ibm .ibty{font-size:11px}
+ #ibm .iba{grid-template-columns:34px 1fr 36px 36px}#ibm .ibk{text-align:center;padding:4px 0}}
 #ibm .iba{grid-template-columns:28px 1fr 32px 32px}#ibm .iba.off .ibm{opacity:.45}#ibm .ibv,#ibm .ibk{display:grid;place-items:center;width:28px;height:28px;border-radius:6px;color:rgba(232,236,223,.7);font-weight:400}#ibm .ibv:hover,#ibm .ibk:hover{background:rgba(255,255,255,.08);color:#e8ecdf}#ibm .ibd:hover{color:#ff5c5c}#ibm .ibv svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.5}
 #lwset .ish{margin:14px 0 4px;font-size:11.5px;font-weight:800;letter-spacing:1.5px;color:rgba(232,236,223,.45);text-transform:uppercase}
 #lwset .ich{display:flex;flex-wrap:wrap;gap:6px;padding:4px 0 10px;border-bottom:1px solid rgba(255,255,255,.06)}#lwset .ich span{padding:6px 10px;border-radius:8px;background:rgba(194,242,58,.1);color:#c2f23a;font-size:12.5px;font-weight:700;cursor:pointer}
@@ -3033,11 +3043,11 @@ var IBI={fav:'<svg viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 
  eye:'<svg viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg>',eyx:'<svg viewBox="0 0 24 24"><path d="M3 3l18 18M10.6 6A9 9 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a16 16 0 0 1-2.8 3.5M6.6 7.6A16 16 0 0 0 2.5 12S6 18.5 12 18.5a9 9 0 0 0 4-.9"/></svg>'};
 var IB={c:'fav',q:''};
 function ibFav(){try{var a=JSON.parse(localStorage.getItem('tc_indfav')||'null');if(Array.isArray(a))return a}catch(e){}return['ich','rsi','macd','vd','sess','svp']}
-function indSet(){if(dw()){ibOpen();return}indSet0()}
+function indSet(){ibOpen()}   /* 535: mobilda ham kompyuterdagi oyna (tor ekranga moslangan) */
 function ibOpen(c){ibClose();if(c)IB.c=c;IB.q='';var m=document.createElement('div');m.id='ibm';
  m.innerHTML='<div class="ibx"><div class="ibh"><b>'+esc(ibT('t'))+'</b><span class="bx" data-ix="1">✕</span></div><div class="ibs">'+TRS.q+'<input id="ibin" autocomplete="off" spellcheck="false" placeholder="'+esc(ibT('q'))+'"></div><div class="ibb"><div class="ibn" id="ibn"></div><div class="ibl" id="ibl"></div></div></div>';
- document.body.appendChild(m);m.addEventListener('mousedown',function(e){if(e.target===m)ibClose()});m.addEventListener('click',ibClick);
- var inp=m.querySelector('#ibin');inp.addEventListener('input',function(){IB.q=inp.value;ibDraw()});inp.addEventListener('keydown',function(e){if(e.key=='Escape')ibClose()});setTimeout(function(){inp.focus()},0);ibDraw()}
+ document.body.appendChild(m);m.addEventListener('mousedown',function(e){if(e.target===m)ibClose()});m.addEventListener('click',function(e){if(e.target===m){ibClose();return}ibClick(e)});
+ var inp=m.querySelector('#ibin');inp.addEventListener('input',function(){IB.q=inp.value;ibDraw()});inp.addEventListener('keydown',function(e){if(e.key=='Escape')ibClose()});if(dw())setTimeout(function(){inp.focus()},0);ibDraw()}
 function ibClose(){fadeRm(document.getElementById('ibm'),260)}
 function ibDraw(){var n=document.getElementById('ibn'),l=document.getElementById('ibl');if(!n||!l)return;var A=indList(),F=ibFav(),q=String(IB.q||'').trim().toLowerCase();
  var it=function(c,cnt){return'<div class="ibc'+(IB.c==c&&!q?' on':'')+'" data-ic="'+c+'">'+IBI[c]+'<span>'+esc(ibT(c))+'</span>'+(cnt?'<i>'+cnt+'</i>':'')+'</div>'};
