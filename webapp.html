@@ -208,6 +208,20 @@ h3 small{font-size:12px;color:var(--mut);font-weight:600}
 /* 490: hamkor reklama kartasi (kirish ekrani va grafik cheti) */
 .adc{position:relative;display:flex;align-items:center;gap:12px;padding:11px 14px 11px 11px;border-radius:14px;background:linear-gradient(150deg,rgba(255,255,255,.07),rgba(255,255,255,.02));border:1px solid rgba(255,255,255,.12);cursor:pointer;text-decoration:none;color:inherit;transition:border-color .25s,transform .25s}
 .adc:hover{border-color:rgba(194,242,58,.45);transform:translateY(-1px)}
+/* 562: katta reklama oynasi (TradingView kabi) — mavjud reklamalar tasodifiy */
+#adm{position:fixed;inset:0;z-index:9998;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px;animation:admIn .35s ease}@keyframes admIn{from{opacity:0}}
+#adm .amb{position:relative;width:100%;max-width:600px;max-height:94vh;overflow:visible;background:#141517;border:1px solid rgba(232,236,223,.12);border-radius:18px;padding:10px;box-shadow:0 30px 80px rgba(0,0,0,.6);animation:admUp .45s cubic-bezier(.16,1,.3,1)}@keyframes admUp{from{transform:translateY(16px) scale(.98)}}
+#adm .amm{position:relative;aspect-ratio:2/1;border-radius:12px;overflow:hidden;background:#0c0d0e;display:flex;align-items:center;justify-content:center}#adm .amm img{width:100%;height:100%;object-fit:cover;display:block}
+#adm .amm.g1{background:radial-gradient(90% 90% at 15% 100%,rgba(194,242,58,.35),transparent 60%),radial-gradient(80% 80% at 100% 0,rgba(46,211,183,.3),transparent 60%),#0f1112}
+#adm .amm.g2{background:radial-gradient(90% 90% at 10% 0,rgba(232,236,223,.18),transparent 60%),radial-gradient(80% 80% at 100% 100%,rgba(120,120,130,.25),transparent 60%),#101113}
+#adm .amm .aml{display:flex;align-items:center;gap:14px;font:900 40px/1 sans-serif;letter-spacing:-.03em;color:#f1f3ec}
+#adm .amx{position:absolute;right:-10px;top:-10px;z-index:3;width:32px;height:32px;border-radius:50%;background:#26282c;border:1px solid rgba(232,236,223,.2);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:15px}
+#adm .amt{font-size:26px;font-weight:800;letter-spacing:-.01em;margin:18px 14px 8px;line-height:1.15;color:#f1f3ec}#adm .amd{font-size:15px;line-height:1.6;opacity:.82;margin:0 14px 18px}
+#adm .amc{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:0 14px 16px}#adm .amc div{position:relative;border-radius:12px;padding:12px 14px;background:#1b1c1f;border:1px solid transparent}
+#adm .amc div.on{border-color:rgba(232,236,223,.45)}#adm .amc small{display:block;font-size:11.5px;opacity:.6;margin-bottom:4px}#adm .amc b{font-size:15.5px}#adm .amc i{position:absolute;right:12px;top:50%;transform:translateY(-50%);font-style:normal;font-size:18px;opacity:.75}
+#adm .amc em{font-style:normal;font-size:10.5px;font-weight:800;padding:2px 6px;border-radius:6px;background:#e8455c;color:#fff;margin-left:6px;vertical-align:2px}
+#adm .amg{display:block;width:calc(100% - 28px);margin:0 14px 10px;padding:16px;border:0;border-radius:14px;font-weight:800;font-size:16.5px;cursor:pointer;color:#0c0d0e;background:linear-gradient(90deg,#c2f23a,#2ed3b7)}
+#adm .amg.bf{background:linear-gradient(90deg,#ec4899,#5ee7f0);color:#0c0d0e}#adm .amf{text-align:center;font-size:11.5px;opacity:.45;margin:0 0 6px}
 .dmk{font:800 9px sans-serif;padding:2px 5px;border-radius:5px;background:rgba(232,236,223,.12);margin-left:5px;vertical-align:1px;letter-spacing:.04em}
 .ssk{width:24px;height:24px;flex:none;border-radius:50%;background:#2a2c30;color:#e8ecdf;font:800 7.5px/24px sans-serif;text-align:center;letter-spacing:-.02em;overflow:hidden}
 /* 553: Dip Funded Black Friday 1+1 (aksiya oynasida avtomatik) */
@@ -759,6 +773,36 @@ function bfBan(){if(!bfOn())return'';var L=['uz','ru','en'].indexOf((typeof S!='
  return'<div class="bfb rise" onclick="bfGo()"><span class="bfl">'+(typeof dfLogo=='function'?dfLogo(24):'')+'</span><div class="bft">Black Friday 1+1</div><div class="bfs">'+esc(X[0])+'<i>'+esc(X[1])+'</i></div><div class="bfn">'+esc(X[2])+'</div>'
   +'<div class="bfr"><span class="bfcd">'+esc(X[3])+' <b data-bfcd>'+bfLeft()+'</b></span><span class="bfg">'+esc(X[4])+' ›</span></div></div>'}
 setInterval(function(){var a=document.querySelectorAll('[data-bfcd]');if(!a.length)return;var v=bfLeft();for(var i=0;i<a.length;i++)a[i].textContent=v;if(!bfOn())for(var j=0;j<a.length;j++){var b=a[j].closest('.bfb');if(b)b.remove()}},30000);
+/* 562: katta reklama oynasi — kampaniyalar: bf (aksiya vaqtida), df, dw, pro (Pro bo'lmaganlarga); tasodifiy (og'irlik bilan);
+   ilova ochilgandan 45 s keyin, kompyuterda 6 soatda / telefonda 12 soatda ≤1 marta, boshqa oyna ochiq bo'lsa — yo'q, desk tablari orasida bitta */
+function admList(){var L=['uz','ru','en'].indexOf((typeof S!='undefined'&&S.lang)||'uz');L=L<0?0:L;var A=[],pk=function(a){return a[L]};
+ if(bfOn())A.push({k:'bf',w:3,img:'/l/ad_bf.webp',t:pk(['Black Friday 1+1 — Dip Funded','Black Friday 1+1 — Dip Funded','Black Friday 1+1 — Dip Funded']),
+  d:pk(['Bitta challenge oling — ikkinchisi sovg\'a: o\'sha dastur, hajm va bozor. Promo-kod kerak emas, ikkinchi hisob to\'lovdan so\'ng avtomatik ochiladi. 04.12 00:00 gacha (Toshkent).','Купите челлендж — второй в подарок: та же программа, размер и рынок. Без промокода, второй счёт откроется сразу после оплаты. До 04.12 00:00 (Ташкент).','Buy a challenge, get the second one free: same program, size and market. No promo code, the second account opens right after payment. Until 04.12 00:00 (Tashkent).']),
+  c:[[pk(['Odatda','Обычно','Usually']),pk(['1 ta challenge','1 челлендж','1 challenge']),0],[pk(['Aksiyada','По акции','With the offer']),pk(['2 ta challenge','2 челленджа','2 challenges']),1,'1+1']],
+  b:pk(['Aksiyadan foydalanish','Воспользоваться акцией','Get the offer']),cls:'bf',go:bfGo});
+ else A.push({k:'df',w:2,g:'g1',logo:'df',t:pk(['Firma kapitali bilan savdo qiling','Торгуйте капиталом фирмы','Trade the firm\'s capital']),
+  d:pk(['Dip Funded — prop-hisob oling, challenge\'dan o\'ting va foydaning katta qismini oling. Kripto va US Stocks.','Dip Funded — получите проп-счёт, пройдите челлендж и забирайте большую часть прибыли. Крипто и US Stocks.','Dip Funded — get a prop account, pass the challenge and keep most of the profit. Crypto and US Stocks.']),
+  c:[[pk(['Hozir','Сейчас','Now']),pk(['O\'z pulingiz','Свои деньги','Your own money']),0],[pk(['Tavsiya','Рекомендуем','Recommended']),pk(['Prop-hisob','Проп-счёт','Prop account']),1]],
+  b:pk(['Hisob olish','Получить счёт','Get funded']),go:function(){adGo('df')}});
+ A.push({k:'dw',w:1,g:'g2',logo:'dw',t:pk(['Delta Wear — treyderlar uchun kiyim','Delta Wear — одежда для трейдеров','Delta Wear — clothing for traders']),
+  d:pk(['Kripto uslubidagi kiyim brendi: futbolka, xudi va aksessuarlar.','Бренд одежды в крипто-стиле: футболки, худи и аксессуары.','Crypto-style clothing brand: tees, hoodies and accessories.']),b:pk(['Do\'konga o\'tish','В магазин','Visit the shop']),go:function(){adGo('dw')}});
+ if(!(typeof isPro=='function'&&isPro()))A.push({k:'pro',w:2,img:'/l/ad_pro.webp',t:pk(['Order flow — Pro bilan to\'liq','Ордер-флоу — полностью с Pro','Order flow — all of it with Pro']),
+  d:pk(['Cheksiz indikatorlar, 1 yillik DOM tarixi, avto tahlil va avto aysberglar, botga signallar. Bir martalik to\'lov — avtomatik yechilmaydi.','Безлимит индикаторов, история DOM за год, автоанализ и автоайсберги, сигналы в бот. Разовый платёж — без автосписаний.','Unlimited indicators, 1-year DOM history, auto analysis and icebergs, bot signals. One-time payment, no auto-renewal.']),
+  c:[[pk(['Hozirgi tarif','Текущий план','Current plan']),pk(['Bepul','Бесплатный','Free']),0],[pk(['Tavsiya','Рекомендуем','Recommended']),'Pro',1,'−37%']],
+  b:pk(['Tariflarni ko\'rish','Смотреть тарифы','See plans']),go:function(){proWall('pro')}});
+ return A}
+function admShow(force){var A=admList();if(!A.length)return;var tot=A.reduce(function(a,x){return a+x.w},0),r=Math.random()*tot,a=A[0];for(var i=0;i<A.length;i++){r-=A[i].w;if(r<=0){a=A[i];break}}
+ var o=document.getElementById('adm');if(o)o.remove();o=document.createElement('div');o.id='adm';
+ var lg=a.logo=='df'?(typeof dfLogo=='function'?dfLogo(54):'')+'<span>Dip Funded</span>':a.logo=='dw'?'<span style="font-size:58px">Δ</span><span>Delta Wear</span>':'';
+ o.innerHTML='<div class="amb"><span class="amx" data-a="x">✕</span><div class="amm'+(a.g?' '+a.g:'')+'">'+(a.img?'<img src="'+a.img+'" alt="">':'<div class="aml">'+lg+'</div>')+'</div>'
+  +'<div class="amt">'+esc(a.t)+'</div><div class="amd">'+esc(a.d)+'</div>'
+  +(a.c?'<div class="amc">'+a.c.map(function(c){return'<div class="'+(c[2]?'on':'')+'"><small>'+esc(c[0])+'</small><b>'+esc(c[1])+'</b>'+(c[3]?'<em>'+esc(c[3])+'</em>':'')+'<i>'+(c[2]?'✓':'✕')+'</i></div>'}).join('')+'</div>':'')
+  +'<button class="amg'+(a.cls?' '+a.cls:'')+'" data-a="go">'+esc(a.b)+'</button>'+(a.k=='pro'?'':'<div class="amf">'+esc(['Hamkor reklamasi','Партнёрская реклама','Partner offer'][Math.max(0,['uz','ru','en'].indexOf(S.lang))])+'</div>')+'</div>';
+ o.addEventListener('click',function(e){var b=e.target.closest('[data-a]');if(e.target===o||(b&&b.getAttribute('data-a')=='x')){o.remove();return}if(b&&b.getAttribute('data-a')=='go'){o.remove();try{a.go()}catch(_){}}});
+ document.body.appendChild(o)}
+function admMaybe(){try{if(document.hidden||document.getElementById('adm')||document.getElementById('prow')||document.getElementById('ibm')||document.getElementById('ssm')||document.getElementById('ppm'))return;
+  var gap=(typeof dw=='function'&&dw()?6:12)*3600000,l=+localStorage.getItem('tc_adm')||0;if(Date.now()-l<gap)return;localStorage.setItem('tc_adm',String(Date.now()));admShow()}catch(e){}}
+setTimeout(admMaybe,45000);setInterval(admMaybe,600000);
 function adCard(k,L,cls){if(k=='df'&&bfOn()){var bt=BF.t[L]||BF.t.uz;return'<a class="adc df bf'+(cls?' '+cls:'')+'" data-ad="df" onclick="bfGo();return false" href="'+BF.u+'"><span class="adl">'+(typeof dfLogo=='function'?dfLogo(26):'')+'</span><span><b>'+esc(bt[0])+'</b><small>'+esc(bt[1])+'</small></span><em>'+esc(bt[2])+' ›</em></a>'}
  var a=ADS[k],t=a.t[L]||a.t.uz,lg=k=='df'?(typeof dfLogo=='function'?dfLogo(26):''):'<span>Δ</span>';
  return'<a class="adc '+k+(cls?' '+cls:'')+'" data-ad="'+k+'" onclick="adGo(\''+k+'\');return false" href="'+a.u+'"><span class="adl">'+lg+'</span><span><b>'+esc(t[0])+'</b><small>'+esc(t[1])+'</small></span><em>'+esc(t[2])+' ›</em></a>'}
