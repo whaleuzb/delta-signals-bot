@@ -260,6 +260,94 @@ async def api_oai(request):
     return web.json_response({"pro": True, **main, "mtf": mtf}, headers=NO_CACHE)
 
 
+async def api_oaisub(request):
+    """533: avto tahlil signallarini botga yuborish obunasi (Pro): {op: set|del, sym}. Har foydalanuvchiga ≤10 coin."""
+    body, uid = await _body(request)
+    sym = re.sub(r"[^A-Z0-9]", "", str(body.get("sym") or "").upper())
+    sym = re.sub(r"(USDT|USDC|FDUSD)$", "", sym) + "USDT"
+    if not re.fullmatch(r"[A-Z0-9]{2,20}USDT", sym):
+        raise web.HTTPBadRequest()
+    if body.get("op") == "del":
+        await db.oai_sub_del(uid, sym)
+        return web.json_response({"ok": True}, headers=NO_CACHE)
+    if not (await pro_status(uid))["on"]:
+        return web.json_response({"ok": False, "pro": False}, headers=NO_CACHE)
+    await db.oai_sub_set(uid, sym)
+    return web.json_response({"ok": True}, headers=NO_CACHE)
+
+
+_OAIT = {
+    "uz": {"h": "<b>{s}</b> · avto tahlil · {tf}", "e": "Kirish", "z": "Zonalar", "c": "Tasdiq", "sc": "ball",
+           "abs": "absorbsiya", "div": "delta divergensiya", "flip": "delta burilishi", "ice": "aysberg", "rabs": "real absorbsiya",
+           "lvn": "ochiq joy (LVN)", "wall": "devor", "note": "Bu moliyaviy maslahat emas — order flow modeli signali."},
+    "ru": {"h": "<b>{s}</b> · автоанализ · {tf}", "e": "Вход", "z": "Зоны", "c": "Подтверждение", "sc": "балл",
+           "abs": "абсорбция", "div": "дельта-дивергенция", "flip": "разворот дельты", "ice": "айсберг", "rabs": "реальная абсорбция",
+           "lvn": "пустота (LVN)", "wall": "стена", "note": "Не финансовый совет — сигнал модели ордер-флоу."},
+    "en": {"h": "<b>{s}</b> · auto analysis · {tf}", "e": "Entry", "z": "Zones", "c": "Confirmation", "sc": "score",
+           "abs": "absorption", "div": "delta divergence", "flip": "delta flip", "ice": "iceberg", "rabs": "real absorption",
+           "lvn": "gap (LVN)", "wall": "wall", "note": "Not financial advice — order flow model signal."},
+}
+
+
+async def oai_loop(_app=None):
+    """533: har 5 daqiqada obuna bo'lingan coinlar uchun 15m/1h/4h avto tahlil; yangi signal (oxirgi 2 sham ichida, avval
+    yuborilmagan) — botga. Faqat Pro foydalanuvchilar (Pro tugasa — yuborilmaydi)."""
+    import notify
+
+    async def run():
+        await asyncio.sleep(120)
+        while True:
+            try:
+                rows = await db.oai_subs_all()
+                langs: dict = {}
+                for row in rows:
+                    uid, sym = row["user_id"], row["sym"]
+                    if not (await pro_status(uid))["on"]:
+                        continue
+                    try:
+                        last = json.loads(row["last"] or "{}")
+                    except ValueError:
+                        last = {}
+                    changed = False
+                    for tf in OAI_MTF:
+                        try:
+                            res = await oai_run(sym, tf)
+                        except Exception:
+                            log.info("Avto tahlil (fon) %s %s", sym, tf, exc_info=True)
+                            continue
+                        tms = _TF_MS[tf]
+                        now = int(time.time() * 1000)
+                        fresh = [s_ for s_ in res["sig"] if s_["t"] >= now - 3 * tms and s_["t"] > int(last.get(tf) or 0)]
+                        if not fresh:
+                            continue
+                        s_ = fresh[-1]
+                        last[tf] = s_["t"]
+                        changed = True
+                        if not last.get("_init"):
+                            continue                  # obunadan keyingi birinchi aylanish — eski signal yuborilmaydi
+                        if uid not in langs:
+                            langs[uid] = i18n.normalize(await db.get_user_lang(uid))
+                        T = _OAIT.get(langs[uid], _OAIT["en"])
+                        f8 = lambda v: f"{v:,.8g}".replace(",", " ")
+                        msg = "\n".join([
+                            T["h"].format(s=sym[:-4], tf=tf) + f" · <b>{'LONG' if s_['side'] == 'long' else 'SHORT'}</b> · {T['sc']} {s_['score']}",
+                            f"{T['e']}: {f8(s_['p'])}", f"SL: {f8(s_['sl'])}",
+                            "TP: " + " / ".join(f8(v) for v in s_["tp"]) + f"  (R:R {s_['rr']})",
+                            f"{T['z']}: " + ", ".join(T.get(z, z.upper()) for z in s_["zones"]),
+                            f"{T['c']}: " + ", ".join(T.get(c, c) for c in s_["conf"]),
+                            f"<i>{T['note']}</i>"])
+                        await notify.send(uid, msg, langs[uid], "/app?sym=" + sym[:-4])
+                    if not last.get("_init"):
+                        last["_init"] = 1
+                        changed = True
+                    if changed:
+                        await db.oai_sub_last(uid, sym, json.dumps(last))
+            except Exception:
+                log.info("Avto tahlil signallari", exc_info=True)
+            await asyncio.sleep(300)
+    asyncio.get_running_loop().create_task(run())
+
+
 async def api_pro(request):
     """529: Pro holati va bepul tarif cheklovlari. 532: {op: "buy", plan} — Telegram Stars hisob-faktura havolasi."""
     body, uid = await _body(request)
@@ -4167,6 +4255,7 @@ def routes() -> list:
         web.post("/api/app/pro", api_pro),
         web.post("/api/app/oflive", api_oflive),
         web.post("/api/app/oai", api_oai),
+        web.post("/api/app/oaisub", api_oaisub),
         web.post("/api/app/chart", api_chart),
         web.post("/api/app/chartpub", api_chartpub),
         web.post("/api/app/desk", api_desk),

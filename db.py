@@ -828,6 +828,14 @@ CREATE TABLE IF NOT EXISTS user_pro (
     note    TEXT,
     at      TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+-- 533: avto tahlil signallari obunasi (Pro) — coin bo'yicha, 15m/1h/4h; last — oxirgi yuborilgan signal shami (TF bo'yicha JSON)
+CREATE TABLE IF NOT EXISTS oai_subs (
+    user_id BIGINT NOT NULL,
+    sym     TEXT NOT NULL,
+    last    TEXT NOT NULL DEFAULT '{}',
+    at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (user_id, sym)
+);
 -- 532: Pro to'lovlari (Telegram Stars) — charge_id bir marta hisoblanadi
 CREATE TABLE IF NOT EXISTS pro_payments (
     charge_id TEXT PRIMARY KEY,
@@ -3577,3 +3585,25 @@ async def pro_pay(charge_id: str, uid: int, plan: str, stars: int, days: int):
                 "INSERT INTO user_pro (user_id, until, src, note) VALUES ($1, now() + make_interval(days => $2), 'stars', $3) "
                 "ON CONFLICT (user_id) DO UPDATE SET until = GREATEST(user_pro.until, now()) + make_interval(days => $2), "
                 "src = 'stars', note = EXCLUDED.note, at = now() RETURNING until", uid, days, plan)
+
+
+async def oai_sub_set(uid: int, sym: str) -> None:
+    async with pool().acquire() as c:
+        await c.execute("INSERT INTO oai_subs (user_id, sym) VALUES ($1,$2) ON CONFLICT (user_id, sym) DO UPDATE SET at=now()", uid, sym)
+        await c.execute("DELETE FROM oai_subs WHERE user_id=$1 AND sym NOT IN "
+                        "(SELECT sym FROM oai_subs WHERE user_id=$1 ORDER BY at DESC LIMIT 10)", uid)
+
+
+async def oai_sub_del(uid: int, sym: str) -> None:
+    async with pool().acquire() as c:
+        await c.execute("DELETE FROM oai_subs WHERE user_id=$1 AND sym=$2", uid, sym)
+
+
+async def oai_subs_all() -> list:
+    async with pool().acquire() as c:
+        return await c.fetch("SELECT user_id, sym, last FROM oai_subs")
+
+
+async def oai_sub_last(uid: int, sym: str, last: str) -> None:
+    async with pool().acquire() as c:
+        await c.execute("UPDATE oai_subs SET last=$3 WHERE user_id=$1 AND sym=$2", uid, sym, last)
