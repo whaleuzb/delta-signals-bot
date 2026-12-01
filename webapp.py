@@ -2852,7 +2852,13 @@ async def api_pairs(request):
     except Exception:
         log.warning("Juftliklar ro'yxati olinmadi (%s)", kind, exc_info=True)
         rows = []
-    return web.json_response({"kind": kind, "p": [[s, p] for s, p in rows[:2500]]},
+    cs = {}
+    if kind == "fut":                            # 558: kontrakt hajmi (MEXC futures savdo oqimi — kontrakt soni → tanga)
+        try:
+            cs = {b: float(d.get("contractSize") or 0) for b, d in (await _fu.contract_meta()).items()}
+        except Exception:
+            cs = {}
+    return web.json_response({"kind": kind, "p": [[s, p] + ([cs[s]] if cs.get(s) else []) for s, p in rows[:2500]]},
                              headers={"Cache-Control": "private, max-age=30"})
 
 
