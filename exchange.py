@@ -657,3 +657,23 @@ async def close() -> None:
     await _binance_client.aclose()
     await _bn_data.aclose()
     await _client.aclose()
+
+
+
+_SMETA = [0.0, {}]
+
+
+async def spot_meta() -> dict:
+    """557: MEXC spot USDT juftliklari {asosiy nom: to'liq nom (fullName)} — tokenlashtirilgan aksiyalarni aniqlash uchun, 1 soat."""
+    if _SMETA[1] and time.time() - _SMETA[0] < 3600:
+        return _SMETA[1]
+    r = await _client.get("/api/v3/exchangeInfo")
+    r.raise_for_status()
+    q = config.QUOTE
+    m = {}
+    for x in r.json().get("symbols") or []:
+        sym = str(x.get("symbol", ""))
+        if sym.endswith(q) and str(x.get("status", "")).upper() in ("1", "ENABLED", "TRADING"):
+            m[sym[: -len(q)]] = str(x.get("fullName") or x.get("baseAssetFullName") or "")
+    _SMETA[0], _SMETA[1] = time.time(), m
+    return m

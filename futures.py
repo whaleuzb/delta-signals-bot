@@ -193,3 +193,22 @@ _PRICE_STALE = 3600.0
 
 async def close() -> None:
     await _client.aclose()
+
+
+
+_META = [0.0, {}]
+
+
+async def contract_meta() -> dict:
+    """557: ochiq USDT kontraktlari tafsiloti {asosiy nom: detail dict} — aksiya kontraktlarini aniqlash uchun, 1 soat kesh."""
+    if _META[1] and time.time() - _META[0] < 3600:
+        return _META[1]
+    r = await _client.get("/api/v1/contract/detail")
+    r.raise_for_status()
+    q = "_" + config.QUOTE
+    m = {}
+    for d in r.json().get("data") or []:
+        if isinstance(d, dict) and str(d.get("symbol", "")).endswith(q) and d.get("state", 0) == 0:
+            m[d["symbol"][: -len(q)]] = d
+    _META[0], _META[1] = time.time(), m
+    return m

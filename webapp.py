@@ -1263,6 +1263,99 @@ async def api_wllist(request):
     return web.json_response({"r": out, "v": 2}, headers={"Cache-Control": "private, max-age=600"})
 
 
+# 557: AQSh aksiyalari (MEXC) — spot: tokenlashtirilgan (Ondo «…ON», xStocks «…X»), futures: aksiya perpetual kontraktlari.
+_STK_NAMES = {
+    "AAPL": "Apple", "MSFT": "Microsoft", "NVDA": "NVIDIA", "AMZN": "Amazon", "GOOGL": "Alphabet (Google)", "GOOG": "Alphabet (Google)",
+    "META": "Meta Platforms", "TSLA": "Tesla", "AVGO": "Broadcom", "NFLX": "Netflix", "AMD": "AMD", "PLTR": "Palantir",
+    "COIN": "Coinbase", "MSTR": "Strategy", "HOOD": "Robinhood", "CRCL": "Circle", "ORCL": "Oracle", "INTC": "Intel",
+    "MU": "Micron", "TSM": "TSMC", "ARM": "Arm Holdings", "QCOM": "Qualcomm", "SMCI": "Super Micro", "ADBE": "Adobe",
+    "CRM": "Salesforce", "UBER": "Uber", "SHOP": "Shopify", "PYPL": "PayPal", "SQ": "Block", "XYZ": "Block", "BABA": "Alibaba",
+    "JPM": "JPMorgan Chase", "BAC": "Bank of America", "GS": "Goldman Sachs", "V": "Visa", "MA": "Mastercard",
+    "WMT": "Walmart", "COST": "Costco", "KO": "Coca-Cola", "PEP": "PepsiCo", "MCD": "McDonald's", "NKE": "Nike",
+    "DIS": "Disney", "BA": "Boeing", "XOM": "Exxon Mobil", "CVX": "Chevron", "JNJ": "Johnson & Johnson", "PFE": "Pfizer",
+    "LLY": "Eli Lilly", "UNH": "UnitedHealth", "NVO": "Novo Nordisk", "MRNA": "Moderna", "IBM": "IBM", "CSCO": "Cisco",
+    "MRVL": "Marvell", "ASML": "ASML", "SNOW": "Snowflake", "NET": "Cloudflare", "CRWD": "CrowdStrike", "PANW": "Palo Alto",
+    "RDDT": "Reddit", "RBLX": "Roblox", "ABNB": "Airbnb", "SPOT": "Spotify", "SBUX": "Starbucks", "GME": "GameStop",
+    "AMC": "AMC", "RIVN": "Rivian", "LCID": "Lucid", "NIO": "NIO", "F": "Ford", "GM": "General Motors", "BRK.B": "Berkshire Hathaway",
+    "BRKB": "Berkshire Hathaway", "SPCX": "SpaceX", "IONQ": "IonQ", "RGTI": "Rigetti", "QBTS": "D-Wave", "OKLO": "Oklo",
+    "BE": "Bloom Energy", "VST": "Vistra", "CEG": "Constellation Energy", "ETN": "Eaton", "MP": "MP Materials",
+    "APP": "AppLovin", "DELL": "Dell", "ANET": "Arista", "TXN": "Texas Instruments", "LRCX": "Lam Research", "AMAT": "Applied Materials",
+    "SPY": "S&P 500 ETF", "QQQ": "Nasdaq-100 ETF", "IWM": "Russell 2000 ETF", "DIA": "Dow Jones ETF", "GLD": "Gold ETF",
+    "SLV": "Silver ETF", "TLT": "20+Y Treasury ETF", "IBIT": "iShares Bitcoin ETF", "SOXX": "Semiconductor ETF", "SMH": "Semiconductor ETF",
+    "VOO": "Vanguard S&P 500", "VTI": "Vanguard Total Market", "ARKK": "ARK Innovation", "CIRCLE": "Circle", "SNDK": "SanDisk",
+    "WDC": "Western Digital", "STX": "Seagate", "CRWV": "CoreWeave", "NBIS": "Nebius", "SOFI": "SoFi", "GLXY": "Galaxy Digital",
+    "BMNR": "BitMine", "SBET": "SharpLink", "MARA": "MARA Holdings", "RIOT": "Riot Platforms", "CLSK": "CleanSpark",
+}
+# kripto tokenlari bilan to'qnashadigan qisqa tickerlar — futures'da faqat kontrakt ma'lumotida «stock» bo'lsa olinadi
+_STK_AMBIG = {"V", "F", "BE", "MA", "GS", "MU", "AI", "ARM", "APP", "NET", "MP", "GM", "KO", "BA", "COIN", "META", "SPOT", "NIO",
+              "AMC", "IBM", "DIS", "XYZ", "SQ", "ETN", "VST", "PEP", "CEG", "STX", "SOFI"}
+_STK_C: dict = {"at": 0.0, "r": None}
+
+
+async def _stocks_list() -> list:
+    """[[sym (grafik asosi), ticker, nom, 'spot'|'fut', narx], ...] — 10 daqiqa kesh."""
+    import exchange as _ex
+    import futures as _fu
+    if _STK_C["r"] is not None and time.time() - _STK_C["at"] < 600:
+        return _STK_C["r"]
+    out, unk = [], []
+    try:
+        sm = await _ex.spot_meta()
+    except Exception:
+        sm = {}
+    try:
+        sp = dict(await _ex.price_list())
+    except Exception:
+        sp = {}
+    for b, full in sm.items():
+        fl = full.lower()
+        tk = None
+        for suf in ("ON", "X"):
+            if b.endswith(suf) and b[: -len(suf)] in _STK_NAMES:
+                tk = b[: -len(suf)]
+                break
+        tokenized = any(w in fl for w in ("tokenized", "xstock", "ondo"))
+        if tk is None and tokenized:
+            tk = b[:-2] if b.endswith("ON") else b[:-1] if b.endswith("X") else b
+        if tk is None:
+            continue
+        out.append([b, tk, _STK_NAMES.get(tk) or re.sub(r"(?i)\s*\(?(ondo )?tokeni[sz]ed( stock)?\)?|xstock", "", full).strip() or tk,
+                    "spot", sp.get(b)])
+    try:
+        cm = await _fu.contract_meta()
+    except Exception:
+        cm = {}
+    try:
+        fp = dict(await _fu.price_list())
+    except Exception:
+        fp = {}
+    for b, d in cm.items():
+        blob = json.dumps(d, ensure_ascii=False).lower()
+        st = "stock" in blob
+        tk = b[:-5] if b.endswith("STOCK") else b
+        if not (st or (tk in _STK_NAMES and tk not in _STK_AMBIG)):
+            continue
+        out.append([b, tk, _STK_NAMES.get(tk) or str(d.get("displayNameEn") or d.get("displayName") or tk), "fut", fp.get(b)])
+        if not st:
+            unk.append(b)
+    out.sort(key=lambda r: (r[1], r[3]))
+    _STK_C["at"], _STK_C["r"] = time.time(), out
+    log.info("Aksiyalar (MEXC): spot %s, futures %s; futures «stock» belgisisiz: %s",
+             sum(1 for r in out if r[3] == "spot"), sum(1 for r in out if r[3] == "fut"), ",".join(unk[:30]) or "—")
+    return out
+
+
+async def api_stocks(request):
+    """557: grafik qidiruvining «Aksiyalar» tabi."""
+    await _body(request)
+    try:
+        r = await _stocks_list()
+    except Exception:
+        log.info("Aksiyalar ro'yxati", exc_info=True)
+        r = []
+    return web.json_response({"r": r}, headers={"Cache-Control": "private, max-age=300"})
+
+
 async def api_wlsearch(request):
     """439: watchlist qidiruvi — barcha USDT juftliklari (MEXC spot + fyuchers) ichidan: avval nom bilan boshlanadiganlar
     (hajm bo'yicha), keyin ichida bo'lganlari; ≤30 ta. [nom, narx, 24s %, faqat_fyuchers]."""
@@ -2700,14 +2793,16 @@ async def api_dfcandles(request):
     pair = sym if sym.endswith(config.QUOTE) else sym + config.QUOTE
     before = _before(body)
     src = _src(body) if before else None
-    key = ("crypto", pair, tf, before, src)
+    # 557: mk=fut — futures grafigi (MEXC perpetual birinchi); avval spot va futures bir xil manbadan (Binance spot) chiqardi
+    mkt = "futures" if body.get("mk") == "fut" else "crypto"
+    key = (mkt, pair, tf, before, src)
     hit = _CANDLES.get(key)
     if hit and _t.monotonic() - hit[0] < (600 if before else 30):
         rows, used = hit[1], hit[2]
     else:
         now = before - 1 if before else int(_t.time() * 1000)
         inf = {}
-        cs = await tracker.klines_any("crypto", pair, now - (_CN - 1) * _TF_MS[tf], tf, now, limit=_CN, only=src, info=inf)
+        cs = await tracker.klines_any(mkt, pair, now - (_CN - 1) * _TF_MS[tf], tf, now, limit=_CN, only=src, info=inf)
         rows = [[c.open_ms, float(c.open), float(c.high), float(c.low), float(c.close),
                  float(getattr(c, "volume", 0) or 0)]
                 + ([float(c.tb)] if getattr(c, "tb", None) is not None else []) for c in cs if not before or c.open_ms < before][-_CN:]   # 387: hajm; 389: taker buy; 397: tarix
@@ -4583,6 +4678,7 @@ def routes() -> list:
         web.post("/api/app/tickers", api_tickers),
         web.post("/api/app/wlsearch", api_wlsearch),
         web.post("/api/app/wllist", api_wllist),
+        web.post("/api/app/stocks", api_stocks),
         web.post("/api/app/alerts", api_alerts),
         web.post("/api/app/wallalert", api_wallalert),
         web.post("/api/app/pro", api_pro),
