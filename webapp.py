@@ -261,10 +261,32 @@ async def api_oai(request):
 
 
 async def api_pro(request):
-    """529: Pro holati va bepul tarif cheklovlari."""
+    """529: Pro holati va bepul tarif cheklovlari. 532: {op: "buy", plan} — Telegram Stars hisob-faktura havolasi."""
     body, uid = await _body(request)
+    plans = [{"code": k, "name": v[0], "days": v[1], "usd": v[2], "stars": config.plan_stars(k)} for k, v in config.PRO_PLANS.items()]
+    if body.get("op") == "buy":
+        code = str(body.get("plan") or "")
+        if code not in config.PRO_PLANS:
+            raise web.HTTPBadRequest()
+        name, days, usd = config.PRO_PLANS[code]
+        lang = i18n.normalize(await db.get_user_lang(uid))
+        dur = {"uz": f"{days} kun", "ru": f"{days} дн.", "en": f"{days} days"}.get(lang, f"{days} days") if code != "life" else \
+            {"uz": "umrbod", "ru": "навсегда", "en": "lifetime"}.get(lang, "lifetime")
+        import httpx
+        try:
+            async with httpx.AsyncClient(timeout=15) as c:
+                r_ = await c.post(f"https://api.telegram.org/bot{config.BOT_TOKEN}/createInvoiceLink", json={
+                    "title": f"Trade Controller {name}", "description": f"{name} — {dur} (${usd:g})",
+                    "payload": f"pro:{code}:{uid}", "currency": "XTR",
+                    "prices": [{"label": f"{name} ({dur})", "amount": config.plan_stars(code)}]})
+            j = r_.json()
+        except Exception as e:
+            log.warning("Stars hisob-fakturasi yaratilmadi: %s", type(e).__name__)
+            return web.json_response({"ok": False}, headers=NO_CACHE)
+        return web.json_response({"ok": bool(j.get("ok")), "url": j.get("result")}, headers=NO_CACHE)
     st = await pro_status(uid, fresh=bool(body.get("fresh")))
-    return web.json_response({**st, "ind_max": FREE_IND_MAX, "dom_days": FREE_DOM_DAYS}, headers=NO_CACHE)
+    return web.json_response({**st, "ind_max": FREE_IND_MAX, "dom_days": FREE_DOM_DAYS, "alert_max": config.FREE_ALERT_MAX,
+                              "plans": plans}, headers=NO_CACHE)
 
 
 async def api_me(request):
@@ -1867,9 +1889,10 @@ async def api_alerts(request):
             raise web.HTTPBadRequest()
         ref = await notify.alert_price(sym, mkt)
         note = str(body.get("note") or "").strip()[:120] or None
-        nid = await db.alert_add(uid, sym, mkt, price, ref, note)
+        lim = db.ALERT_MAX if (await pro_status(uid))["on"] else config.FREE_ALERT_MAX    # 532: bepulda 10 ta
+        nid = await db.alert_add(uid, sym, mkt, price, ref, note, lim)
         if nid is None:
-            return web.json_response({"ok": False, "err": "max", "max": db.ALERT_MAX}, headers=NO_CACHE)
+            return web.json_response({"ok": False, "err": "max", "max": lim, "pro": lim < db.ALERT_MAX}, headers=NO_CACHE)
     elif op == "move":
         cur = await db.alert_list(uid)
         a = next((x for x in cur if x["id"] == aid), None)

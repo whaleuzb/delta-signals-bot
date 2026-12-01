@@ -828,6 +828,14 @@ CREATE TABLE IF NOT EXISTS user_pro (
     note    TEXT,
     at      TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+-- 532: Pro to'lovlari (Telegram Stars) — charge_id bir marta hisoblanadi
+CREATE TABLE IF NOT EXISTS pro_payments (
+    charge_id TEXT PRIMARY KEY,
+    user_id   BIGINT NOT NULL,
+    plan      TEXT NOT NULL,
+    stars     INTEGER NOT NULL,
+    at        TIMESTAMPTZ NOT NULL DEFAULT now()
+);
 -- 527: devor xabarlari — foydalanuvchi coin bo'yicha obuna (min_usd 0 = avto), har foydalanuvchiga ≤5 coin
 CREATE TABLE IF NOT EXISTS wall_alerts (
     user_id BIGINT NOT NULL,
@@ -3280,10 +3288,11 @@ async def alert_list(uid: int, sym: str | None = None) -> list:
             "ORDER BY id", uid, sym)
 
 
-async def alert_add(uid: int, sym: str, mkt: str, price: float, ref: float | None, note: str | None) -> int | None:
+async def alert_add(uid: int, sym: str, mkt: str, price: float, ref: float | None, note: str | None,
+                    limit: int = ALERT_MAX) -> int | None:
     async with pool().acquire() as c:
         n = await c.fetchval("SELECT count(*) FROM price_alerts WHERE user_id=$1 AND fired_at IS NULL", uid)
-        if n >= ALERT_MAX:
+        if n >= limit:
             return None
         return await c.fetchval(
             "INSERT INTO price_alerts (user_id, sym, mkt, price, ref, note) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id",
@@ -3554,3 +3563,17 @@ async def pro_extend(uid: int, days: int, src: str = "paid", note: str | None = 
             "INSERT INTO user_pro (user_id, until, src, note) VALUES ($1, now() + make_interval(days => $2), $3, $4) "
             "ON CONFLICT (user_id) DO UPDATE SET until = GREATEST(user_pro.until, now()) + make_interval(days => $2), "
             "src = EXCLUDED.src, note = EXCLUDED.note, at = now() RETURNING until", uid, days, src, note)
+
+
+async def pro_pay(charge_id: str, uid: int, plan: str, stars: int, days: int):
+    """532: to'lov bir marta: yangi charge_id bo'lsa Pro muddatini uzaytiradi va yangi tugash vaqtini qaytaradi, aks holda None."""
+    async with pool().acquire() as c:
+        async with c.transaction():
+            ok = await c.fetchval("INSERT INTO pro_payments (charge_id, user_id, plan, stars) VALUES ($1,$2,$3,$4) "
+                                  "ON CONFLICT DO NOTHING RETURNING 1", charge_id, uid, plan, stars)
+            if not ok:
+                return None
+            return await c.fetchval(
+                "INSERT INTO user_pro (user_id, until, src, note) VALUES ($1, now() + make_interval(days => $2), 'stars', $3) "
+                "ON CONFLICT (user_id) DO UPDATE SET until = GREATEST(user_pro.until, now()) + make_interval(days => $2), "
+                "src = 'stars', note = EXCLUDED.note, at = now() RETURNING until", uid, days, plan)

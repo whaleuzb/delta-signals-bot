@@ -296,3 +296,21 @@ DIP_USDT_FEE_PCT = float(os.getenv("DIP_USDT_FEE_PCT", "10"))
 DIP_PLACE_PRICE = float(os.getenv("DIP_PLACE_PRICE", "99"))
 # 285: joylashtirish muddati (kun).
 DIP_PLACE_DAYS = int(os.getenv("DIP_PLACE_DAYS", "30"))
+
+# 532: Pro tariflari (foydalanuvchi narxlari, USD) — kod: (nom, kun, narx). To'lov Telegram Stars'da:
+# yulduzlar = ceil(narx / STAR_USD); STAR_USD — dasturchiga tushadigan taxminiy qiymat (≈$0.013).
+PRO_PLANS = {
+    "w1": ("Standart", 7, 4.99),
+    "m1": ("Pro", 30, 14.99),
+    "m3": ("Trader", 90, 34.99),
+    "m6": ("Expert", 180, 64.99),
+    "y1": ("Professional", 365, 114.99),
+    "life": ("Full time", 36500, 449.0),
+}
+STAR_USD = float(os.getenv("STAR_USD", "0.013"))
+FREE_ALERT_MAX = 10
+
+
+def plan_stars(code: str) -> int:
+    import math
+    return int(math.ceil(PRO_PLANS[code][2] / STAR_USD))

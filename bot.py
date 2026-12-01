@@ -30,7 +30,7 @@ from telegram.error import BadRequest, Forbidden, NetworkError, RetryAfter, Time
 from telegram.ext import (
     Application, ApplicationHandlerStop, ChatMemberHandler, CommandHandler,
     MessageHandler, CallbackQueryHandler, ConversationHandler, ContextTypes,
-    TypeHandler, filters,
+    TypeHandler, filters, PreCheckoutQueryHandler,
 )
 
 import card
@@ -291,6 +291,44 @@ async def send_subscribe_prompt(update: Update, missing: list) -> None:
     if msg:
         await msg.reply_text(txt, parse_mode=ParseMode.HTML,
                              reply_markup=InlineKeyboardMarkup(rows))
+
+
+# 532: Pro tarifini Telegram Stars bilan to'lash — hisob-faktura web'da (createInvoiceLink, payload "pro:<tarif>:<uid>").
+def _pro_payload(p: str):
+    try:
+        k, code, uid = p.split(":")
+        if k == "pro" and code in config.PRO_PLANS:
+            return code, int(uid)
+    except (ValueError, AttributeError):
+        pass
+    return None
+
+
+async def on_pro_precheckout(update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
+    q = update.pre_checkout_query
+    pl = _pro_payload(q.invoice_payload)
+    ok = bool(pl) and q.currency == "XTR" and q.total_amount == config.plan_stars(pl[0])
+    await q.answer(ok=ok, error_message=None if ok else "Tarif topilmadi / Тариф не найден")
+    raise ApplicationHandlerStop
+
+
+async def on_pro_paid(update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
+    sp = update.message.successful_payment
+    pl = _pro_payload(sp.invoice_payload)
+    uid = update.effective_user.id
+    if not pl:
+        raise ApplicationHandlerStop
+    code, puid = pl
+    name, days, _usd = config.PRO_PLANS[code]
+    until = await db.pro_pay(sp.telegram_payment_charge_id, puid or uid, code, sp.total_amount, days)
+    lang = i18n.normalize(await db.get_user_lang(uid))
+    if until:
+        txt = {"uz": f"✅ {name} faollashtirildi. Muddati: {until:%d.%m.%Y}" if code != "life" else f"✅ {name} — umrbod faollashtirildi",
+               "ru": f"✅ {name} активирован до {until:%d.%m.%Y}" if code != "life" else f"✅ {name} — активирован навсегда",
+               "en": f"✅ {name} activated until {until:%d.%m.%Y}" if code != "life" else f"✅ {name} — lifetime activated"}
+        await update.message.reply_text(txt.get(lang, txt["en"]))
+    log.info("Pro to'lovi: uid=%s tarif=%s stars=%s yangi=%s", puid, code, sp.total_amount, bool(until))
+    raise ApplicationHandlerStop
 
 
 async def gate(update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
@@ -12488,6 +12526,8 @@ def main() -> None:
     # ham oldin; faqat admin "xabar kutilmoqda" holatida bo'lsa ishlaydi.
     app.add_handler(MessageHandler(filters.ChatType.PRIVATE & ~filters.COMMAND,
                                    bc_capture), group=-2)
+    app.add_handler(PreCheckoutQueryHandler(on_pro_precheckout), group=-3)   # 532: Pro to'lovi (Stars)
+    app.add_handler(MessageHandler(filters.SUCCESSFUL_PAYMENT, on_pro_paid), group=-3)
     app.add_handler(TypeHandler(Update, on_widget_update), group=-2)     # 363: widjet so'rovlari
     app.add_handler(TypeHandler(Update, gate), group=-1)
     app.add_handler(CallbackQueryHandler(on_subcheck, pattern=r"^subcheck$"))
