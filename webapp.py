@@ -1466,6 +1466,13 @@ async def _dw_catalog():
     return out
 
 
+async def api_xsyms(request):
+    """564: grafik qidiruvi — Binance/Bybit/OKX/Bitget USDT juftliklari (spot, perpetual)."""
+    import xex
+    await _body(request)
+    return web.json_response({"d": await xex.syms()}, headers={"Cache-Control": "private, max-age=3600"})
+
+
 async def api_dwcat(request):
     """563: Delta Wear mahsulotlari (reklama oynasi va reklama kartasi uchun)."""
     r = await _dw_catalog()
@@ -2912,6 +2919,14 @@ async def api_dfcandles(request):
     src = _src(body) if before else None
     # 557: mk=fut — futures grafigi (MEXC perpetual birinchi); avval spot va futures bir xil manbadan (Binance spot) chiqardi
     mkt = "futures" if body.get("mk") == "fut" else "crypto"
+    # 564: tanlangan birja (qidiruvdagi qator): mx — MEXC, bn spot — Binance data-api, qolgani relay orqali
+    ex = body.get("ex")
+    if ex == "mx":
+        src = "futures" if mkt == "futures" else "exchange"
+    elif ex == "bn" and mkt == "crypto":
+        src = "binance"
+    elif ex in ("bn", "by", "okx", "bg"):
+        mkt, src = "x:%s:%s" % (ex, "p" if mkt == "futures" else "s"), None
     key = (mkt, pair, tf, before, src)
     hit = _CANDLES.get(key)
     if hit and _t.monotonic() - hit[0] < (600 if before else 30):
@@ -4803,6 +4818,7 @@ def routes() -> list:
         web.post("/api/app/wllist", api_wllist),
         web.post("/api/app/stocks", api_stocks),
         web.get("/api/app/dwcat", api_dwcat),
+        web.post("/api/app/xsyms", api_xsyms),
         web.post("/api/app/alerts", api_alerts),
         web.post("/api/app/wallalert", api_wallalert),
         web.post("/api/app/pro", api_pro),

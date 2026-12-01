@@ -92,6 +92,9 @@ async def klines_any(market: str, pair: str, start_ms: int, tf: str, end_ms: int
         order = [(_ex.bn_klines, "binance"), (_ex.klines, "exchange"), (_fu.klines, "futures")]
     elif market == "futures":
         order = [(_fu.klines, "futures"), (_ex.bn_klines, "binance"), (_ex.klines, "exchange")]
+    elif market.startswith("x:"):                       # 564: tanlangan birja (relay orqali)
+        import xex
+        order = [(xex.kfn(market), market)]
     else:
         order = [(first.klines, getattr(first, "__name__", "?"))]
     if only:

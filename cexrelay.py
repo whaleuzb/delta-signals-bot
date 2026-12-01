@@ -238,9 +238,157 @@ async def depth_wide(sym: str, step: float, lite: bool = False, mode: str = "") 
     return [[(i + 0.5) * step, round(q, 6), sg] for (i, sg), q in agg.items()]
 
 
+# 564: grafik qidiruvi TradingView kabi — bir juftlik bir nechta birjada (Binance, Bybit, OKX, Bitget; spot va perpetual).
+# xsyms — birjalarning USDT juftliklari (asos nomlari), 6 soat kesh; xk — tanlangan birja shamlari [[t,o,h,l,c,v,(tb)],...].
+_XS: dict = {"at": 0.0, "d": None}
+_XK_TF = {"by": {"1m": "1", "5m": "5", "15m": "15", "30m": "30", "1h": "60", "4h": "240", "1d": "D", "1w": "W", "1M": "M"},
+          "okx": {"1m": "1m", "5m": "5m", "15m": "15m", "30m": "30m", "1h": "1H", "4h": "4H", "1d": "1Dutc", "1w": "1Wutc",
+                  "1M": "1Mutc"},
+          "bgs": {"1m": "1min", "5m": "5min", "15m": "15min", "30m": "30min", "1h": "1h", "4h": "4h", "1d": "1day",
+                  "1w": "1week", "1M": "1M"},
+          "bgp": {"1m": "1m", "5m": "5m", "15m": "15m", "30m": "30m", "1h": "1H", "4h": "4H", "1d": "1D", "1w": "1W",
+                  "1M": "1M"}}
+
+
+async def _xsyms() -> dict:
+    import asyncio
+    import httpx
+    if _XS["d"] is not None and _time.time() - _XS["at"] < 21600:
+        return _XS["d"]
+    out: dict = {}
+    async with httpx.AsyncClient(timeout=25, headers={"User-Agent": "tc-relay"}) as c:
+        async def js(u, q=None, bn=False):
+            try:
+                r = await (bn_get(c, u, q) if bn else c.get(u, params=q))
+                return r.json() if r.status_code == 200 else None
+            except Exception:
+                return None
+
+        async def bn():
+            a = await js("https://api.binance.com/api/v3/exchangeInfo", {"permissions": "SPOT", "symbolStatus": "TRADING"}, True)
+            b = await js("https://fapi.binance.com/fapi/v1/exchangeInfo", None, True)
+            sp = [x["baseAsset"] for x in (a or {}).get("symbols") or [] if x.get("quoteAsset") == "USDT"
+                  and x.get("status") == "TRADING"]
+            pp = [x["baseAsset"] for x in (b or {}).get("symbols") or [] if x.get("quoteAsset") == "USDT"
+                  and x.get("contractType") == "PERPETUAL" and x.get("status") == "TRADING"
+                  and x.get("symbol") == x.get("baseAsset", "") + "USDT"]
+            return "bn", sp, pp
+
+        async def by():
+            a = await js("https://api.bybit.com/v5/market/instruments-info", {"category": "spot", "limit": 1000})
+            sp = [x["baseCoin"] for x in ((a or {}).get("result") or {}).get("list") or []
+                  if x.get("quoteCoin") == "USDT" and x.get("status") == "Trading" and x.get("symbol") == x.get("baseCoin", "") + "USDT"]
+            pp, cur = [], ""
+            for _ in range(5):
+                q = {"category": "linear", "limit": 1000}
+                if cur:
+                    q["cursor"] = cur
+                b = ((await js("https://api.bybit.com/v5/market/instruments-info", q)) or {}).get("result") or {}
+                pp += [x["baseCoin"] for x in b.get("list") or [] if x.get("quoteCoin") == "USDT"
+                       and x.get("contractType") == "LinearPerpetual" and x.get("status") == "Trading"
+                       and x.get("symbol") == x.get("baseCoin", "") + "USDT"]
+                cur = b.get("nextPageCursor") or ""
+                if not cur:
+                    break
+            return "by", sp, pp
+
+        async def okx():
+            a = await js("https://www.okx.com/api/v5/public/instruments", {"instType": "SPOT"})
+            b = await js("https://www.okx.com/api/v5/public/instruments", {"instType": "SWAP"})
+            sp = [x["baseCcy"] for x in (a or {}).get("data") or [] if x.get("quoteCcy") == "USDT" and x.get("state") == "live"]
+            pp = [x["instId"].split("-")[0] for x in (b or {}).get("data") or [] if x.get("settleCcy") == "USDT"
+                  and x.get("state") == "live" and str(x.get("instId", "")).endswith("-USDT-SWAP")]
+            return "okx", sp, pp
+
+        async def bg():
+            a = await js("https://api.bitget.com/api/v2/spot/public/symbols")
+            b = await js("https://api.bitget.com/api/v2/mix/market/contracts", {"productType": "USDT-FUTURES"})
+            sp = [x["baseCoin"] for x in (a or {}).get("data") or [] if x.get("quoteCoin") == "USDT"
+                  and x.get("status") == "online" and x.get("symbol") == x.get("baseCoin", "") + "USDT"]
+            pp = [x["baseCoin"] for x in (b or {}).get("data") or [] if x.get("quoteCoin") == "USDT"
+                  and x.get("symbolStatus") == "normal" and x.get("symbol") == x.get("baseCoin", "") + "USDT"]
+            return "bg", sp, pp
+
+        for r in await asyncio.gather(bn(), by(), okx(), bg(), return_exceptions=True):
+            if isinstance(r, tuple):
+                ex, sp, pp = r
+                sp, pp = sorted({b.upper() for b in sp if b}), sorted({b.upper() for b in pp if b})
+                if sp or pp:
+                    out[ex] = [sp, pp]
+                log.info("Birja juftliklari %s: spot %s, perpetual %s", ex, len(sp), len(pp))
+            else:
+                log.info("Birja juftliklari olinmadi: %s", type(r).__name__)
+    old = _XS["d"] or {}
+    for ex, v in old.items():           # bitta birja javob bermasa — eskisi qoladi
+        out.setdefault(ex, v)
+    _XS["d"], _XS["at"] = out, _time.time() if len(out) >= 3 else _time.time() - 20000
+    return out
+
+
+async def _xk(ex: str, mk: str, pair: str, tf: str, start: int, end: int, limit: int) -> list:
+    import httpx
+    base = pair[:-4]
+    end = end or int(_time.time() * 1000)
+    rows: list = []
+    async with httpx.AsyncClient(timeout=15, headers={"User-Agent": "tc-relay"}) as c:
+        if ex == "bn":                                     # faqat perpetual (spot — web servisda data-api orqali)
+            r = await bn_get(c, "https://fapi.binance.com/fapi/v1/klines",
+                             {"symbol": pair, "interval": tf, "startTime": start, "endTime": end, "limit": min(limit, 1000)})
+            if r.status_code == 200:
+                rows = [[int(k[0]), float(k[1]), float(k[2]), float(k[3]), float(k[4]), float(k[5]), float(k[9])]
+                        for k in r.json() or []]
+        elif ex == "by":
+            r = await c.get("https://api.bybit.com/v5/market/kline",
+                            params={"category": "linear" if mk == "p" else "spot", "symbol": pair,
+                                    "interval": _XK_TF["by"][tf], "start": start, "end": end, "limit": min(limit, 1000)})
+            if r.status_code == 200:
+                rows = [[int(k[0]), float(k[1]), float(k[2]), float(k[3]), float(k[4]), float(k[5])]
+                        for k in ((r.json() or {}).get("result") or {}).get("list") or []]
+        elif ex == "okx":
+            inst, after = base + "-USDT" + ("-SWAP" if mk == "p" else ""), end + 1
+            for _ in range(min(10, max(1, (limit + 99) // 100))):
+                r = await c.get("https://www.okx.com/api/v5/market/history-candles",
+                                params={"instId": inst, "bar": _XK_TF["okx"][tf], "after": after, "limit": 100})
+                d = (r.json() or {}).get("data") or [] if r.status_code == 200 else []
+                if not d:
+                    break
+                vi = 6 if mk == "p" else 5                  # swap: vol — kontrakt, volCcy — tanga
+                rows += [[int(k[0]), float(k[1]), float(k[2]), float(k[3]), float(k[4]), float(k[vi])] for k in d]
+                after = int(d[-1][0])
+                if after <= start or len(d) < 100:
+                    break
+        elif ex == "bg":
+            if mk == "p":
+                u, q = "https://api.bitget.com/api/v2/mix/market/candles", {"symbol": pair, "productType": "USDT-FUTURES",
+                                                                            "granularity": _XK_TF["bgp"][tf]}
+            else:
+                u, q = "https://api.bitget.com/api/v2/spot/market/candles", {"symbol": pair, "granularity": _XK_TF["bgs"][tf]}
+            q.update({"endTime": end, "limit": min(limit, 1000)})
+            r = await c.get(u, params=q)
+            if r.status_code == 200:
+                rows = [[int(k[0]), float(k[1]), float(k[2]), float(k[3]), float(k[4]), float(k[5])]
+                        for k in (r.json() or {}).get("data") or []]
+            else:
+                log.info("Bitget shamlari %s %s: %s", pair, tf, r.text[:200])
+    rows = sorted({x[0]: x for x in rows if start <= x[0] <= end}.values())
+    return rows[-limit:]
+
+
 async def mkt_fetch(kind: str, sym: str, period: str) -> list:
     import re
     import httpx
+    if kind == "xsyms":
+        return await _xsyms()
+    if kind == "xk":
+        m_ = re.fullmatch(r"(bn|by|okx|bg):([sp]):([A-Z0-9]{1,20}USDT)", sym)
+        try:
+            tf_, st_, en_, li_ = str(period).split(",")
+            st_, en_, li_ = int(st_), int(en_), max(1, min(1000, int(li_)))
+        except ValueError:
+            raise ValueError("bad")
+        if not m_ or tf_ not in _XK_TF["by"] or (m_.group(1) == "bn" and m_.group(2) == "s"):
+            raise ValueError("bad")
+        return await _xk(m_.group(1), m_.group(2), m_.group(3), tf_, st_, en_, li_)
     if kind == "tns":                              # 560: Time & Sales (brauzer Binance/MEXC'ga ulana olmasa — server orqali)
         if not re.fullmatch(r"[A-Z0-9]{2,20}USDT", sym):
             raise ValueError("bad")
