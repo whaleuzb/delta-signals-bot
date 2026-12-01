@@ -252,6 +252,8 @@ h3 small{font-size:12px;color:var(--mut);font-weight:600}
  border-radius:14px;padding:12px 14px;outline:none;margin-bottom:12px}
 .sheet input:focus{border-color:rgba(194,242,58,.55)}
 .sheet .btn{padding:13px;font-size:14px;width:100%;margin-top:4px}
+/* 546: turnir yopiq — nav tugmasi va kartalar xira, bosilmaydi */
+.touroff #nav a[data-t=tour],.touroff [onclick="go('tour')"]{opacity:.35;pointer-events:none;filter:grayscale(1)}
 /* ---- 244: reyting, turnir, guruh sahifasi ---- */
 .seg{display:flex;padding:4px;border-radius:14px;margin:0 0 12px;position:relative}
 .seg a{flex:1;text-align:center;padding:8px 4px;font-size:12px;font-weight:700;color:var(--mut);border-radius:10px;cursor:pointer;position:relative;z-index:1;transition:color .3s}
@@ -757,6 +759,8 @@ function deskLogin(){var L=S.lang||'uz';try{var sl=localStorage.getItem('tc_lang
    tm=setInterval(function(){if(Date.now()>end){clearInterval(tm);return}fetch('/api/app/desk',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:'poll',tok:d.tok})}).then(function(r){return r.json()}).then(function(x){if(x&&x.ok){clearInterval(tm);try{localStorage.setItem('tc_dsk',JSON.stringify({sid:x.sid,user:x.user}))}catch(e){}location.replace('/desk')}}).catch(function(){})},2000)
   }).catch(function(){b.disabled=false;toast(PI.warn)})}}
 var TABS=['home','wallet','signals','dip','top','tour','profile'];
+/* 546: turnir yakunlangan — bo'lim vaqtincha yopiq (yangi turnirda false qiling) */
+var TOUR_OFF=true;if(TOUR_OFF)document.documentElement.classList.add('touroff');
 var S={ws:[],cur:null,lang:'uz',tab:'home',items:[],filter:'all',slide:0,anim:true,dir:'',prev:{},spark:{}};
 /* 378: ko'z tugmasi — balans/summalarni yashirish (qurilmada eslab qolinadi) */
 try{S.hide=localStorage.getItem('tc_hide')=='1'}catch(e){S.hide=false}
@@ -839,7 +843,7 @@ function nav(){var tabs=[['home','home'],['wallet','xchg'],['signals','trend'],[
  var ind=document.getElementById('ind');if(!on||on.dataset.t=='dip'){ind.style.opacity=0;return}
  ind.style.opacity=1;ind.style.width=on.offsetWidth+'px';ind.style.transform='translateX('+(on.offsetLeft-5)+'px)'}
 function dipCoinFace(){return'<svg width="40" height="40" viewBox="0 0 40 40" fill="none" style="display:block"><g transform="translate(20 20) scale(.058) translate(-553 -552)"><path fill="currentColor" fill-rule="evenodd" stroke="currentColor" stroke-width="10" stroke-linejoin="round" d="M553 244 803 733H304ZM521 397Q538 368 555 397L689 662Q703 693 672 693H399Q368 693 382 662Z"/></g></svg>'}
-function go(tab,nb){if(tab==S.tab)return;if(!nb)navPush();
+function go(tab,nb){if(tab=='tour'&&TOUR_OFF){toast(['Turnir yakunlandi','Турнир завершён','Tournament has ended'][Math.max(0,['uz','ru','en'].indexOf(S.lang))]);return}if(tab==S.tab)return;if(!nb)navPush();
   if(tab=='dip'){S.dtop=null;S.etask=null}
   var nv=document.getElementById('nav');if(nv)nv.classList.remove('hid');
   S.dir=TABS.indexOf(tab)>TABS.indexOf(S.tab)?'in-r':'in-l';S.tab=tab;S.anim=true;tick();render();window.scrollTo({top:0})}
@@ -4012,7 +4016,7 @@ function topAdd(k){var u='https://t.me/'+S.bot+(k=='channel'?'?startchannel&admi
  try{tg.openTelegramLink(u)}catch(e){openLink(u)}}
 function setTop(k){if(k==S.topSeg)return;S.topSeg=k;S.anim=true;tick();render()}
 function cdown(iso){var ms=new Date(iso)-Date.now();if(ms<=0)return'0';var d=Math.floor(ms/864e5),h=Math.floor(ms%864e5/36e5),m=Math.floor(ms%36e5/6e4);return(d?d+'d ':'')+h+'h '+('0'+m).slice(-2)+'m'}
-function tourView(v){if(!S.tour){v.innerHTML='<h3 class="rise">'+esc(t('tour'))+'</h3><div class="spk"><div class="sk"></div></div>';
+function tourView(v){if(TOUR_OFF){v.innerHTML='<h3 class="rise">'+esc(t('tour'))+'</h3><div class="card glass rise" style="text-align:center;padding:26px 16px"><div class="deco" style="position:static;opacity:.5;margin-bottom:8px">'+ic('trophy',40)+'</div><h2>'+esc(['Turnir yakunlandi','Турнир завершён','Tournament has ended'][Math.max(0,['uz','ru','en'].indexOf(S.lang))])+'</h2><div class="s">'+esc(['Yangi turnir e\'lon qilinganda shu yerda ochiladi','Новый турнир откроется здесь','The next tournament will open here'][Math.max(0,['uz','ru','en'].indexOf(S.lang))])+'</div></div>';return}if(!S.tour){v.innerHTML='<h3 class="rise">'+esc(t('tour'))+'</h3><div class="spk"><div class="sk"></div></div>';
   api('tour').then(function(d){S.tour=d;S.anim=true;if(S.tab=='tour')render()}).catch(function(){});return}
  var d=S.tour.df,o=S.tour.own,live=d.state=='live';
  var h='<h3 class="rise">'+esc(t('tour'))+'</h3>'
