@@ -1859,7 +1859,7 @@ function ssDraw(keep){var l=document.getElementById('ssl'),m=document.getElement
  var R,hd='';if(SS.cat=='wl')R=WL.map(function(x){return ix[x]||[x,P[x]?P[x][0]:null,P[x]?P[x][1]:null,0]}).filter(function(r){return!q||r[0].indexOf(q)>=0});
  else if(!q){var rc=ssRec();hd=rc.length?'<div class="ssg">'+esc(T[6])+'</div>':'';R=rc.map(function(x){return ix[x]||[x,null,null,0]}).concat(A.filter(function(r){return rc.indexOf(r[0])<0}).slice(0,60))}
  else{var pre=[],mid=[];A.forEach(function(r){var i=r[0].indexOf(q);if(i==0)pre.push(r);else if(i>0)mid.push(r)});pre.sort(function(a,b){return(a[0]==q?-1:b[0]==q?1:a[0].length-b[0].length)});R=pre.concat(mid)}
- if(SS.cat=='fut')R=R.filter(function(r){return r[3]});R=R.slice(0,80);SS.R=R;if(SS.i>=R.length)SS.i=Math.max(0,R.length-1);
+ if(SS.cat=='fut')R=R.filter(function(r){return r[3]||r[4]});   /* 556: futures'da bor barcha juftliklar */R=R.slice(0,80);SS.R=R;if(SS.i>=R.length)SS.i=Math.max(0,R.length-1);
  l.innerHTML=R.length?hd+R.map(function(r,i){var s=r[0],ch=r[2],inL=WL.indexOf(s)>=0,pr=r[1]!=null?r[1]:P[s]?P[s][0]:null;if(ch==null&&P[s])ch=P[s][1];
   return'<div class="ssr'+(i==SS.i?' on':'')+'" data-s="'+esc(s)+'">'+coinIc(s,24)+'<span class="ssn"><b>'+esc(s)+'USDT</b><small>'+esc(s)+' / TetherUS</small></span><span class="ssb">'+(SS.cat=='fut'||r[3]&&SS.cat!='spot'?esc(T[11]):esc(T[12]))+'</span>'
    +'<span class="ssp">'+(pr!=null?fp(pr):'')+'<small class="'+(ch==null?'':ch>=0?'u':'d')+'">'+(ch==null?'':(ch>=0?'+':'')+(+ch).toFixed(2)+'%')+'</small></span>'
@@ -3643,7 +3643,7 @@ function wlFind(v,clr){var q=wlBase(v);if(clr){var i=document.getElementById('wl
   pre.sort(function(a,b){return(a[0]==q?-1:0)-(b[0]==q?-1:0)});LW.wlr=pre.concat(mid).slice(0,30).map(function(r){return r.slice()});wlRender();
   clearTimeout(LW.wlpT);LW.wlpT=setTimeout(function(){if(LW.wlq!==q||!LW.wlr||!LW.wlr.length)return;api('tickers',{syms:LW.wlr.slice(0,12).map(function(r){return r[0]})}).then(function(d){if(LW.wlq!==q)return;var T2=d.t||{};LW.wlr.forEach(function(r){var x=T2[r[0]];if(x){r[1]=x[0];if(x[1]!=null)r[2]=x[1]}});wlRender()}).catch(function(){})},600)})},150);if(!LW.wlr)wlRender()}
 /* 440: barcha juftliklar ro'yxati qurilmada 1 soat (tc_wlall) — qidiruv serverga so'rov yubormaydi */
-function wlAllList(){var c=null;try{c=JSON.parse(localStorage.getItem('tc_wlall')||'null')}catch(e){}if(c&&c.r&&c.r.length&&Date.now()-c.at<3600000)return Promise.resolve(c.r);
+function wlAllList(){var c=null;try{c=JSON.parse(localStorage.getItem('tc_wlall')||'null')}catch(e){}if(c&&c.r&&c.r.length&&c.r[0].length>=5&&Date.now()-c.at<3600000)return Promise.resolve(c.r);   /* 556: eski kesh (4 ustun) — qayta */
  if(LW.wlaP)return LW.wlaP;LW.wlaP=api('wllist',{}).then(function(d){LW.wlaP=null;var r=d.r||[];if(r.length)try{localStorage.setItem('tc_wlall',JSON.stringify({at:Date.now(),r:r}))}catch(e){}return r}).catch(function(){LW.wlaP=null;return c&&c.r||[]});return LW.wlaP}
 function wlRes(){var R=LW.wlr,L=wlGet();if(!R)return'<div class="wle">…</div>';if(!R.length)return'<div class="wle">'+esc(stl('wl_nf'))+'</div>';
  return R.map(function(r){var s=r[0],ch=r[2],inL=L.indexOf(s)>=0;return'<div class="wlr" onclick="wlGo(\''+s+'\')">'+coinIc(s,18)+'<span class="wls">'+esc(s)+(r[3]?' <i class="wlf">F</i>':'')+'</span><span class="wlq"><span class="wlp">'+(r[1]!=null?fp(r[1]):'—')+'</span><span class="wlc" style="color:'+(ch==null?'inherit':ch>=0?'#c2f23a':'#ff5c5c')+'">'+(ch==null?'':(ch>=0?'+':'')+ch.toFixed(2)+'%')+'</span></span>'

@@ -1251,15 +1251,16 @@ async def api_wllist(request):
         tm = {}
     fu = await _wl_fut()
     out, seen = [], set()
+    # 556: 5-ustun — futures'da ham bormi (Futures tabi faqat «faqat futures» emas, BARCHA perpetual juftliklarni ko'rsatsin)
     for s_, p_ in sp:
         if s_ not in seen:
             seen.add(s_)
-            out.append([s_, tm[s_][0] if s_ in tm else p_, round(tm[s_][1], 2) if s_ in tm else None, 0])
+            out.append([s_, tm[s_][0] if s_ in tm else p_, round(tm[s_][1], 2) if s_ in tm else None, 0, 1 if s_ in fu else 0])
     for s_, p_ in fu.items():
         if s_ not in seen:
             seen.add(s_)
-            out.append([s_, p_, None, 1])
-    return web.json_response({"r": out}, headers={"Cache-Control": "private, max-age=600"})
+            out.append([s_, p_, None, 1, 1])
+    return web.json_response({"r": out, "v": 2}, headers={"Cache-Control": "private, max-age=600"})
 
 
 async def api_wlsearch(request):
