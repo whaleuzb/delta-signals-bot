@@ -3644,3 +3644,10 @@ async def usdt_invoice_get(iid: int, uid: int):
 async def usdt_invoice_paid(iid: int, tx: str) -> None:
     async with pool().acquire() as c:
         await c.execute("UPDATE usdt_invoices SET tx=$2, paid_at=now() WHERE id=$1", iid, tx)
+
+
+async def usdt_invoice_open(uid: int):
+    """539: foydalanuvchining oxirgi to'lanmagan (24 soat ichidagi) USDT hisob-fakturasi."""
+    async with pool().acquire() as c:
+        return await c.fetchrow("SELECT * FROM usdt_invoices WHERE user_id=$1 AND paid_at IS NULL AND created > now() - interval '1 day' "
+                                "ORDER BY id DESC LIMIT 1", uid)

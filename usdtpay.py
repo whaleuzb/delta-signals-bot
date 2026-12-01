@@ -38,7 +38,11 @@ def tron_hex(addr: str) -> str | None:
 
 
 def tx_ok(net: str, tx: str) -> str | None:
+    """539: TxID yoki explorer havolasi (bscscan.com/tx/0x…, tronscan…/#/transaction/…) — hash ajratib olinadi."""
     tx = (tx or "").strip()
+    m = re.search(r"(0x)?[0-9a-fA-F]{64}", tx)
+    if m:
+        tx = m.group(0)
     if net == "BEP20":
         return tx.lower() if re.fullmatch(r"0x[0-9a-fA-F]{64}", tx) else None
     if net == "TRC20":

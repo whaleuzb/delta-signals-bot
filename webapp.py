@@ -360,6 +360,12 @@ async def api_pro(request):
         inv = await db.usdt_invoice_new(uid, code, net, config.PRO_PLANS[code][2])
         return web.json_response({"ok": True, "id": inv["id"], "amount": inv["amount"], "net": net,
                                   "addr": config.USDT_TRC20_ADDR if net == "TRC20" else config.USDT_BEP20_ADDR}, headers=NO_CACHE)
+    if body.get("op") == "usdt_open":                      # 539: kutilayotgan (to'lanmagan) hisob — TxID keyinroq kiritiladi
+        inv = await db.usdt_invoice_open(uid)
+        if not inv or inv["net"] not in nets:
+            return web.json_response({"ok": False}, headers=NO_CACHE)
+        return web.json_response({"ok": True, "id": inv["id"], "amount": float(inv["amount"]), "net": inv["net"], "plan": inv["plan"],
+                                  "addr": config.USDT_TRC20_ADDR if inv["net"] == "TRC20" else config.USDT_BEP20_ADDR}, headers=NO_CACHE)
     if body.get("op") == "usdt_check":                     # 538: tx hash bo'yicha blokcheynda tekshirish
         import usdtpay
         try:
