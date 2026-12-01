@@ -1136,7 +1136,7 @@ async def api_orderflow(request):
         if kind == "liq":
             d = await _liq_hist(sym, str(body.get("tf") or "1h"))
         elif kind == "depth":                     # 512: Order Book indikatori ham keng book'dan
-            d = await _depth_fetch(sym, 0.0)
+            d = await _depth_fetch(sym, 0.0, mid=sym not in _HM_ALWAYS)
         elif url:
             import httpx
             async with httpx.AsyncClient(timeout=20) as c:
@@ -1171,11 +1171,14 @@ def _nice(x: float) -> float:
     return 10 * e
 
 
-async def _depth_fetch(sym: str, step: float = 0.0, lite: bool = False) -> list | None:
+async def _depth_fetch(sym: str, step: float = 0.0, lite: bool = False, mid: bool = False) -> list | None:
     """512: keng order book (relay `depthw`: Binance spot+futures, OKX, Coinbase; `step` bo'yicha yig'ilgan, ±15%).
     Relay eski bo'lsa yoki bo'sh qaytsa — Binance spot 5000 + futures 1000 (`depth` big)."""
     url = os.getenv("CEX_RELAY_URL", "").rstrip("/")
-    for kind, per in ((("depthw", f"{step:.10g}|lite"),) if lite else (("depthw", f"{step:.10g}"), ("depth", "big"))):
+    # 543: mid — spot 1000 (BTC/ETH dan boshqalar), Binance og'irligi 5 barobar kam; zaxira «depth big» faqat to'liq rejimda
+    plan = ((("depthw", f"{step:.10g}|lite"),) if lite else (("depthw", f"{step:.10g}|mid"),) if mid
+            else (("depthw", f"{step:.10g}"), ("depth", "big")))
+    for kind, per in plan:
         try:
             if url:
                 import httpx
@@ -1334,7 +1337,7 @@ async def _hm_snap(sym: str) -> None:
     import array
     from collections import deque
     h0 = _HM.get(sym)
-    d = await _depth_fetch(sym, h0["step"] if h0 else 0.0)
+    d = await _depth_fetch(sym, h0["step"] if h0 else 0.0, mid=sym not in _HM_ALWAYS)
     if not d:
         return
     bids = [r for r in d if r[2] > 0]
@@ -1570,10 +1573,11 @@ async def dom_bg_loop(_app=None):
                             await _bg_flush(sym, a)
                         except Exception:
                             log.info("dom_hist (fon) yozilmadi (%s)", sym, exc_info=True)
-                sem = asyncio.Semaphore(4)
+                sem = asyncio.Semaphore(2)              # 543: Binance og'irligini daqiqaga yoyish
 
                 async def one(sy):
                     async with sem:
+                        await asyncio.sleep(0.6)
                         try:
                             await _bg_snap(sy, q)
                         except Exception:

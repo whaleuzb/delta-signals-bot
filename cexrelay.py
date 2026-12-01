@@ -19,6 +19,7 @@ API (POST, JSON):
 import hmac
 import logging
 import os
+import time as _time
 
 from aiohttp import web
 
@@ -127,7 +128,50 @@ _MKT = {"oi": "/futures/data/openInterestHist", "ls": "/futures/data/globalLongS
 _MKT_P = {"5m", "15m", "30m", "1h", "2h", "4h", "6h", "12h", "1d"}
 
 
-async def depth_wide(sym: str, step: float, lite: bool = False) -> list:
+# 543: Binance REST himoyasi — relay IP'si ko'p so'rovdan ban olgan edi (418/429 e'tiborsiz qoldirilib, ban uzaygan).
+# 429/418 kelsa Retry-After tugaguncha shu turdagi (spot / futures) Binance so'rovlari yuborilmaydi;
+# daqiqalik og'irlik limitning 60% idan oshsa — keyingi daqiqagacha kutiladi (foydalanuvchi savdosi uchun zaxira qoladi).
+_BN = {"spot": {"until": 0.0, "w": 0}, "fut": {"until": 0.0, "w": 0}}
+_BN_LIM = {"spot": 6000, "fut": 2400}
+
+
+class BnBusy(Exception):
+    pass
+
+
+def bn_free(kind: str) -> bool:
+    return _time.time() >= _BN[kind]["until"]
+
+
+async def bn_get(c, url: str, params: dict | None = None):
+    k = "fut" if "fapi.binance.com" in url else "spot"
+    now = _time.time()
+    if now < _BN[k]["until"]:
+        raise BnBusy(k)
+    r = await c.get(url, params=params)
+    if r.status_code in (418, 429):
+        try:
+            ra = int(r.headers.get("retry-after") or 0)
+        except ValueError:
+            ra = 0
+        ra = ra or (300 if r.status_code == 418 else 60)
+        _BN[k]["until"] = now + min(ra, 6 * 3600)
+        log.warning("Binance %s %s — %s s so'rov to'xtatildi", k, r.status_code, ra)
+        raise BnBusy(k)
+    try:
+        w = int(r.headers.get("x-mbx-used-weight-1m") or 0)
+    except ValueError:
+        w = 0
+    _BN[k]["w"] = w
+    if w > _BN_LIM[k] * 0.6:
+        _BN[k]["until"] = now + (60 - now % 60) + 1
+    return r
+
+
+_DW_C: dict = {}      # 543: depth_wide xom kitoblari keshi (sym, rejim) → (vaqt, books), 10 s
+
+
+async def depth_wide(sym: str, step: float, lite: bool = False, mode: str = "") -> list:
     """512: keng order book — Binance spot (5000) + Binance USDⓈ-M futures (1000) + OKX spot (books-full 5000) +
     Coinbase (level2, to'liq; BASE-USD). `step` narx qadamiga yig'iladi, joriy narxdan ±15%: [[bin o'rtasi, base hajm, 1/-1], ...]."""
     import asyncio
@@ -135,15 +179,22 @@ async def depth_wide(sym: str, step: float, lite: bool = False) -> list:
     import httpx
     base = sym[:-4]
     # 523: lite — fonda 100 ta coin yozish uchun yengil (Binance og'irligi 250 → 50; OKX 400 qator)
-    srcs = [("https://api.binance.com/api/v3/depth", {"symbol": sym, "limit": 1000 if lite else 5000}, "bn"),
-            ("https://fapi.binance.com/fapi/v1/depth", {"symbol": sym, "limit": 1000}, "bn"),
+    # 543: lite — spot 500 (og'irlik 25) + futures 500 (10); mid — spot 1000 (50) + futures 1000 (20); to'liq — spot 5000 (250)
+    mode = "lite" if lite else (mode or "full")
+    srcs = [("https://api.binance.com/api/v3/depth", {"symbol": sym, "limit": {"lite": 500, "mid": 1000}.get(mode, 5000)}, "bn"),
+            ("https://fapi.binance.com/fapi/v1/depth", {"symbol": sym, "limit": 500 if lite else 1000}, "bn"),
             ("https://www.okx.com/api/v5/market/books" if lite else "https://www.okx.com/api/v5/market/books-full",
              {"instId": f"{base}-USDT", "sz": 400 if lite else 5000}, "okx"),
             (f"https://api.exchange.coinbase.com/products/{base}-USD/book", {"level": 2}, "cb")]
+    hit = _DW_C.get((sym, mode))
+    if hit and _time.time() - hit[0] < 10:
+        books = hit[1]
+    else:
+        books = None
     async with httpx.AsyncClient(timeout=15, headers={"User-Agent": "tc-relay"}) as c:
         async def one(u, q, kind):
             try:
-                r = await c.get(u, params=q)
+                r = await (bn_get(c, u, q) if kind == "bn" else c.get(u, params=q))
                 if r.status_code != 200:
                     return None
                 j = r.json() or {}
@@ -153,7 +204,12 @@ async def depth_wide(sym: str, step: float, lite: bool = False) -> list:
                 return {"bids": [x[:2] for x in j.get("bids") or []], "asks": [x[:2] for x in j.get("asks") or []]}
             except Exception:
                 return None
-        books = [b for b in await asyncio.gather(*[one(*x) for x in srcs]) if b]
+        if books is None:
+            books = [b for b in await asyncio.gather(*[one(*x) for x in srcs]) if b]
+            _DW_C[(sym, mode)] = (_time.time(), books)
+            if len(_DW_C) > 300:
+                for k_ in sorted(_DW_C, key=lambda k_: _DW_C[k_][0])[:100]:
+                    _DW_C.pop(k_, None)
     if not books:
         return []
     bb = max((float(b["bids"][0][0]) for b in books if b["bids"]), default=0)
@@ -197,7 +253,8 @@ async def mkt_fetch(kind: str, sym: str, period: str) -> list:
             st = float(ps[0] or 0)
         except ValueError:
             st = 0.0
-        return await depth_wide(sym, st, lite=len(ps) > 1 and ps[1] == "lite")
+        md = ps[1] if len(ps) > 1 else ""
+        return await depth_wide(sym, st, lite=md == "lite", mode=md if md == "mid" else "")
     if kind == "depth":
         # 434: order book (spot, 1000 daraja) — grafikdagi «devorlar» uchun
         if not re.fullmatch(r"[A-Z0-9]{2,20}USDT", sym):
@@ -205,12 +262,12 @@ async def mkt_fetch(kind: str, sym: str, period: str) -> list:
         # 510: period="big" — heatmap uchun chuqurroq: spot 5000 daraja + USDⓈ-M futures 1000 daraja (bir narxda qo'shiladi)
         big = period == "big"
         async with httpx.AsyncClient(timeout=15) as c:
-            r = await c.get("https://api.binance.com/api/v3/depth", params={"symbol": sym, "limit": 5000 if big else 1000})
+            r = await bn_get(c, "https://api.binance.com/api/v3/depth", {"symbol": sym, "limit": 5000 if big else 1000})
             rf = None
             if big:
                 try:
-                    rf = await c.get("https://fapi.binance.com/fapi/v1/depth", params={"symbol": sym, "limit": 1000})
-                except httpx.HTTPError:
+                    rf = await bn_get(c, "https://fapi.binance.com/fapi/v1/depth", {"symbol": sym, "limit": 1000})
+                except (httpx.HTTPError, BnBusy):
                     rf = None
         if r.status_code == 400 and not (rf is not None and rf.status_code == 200):
             return []
@@ -233,7 +290,7 @@ async def mkt_fetch(kind: str, sym: str, period: str) -> list:
         raise ValueError("bad")
     q = {"symbol": sym, "limit": 1000} if kind == "fund" else {"symbol": sym, "period": period, "limit": 500}
     async with httpx.AsyncClient(timeout=15) as c:
-        r = await c.get("https://fapi.binance.com" + _MKT[kind], params=q)
+        r = await bn_get(c, "https://fapi.binance.com" + _MKT[kind], q)
     if r.status_code == 400:
         return []          # bu juftlik futures'da yo'q
     r.raise_for_status()
@@ -361,7 +418,7 @@ def _of_trade(S: _OS, d: dict) -> None:
     mult = e[1] / max(e[2], 1e-12)
     mv = sorted(S.absv)[len(S.absv) // 2] if len(S.absv) >= 10 else 0.0
     usd = e[1] * p
-    if mult >= 4 and usd >= max(30000.0, mv * p * 0.25) and book.get(p, 0.0) > 0:
+    if mult >= 4 and usd >= max(30000.0, mv * p * 0.1) and book.get(p, 0.0) > 0:   # 543: 25% → 10% (juda kam topilardi)
         lvl = int(_math.log2(mult / 4)) + 1
         if lvl > e[5]:
             e[5] = lvl
@@ -395,7 +452,7 @@ async def _of_top() -> None:
         return
     try:
         async with httpx.AsyncClient(timeout=15) as c:
-            r = await c.get("https://fapi.binance.com/fapi/v1/ticker/24hr")
+            r = await bn_get(c, "https://fapi.binance.com/fapi/v1/ticker/24hr")
             rows = [x for x in r.json() if str(x.get("symbol", "")).endswith("USDT")]
         rows.sort(key=lambda x: -float(x.get("quoteVolume") or 0))
         OF["top"] = [x["symbol"] for x in rows[:12]]

@@ -2154,6 +2154,11 @@ function icePaint(x,P,p){var D=LW.icD,se=LW.se,L=gxL();if(!se)return;x.font='600
    x.fillStyle=c;x.beginPath();x.moveTo(xx,y-r);x.lineTo(xx+r,y);x.lineTo(xx,y+r);x.lineTo(xx-r,y);x.closePath();x.fill();x.strokeStyle='#0b0b0c';x.stroke()}
   else{var s2=6;x.fillStyle=c;x.beginPath();if(bid){x.moveTo(xx,y-s2);x.lineTo(xx+s2,y+s2);x.lineTo(xx-s2,y+s2)}else{x.moveTo(xx,y+s2);x.lineTo(xx+s2,y-s2);x.lineTo(xx-s2,y-s2)}x.closePath();x.fill()}
   if(p.vl!==0&&+p.vl!==0&&!used.some(function(u){return Math.abs(u[0]-xx)<70&&Math.abs(u[1]-y)<12})){used.push([xx,y]);var tx=(e.k=='ice'?'ICE ×'+e.x+' ':'ABS ')+'$'+aK(e.usd);x.font='700 10px ui-monospace,Menlo,monospace';x.textAlign='left';x.lineWidth=3;x.strokeStyle='#0b0b0c';x.strokeText(tx,xx+10,y-8);x.fillStyle=c;x.fillText(tx,xx+10,y-8)}});
+
+ /* 543: holat qatori — voqea bo'lmasa ham indikator ishlayotgani ko'rinsin */
+ var EV=(D.ev||[]).filter(function(e){return e.usd>=mn&&(e.k=='ice'||sa)}),ni=EV.filter(function(e){return e.k=='ice'}).length,na=EV.length-ni;
+ x.font='600 10.5px sans-serif';x.textAlign='right';x.lineWidth=1;x.fillStyle='rgba(232,236,223,.55)';
+ x.fillText((['Aysberglar · 24 soat: ','Айсберги · 24 ч: ','Icebergs · 24h: '][L])+ni+(sa?' · '+(['absorbsiya: ','абсорбция: ','absorption: '][L])+na:'')+(EV.length?'':' — '+(['kuzatilmoqda…','отслеживается…','watching…'][L])),P.w-10,16);
  x.textAlign='left'}
 /* ===== 531: Auto Analysis (Pro) — /api/app/oai: zonalar (POC/VAH/VAL, LVN «ochiq joylar», HVN, naked POC, devorlar, aysberglar),
    LONG/SHORT signallari (zona + tasdiq: absorbsiya, delta burilishi/divergensiya, real aysberg) va 15m/1h/4h yo'nalishi ===== */
