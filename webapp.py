@@ -227,11 +227,24 @@ async def oai_run(sym: str, tf: str) -> dict:
     subs = [(c.open_ms, c.open, c.high, c.low, c.close, c.volume, getattr(c, "tb", c.volume / 2)) for c in sk]
     walls = await _oai_walls(sym)
     try:
-        ev = (await of_live(sym))["ev"]
+        hl = await of_live(sym)
+        ev, mins, fst = hl["ev"], sorted(hl["m"].values()), hl.get("st") or 0
     except Exception:
-        ev = []
-    sig, Z = oflowai.signals(bars, subs, walls, ev, tf) if bars else ([], [])
-    res = {"tf": tf, "sig": sig, "zones": Z, "bias": oflowai.bias(bars), "px": bars[-1][4] if bars else None}
+        ev, mins, fst = [], [], 0
+    # 544: faqat ushlab turgan aysberglar; klaster darajalari (real footprint) + oldinga qaraydigan setup'lar
+    eva = [e for e in ev if e.get("k") != "ice"] + oflowai.ice_active(ev, bars)
+    sig, Z = oflowai.signals(bars, subs, walls, eva, tf) if bars else ([], [])
+    stp, lv = [], {}
+    if len(bars) > 30:
+        try:
+            _z, step = oflowai.zones(bars, subs, walls, eva)
+            atr = oflowai._atr(bars[:-1]) or bars[-1][4] * 0.003
+            Z = Z + oflowai.clusters(bars, [m for m in mins if m[0] >= bars[0][0]], fst, subs, step, bars[-1][4], atr)
+            stp = oflowai.setups(bars, Z, eva)
+            lv = oflowai.live(bars, ev)
+        except Exception:
+            log.info("Avto tahlil setup (%s %s)", sym, tf, exc_info=True)
+    res = {"tf": tf, "sig": sig, "zones": Z, "setups": stp, "live": lv, "bias": oflowai.bias(bars), "px": bars[-1][4] if bars else None}
     _OAI_C[key] = (time.time(), res)
     if len(_OAI_C) > 200:
         for k in sorted(_OAI_C, key=lambda k: _OAI_C[k][0])[:50]:
@@ -256,7 +269,9 @@ async def api_oai(request):
     for t2 in OAI_MTF:
         try:
             r2 = main if t2 == main["tf"] else await oai_run(sym, t2)
-            mtf[t2] = {"bias": r2["bias"], "last": r2["sig"][-1] if r2["sig"] else None}
+            sp = r2.get("setups") or []
+            mtf[t2] = {"bias": r2["bias"], "last": r2["sig"][-1] if r2["sig"] else None,
+                       "go": next((x for x in sp if x["st"] == "go"), None) or next((x for x in sp if x["st"] == "zone"), None)}
         except Exception:
             log.info("Avto tahlil (%s %s)", sym, t2, exc_info=True)
     return web.json_response({"pro": True, **main, "mtf": mtf}, headers=NO_CACHE)
@@ -281,13 +296,16 @@ async def api_oaisub(request):
 _OAIT = {
     "uz": {"h": "<b>{s}</b> · avto tahlil · {tf}", "e": "Kirish", "z": "Zonalar", "c": "Tasdiq", "sc": "ball",
            "abs": "absorbsiya", "div": "delta divergensiya", "flip": "delta burilishi", "ice": "aysberg", "rabs": "real absorbsiya",
-           "lvn": "ochiq joy (LVN)", "wall": "devor", "note": "Bu moliyaviy maslahat emas — order flow modeli signali."},
+           "lvn": "ochiq joy (LVN)", "wall": "devor", "cpoc": "klaster POC", "dlt": "daraja deltasi", "stk": "stacked imbalans",
+           "dnow": "joriy delta", "zn": "Zona (hozir narx shu yerda)", "note": "Bu moliyaviy maslahat emas — order flow modeli signali."},
     "ru": {"h": "<b>{s}</b> · автоанализ · {tf}", "e": "Вход", "z": "Зоны", "c": "Подтверждение", "sc": "балл",
            "abs": "абсорбция", "div": "дельта-дивергенция", "flip": "разворот дельты", "ice": "айсберг", "rabs": "реальная абсорбция",
-           "lvn": "пустота (LVN)", "wall": "стена", "note": "Не финансовый совет — сигнал модели ордер-флоу."},
+           "lvn": "пустота (LVN)", "wall": "стена", "cpoc": "кластерный POC", "dlt": "дельта уровня", "stk": "stacked-имбаланс",
+           "dnow": "текущая дельта", "zn": "Зона (цена сейчас здесь)", "note": "Не финансовый совет — сигнал модели ордер-флоу."},
     "en": {"h": "<b>{s}</b> · auto analysis · {tf}", "e": "Entry", "z": "Zones", "c": "Confirmation", "sc": "score",
            "abs": "absorption", "div": "delta divergence", "flip": "delta flip", "ice": "iceberg", "rabs": "real absorption",
-           "lvn": "gap (LVN)", "wall": "wall", "note": "Not financial advice — order flow model signal."},
+           "lvn": "gap (LVN)", "wall": "wall", "cpoc": "cluster POC", "dlt": "level delta", "stk": "stacked imbalance",
+           "dnow": "current delta", "zn": "Zone (price is here now)", "note": "Not financial advice — order flow model signal."},
 }
 
 
@@ -317,13 +335,13 @@ async def oai_loop(_app=None):
                         except Exception:
                             log.info("Avto tahlil (fon) %s %s", sym, tf, exc_info=True)
                             continue
-                        tms = _TF_MS[tf]
-                        now = int(time.time() * 1000)
-                        fresh = [s_ for s_ in res["sig"] if s_["t"] >= now - 3 * tms and s_["t"] > int(last.get(tf) or 0)]
+                        # 544: botga — o'tgan signal emas, HOZIR tasdiqlangan setup (narx zonada + absorbsiya/delta)
+                        sent = last.get("sent") or []
+                        fresh = [x for x in res.get("setups") or [] if x["st"] == "go" and f"{tf}:{x['side']}:{x['lo']:.6g}" not in sent]
                         if not fresh:
                             continue
-                        s_ = fresh[-1]
-                        last[tf] = s_["t"]
+                        s_ = fresh[0]
+                        last["sent"] = (sent + [f"{tf}:{s_['side']}:{s_['lo']:.6g}"])[-40:]
                         changed = True
                         if not last.get("_init"):
                             continue                  # obunadan keyingi birinchi aylanish — eski signal yuborilmaydi
@@ -333,9 +351,10 @@ async def oai_loop(_app=None):
                         f8 = lambda v: f"{v:,.8g}".replace(",", " ")
                         msg = "\n".join([
                             T["h"].format(s=sym[:-4], tf=tf) + f" · <b>{'LONG' if s_['side'] == 'long' else 'SHORT'}</b> · {T['sc']} {s_['score']}",
-                            f"{T['e']}: {f8(s_['p'])}", f"SL: {f8(s_['sl'])}",
+                            f"{T['zn']}: {f8(s_['lo'])} – {f8(s_['hi'])}",
+                            f"{T['e']}: {f8(s_['e'])}", f"SL: {f8(s_['sl'])}",
                             "TP: " + " / ".join(f8(v) for v in s_["tp"]) + f"  (R:R {s_['rr']})",
-                            f"{T['z']}: " + ", ".join(T.get(z, z.upper()) for z in s_["zones"]),
+                            f"{T['z']}: " + ", ".join(T.get(z, z.upper()) for z in s_["why"]),
                             f"{T['c']}: " + ", ".join(T.get(c, c) for c in s_["conf"]),
                             f"<i>{T['note']}</i>"])
                         await notify.send(uid, msg, langs[uid], "/app?sym=" + sym[:-4])

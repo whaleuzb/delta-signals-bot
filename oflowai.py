@@ -270,3 +270,232 @@ def bias(bars: list) -> str:
     if c < vw and cvd < 0:
         return "bear"
     return "neutral"
+
+
+# ===== 544: klaster darajalari va oldinga qaraydigan setup'lar =====
+# Foydalanuvchi talabi: o'tib ketgan narxdagi signal emas — HOZIR va KELAJAKDA qayerda, qanday shart bilan kirish.
+# Klasterlar relay'ning haqiqiy daqiqalik footprint'idan (har narxda sotuv/xarid): cpoc — real savdo hajmi tugunlari,
+# dlt — daraja deltasi ekstremumlari (agressiv xarid/sotuv to'plangan narx), stk — stacked imbalans (≥3 ketma-ket
+# diagonal ≥3× ustunlik; narx keyin qaytmagan — «himoyalangan» zona). Footprint bo'lmasa — kichik shamlardan taxmin (dlt).
+ZW.update({"cpoc": 1.5, "dlt": 1.2, "stk": 1.5})
+
+
+def _fp_bins(mins: list, st: float, step: float, t1: int | None = None) -> dict:
+    F: dict = {}
+    for m in mins:
+        if t1 is not None and m[0] >= t1:
+            continue
+        b0, sl, by = m[1], m[2], m[3]
+        for i in range(min(len(sl), len(by))):
+            s_, b_ = sl[i], by[i]
+            if not (s_ or b_):
+                continue
+            k = int((b0 + i + 0.5) * st // step)
+            v = F.get(k)
+            if v is None:
+                v = F[k] = [0.0, 0.0]
+            v[0] += s_
+            v[1] += b_
+    return F
+
+
+def clusters(bars: list, mins: list, st: float, subs: list, step: float, px: float, atr: float) -> list:
+    """→ klaster zonalari [{k: cpoc|dlt|stk, lo, hi, usd?, d?, side?, t?}] — joriy narxdan ±4 ATR ichida."""
+    Z: list = []
+    real = bool(mins and st)
+    if real:
+        F = _fp_bins(mins, st, step)
+    else:
+        F = {}
+        for s in subs[-400:]:
+            lo, hi, v, tb = s[3], s[2], s[5], s[6]
+            a, b = int(lo // step), int(hi // step)
+            n = b - a + 1
+            if n <= 0 or n > 500 or v <= 0:
+                continue
+            for k in range(a, b + 1):
+                x = F.setdefault(k, [0.0, 0.0])
+                x[0] += (v - tb) / n
+                x[1] += tb / n
+    if not F or not atr:
+        return Z
+    near = lambda k: abs((k + 0.5) * step - px) <= 4 * atr
+    vol = {k: v[0] + v[1] for k, v in F.items()}
+    vs = sorted(vol.values())
+    med = vs[len(vs) // 2]
+    if real:
+        loc = [k for k in vol if near(k) and vol[k] >= med * 2.5 and vol[k] == max(vol.get(k + d, 0.0) for d in range(-2, 3))]
+        for k in sorted(loc, key=lambda k: -vol[k])[:4]:
+            p = (k + 0.5) * step
+            Z.append({"k": "cpoc", "lo": k * step, "hi": (k + 1) * step, "usd": round(vol[k] * p), "d": round((F[k][1] - F[k][0]) * p)})
+    dl = {k: F[k][1] - F[k][0] for k in F}
+    ad = sorted(abs(v) for v in dl.values())
+    mdd = ad[len(ad) // 2] if ad else 0.0
+    cand = [k for k in dl if near(k) and mdd > 0 and abs(dl[k]) >= 4 * mdd
+            and abs(dl[k]) == max(abs(dl.get(k + d, 0.0)) for d in (-1, 0, 1))]
+    for k in sorted(cand, key=lambda k: -abs(dl[k]))[:4]:
+        p = (k + 0.5) * step
+        Z.append({"k": "dlt", "lo": k * step, "hi": (k + 1) * step, "d": round(dl[k] * p)})
+    if real and len(bars) > 2:
+        tf = bars[1][0] - bars[0][0]
+        g: dict = {}
+        for m in mins:
+            g.setdefault(m[0] - (m[0] - bars[0][0]) % tf, []).append(m)
+        stacks = []
+        for i, bar in enumerate(bars[-60:-1]):
+            mm = g.get(bar[0])
+            if not mm:
+                continue
+            Fb = _fp_bins(mm, st, step)
+            ks = sorted(Fb)
+            if len(ks) < 4:
+                continue
+            mv = sorted(Fb[k][0] + Fb[k][1] for k in ks)[len(ks) // 2]
+            for sd in (1, -1):
+                run: list = []
+                for k in range(ks[0], ks[-1] + 2):
+                    ok = False
+                    if k in Fb:
+                        num = Fb[k][1] if sd == 1 else Fb[k][0]
+                        den = Fb.get(k - 1, [0.0, 0.0])[0] if sd == 1 else Fb.get(k + 1, [0.0, 0.0])[1]
+                        ok = num >= 0.3 * mv and num >= 3 * den
+                    if ok:
+                        run.append(k)
+                    else:
+                        if len(run) >= 3:
+                            stacks.append((bar[0], len(bars) - 60 + i if len(bars) > 60 else i, sd, run[0], run[-1]))
+                        run = []
+        for t, i, sd, a, b in stacks:
+            lo, hi = a * step, (b + 1) * step
+            later = bars[i + 1:-1]
+            if sd == 1 and hi < px + atr and all(x[3] > hi for x in later):
+                Z.append({"k": "stk", "lo": lo, "hi": hi, "side": "bid", "t": t})
+            elif sd == -1 and lo > px - atr and all(x[2] < lo for x in later):
+                Z.append({"k": "stk", "lo": lo, "hi": hi, "side": "ask", "t": t})
+        sk = sorted((z for z in Z if z["k"] == "stk"), key=lambda z: abs((z["lo"] + z["hi"]) / 2 - px))
+        Z = [z for z in Z if z["k"] != "stk"] + [z for z in sk if z["side"] == "bid"][:3] + [z for z in sk if z["side"] == "ask"][:3]
+    return Z
+
+
+def live(bars: list, ev: list) -> dict:
+    """Hozirgi holat: joriy va oxirgi yopilgan sham deltasi (USD), 10 shamlik CVD, oxirgi soatdagi absorbsiya/aysberglar."""
+    if len(bars) < 12:
+        return {}
+    px = bars[-1][4]
+    dd = lambda b: (2 * b[6] - b[5]) * px
+    t1 = bars[-1][0] - 3_600_000
+    rec = [e for e in ev if e["t"] >= t1]
+    return {"d0": round(dd(bars[-1])), "d1": round(dd(bars[-2])), "cvd": round(sum(dd(b) for b in bars[-10:])),
+            "ab": sum(1 for e in rec if e["k"] == "abs" and e.get("sd") == "bid"), "as": sum(1 for e in rec if e["k"] == "abs" and e.get("sd") == "ask"),
+            "ib": sum(1 for e in rec if e["k"] == "ice" and e.get("sd") == "bid"), "ia": sum(1 for e in rec if e["k"] == "ice" and e.get("sd") == "ask")}
+
+
+def setups(bars: list, Z: list, ev: list) -> list:
+    """Oldinga qaraydigan savdo rejalari: joriy narxga yaqin (≤3 ATR) zonalar birlashtiriladi (konfluensiya), har biri —
+    LONG (narx ostida) yoki SHORT (ustida): kirish (zona cheti yoki joriy narx), SL (zonadan 0.3 ATR tashqari), TP1/TP2
+    (keyingi qarama-qarshi zonalar, yo'q bo'lsa 2R/3R). Holat: wait — narx zonagacha kelmagan; zone — narx zonada,
+    tasdiq kutilmoqda; go — zonada + tasdiq (absorbsiya / delta burilishi / real absorbsiya yoki aysberg) — HOZIR kirish."""
+    if len(bars) < 30 or not Z:
+        return []
+    px = bars[-1][4]
+    atr = _atr(bars[:-1]) or px * 0.003
+    dl = [abs(2 * b[6] - b[5]) for b in bars[-120:-1]]
+    md = sorted(dl)[len(dl) // 2] if dl else 0.0
+    tfms = bars[1][0] - bars[0][0]
+    # tomon bo'yicha alohida guruhlar: bid aysberg/devor/stacked — doim qo'llab-quvvatlash (LONG), ask — qarshilik (SHORT);
+    # tomonsiz zonalar narxga nisbatan joylashuvi bo'yicha (narx atrofidagilar ikkala tomonga ham)
+    def _grp(side):
+        G: list = []
+        for z in sorted(Z, key=lambda z: z["lo"]):
+            m = (z["lo"] + z["hi"]) / 2
+            if abs(m - px) > 3 * atr:
+                continue
+            zs = z.get("side")
+            if zs:
+                if zs != ("bid" if side == 1 else "ask"):
+                    continue
+            elif (side == 1 and m > px + 0.15 * atr) or (side == -1 and m < px - 0.15 * atr):
+                continue
+            if G and z["lo"] <= G[-1]["hi"] + 0.25 * atr and z["hi"] - G[-1]["lo"] <= 1.2 * atr:
+                G[-1]["hi"] = max(G[-1]["hi"], z["hi"])
+                G[-1]["z"].append(z)
+            else:
+                G.append({"lo": z["lo"], "hi": z["hi"], "z": [z], "s": side})
+        return G
+    GS = {1: _grp(1), -1: _grp(-1)}
+    i1, i0 = len(bars) - 2, len(bars) - 1
+    d1, d2 = 2 * bars[i1][6] - bars[i1][5], 2 * bars[i1 - 1][6] - bars[i1 - 1][5]
+    d0 = 2 * bars[i0][6] - bars[i0][5]
+    lo2 = min(bars[i1][3], bars[i0][3])
+    hi2 = max(bars[i1][2], bars[i0][2])
+    rec = [e for e in ev if e["t"] >= bars[i1][0] - tfms]
+    out: list = []
+    for g in GS[1] + GS[-1]:
+        lo, hi = g["lo"], g["hi"]
+        side = g["s"]
+        comp = g["z"]
+        ks = sorted({z["k"] for z in comp})
+        sc = sum(ZW.get(k, 1) for k in ks)
+        if sc < 2.0:
+            continue
+        inside = lo - 0.15 * atr <= px <= hi + 0.15 * atr
+        near = lo - 0.5 * atr <= px <= hi + 0.5 * atr          # narx zonadan uzoqlashgan bo'lsa — signal o'tib ketgan
+        touched = near and ((lo2 <= hi + 0.1 * atr) if side == 1 else (hi2 >= lo - 0.1 * atr))
+        entry = px if inside else (hi if side == 1 else lo)
+        sl = lo - 0.3 * atr if side == 1 else hi + 0.3 * atr
+        if (side == 1 and px < sl) or (side == -1 and px > sl):
+            continue
+        risk = abs(entry - sl)
+        if risk <= 0:
+            continue
+        conf: list = []
+        if touched:
+            for i in (i1, i0):
+                if _bar_absorption(bars, i, md) == side:
+                    conf.append("abs")
+                    break
+            if (side == 1 and d1 > 0 > d2 and bars[i1][4] > bars[i1][1]) or (side == -1 and d1 < 0 < d2 and bars[i1][4] < bars[i1][1]):
+                conf.append("flip")
+            if md and ((side == 1 and d0 > 1.5 * md) or (side == -1 and d0 < -1.5 * md)):
+                conf.append("dnow")
+            for e in rec:
+                if (e.get("sd") == "bid") == (side == 1) and lo - 0.3 * atr <= e["p"] <= hi + 0.3 * atr:
+                    conf.append("ice" if e["k"] == "ice" else "rabs")
+                    break
+        opp = sorted((x for x in GS[-side] if (side == 1 and x["lo"] >= entry + risk) or (side == -1 and x["hi"] <= entry - risk)),
+                     key=lambda x: abs((x["lo"] + x["hi"]) / 2 - entry))
+        tps = [(x["lo"] if side == 1 else x["hi"]) for x in opp[:2]]
+        while len(tps) < 2:
+            tps.append(entry + side * risk * (2 if not tps else 3))
+        st = "go" if touched and conf else "zone" if (inside or touched) else "wait"
+        if abs(tps[0] - entry) / risk < 0.8:
+            continue
+        out.append({"side": "long" if side == 1 else "short", "lo": lo, "hi": hi, "e": entry, "sl": sl, "tp": tps[:2],
+                    "rr": round(abs(tps[0] - entry) / risk, 2), "score": round(sc + 1.2 * len(conf), 1), "why": ks, "conf": conf,
+                    "st": st, "dist": round((px - entry) / px * 100 * side, 2)})
+    rank = {"go": 0, "zone": 1, "wait": 2}
+    res: list = []
+    for sd in ("long", "short"):
+        c = sorted((s for s in out if s["side"] == sd), key=lambda s: (rank[s["st"]], abs(s["dist"]) - s["score"] * 0.15))
+        res += c[:2]
+    return res
+
+
+def ice_active(ev: list, bars: list) -> list:
+    """544: faqat hali «ushlab turgan» aysberglar — voqeadan keyin narx darajani 0.08% dan ortiq yorib o'tmagan."""
+    if not bars:
+        return []
+    tf = (bars[1][0] - bars[0][0]) if len(bars) > 1 else 60_000
+    out = []
+    for e in ev:
+        if e.get("k") != "ice":
+            continue
+        later = [b for b in bars if b[0] + tf > e["t"] + 60_000]
+        p = e["p"]
+        if e.get("sd") == "bid":
+            ok = all(b[3] >= p * (1 - 0.0008) for b in later)
+        else:
+            ok = all(b[2] <= p * (1 + 0.0008) for b in later)
+        if ok:
+            out.append(e)
+    return out
