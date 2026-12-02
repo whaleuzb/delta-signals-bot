@@ -578,6 +578,7 @@ html.dwide #toast{z-index:990!important}#ibm{position:fixed;inset:0;z-index:960;
 .lwc{position:absolute;inset:0;z-index:5;touch-action:none;cursor:crosshair;display:none}
 .lwbl{position:absolute;left:8px;z-index:4;width:20px;height:20px;border-radius:6px;opacity:.9;pointer-events:none;box-shadow:0 0 0 1px rgba(255,255,255,.12)}
 .lwat{text-align:right;font-size:9px;color:rgba(232,236,223,.32);margin:-4px 6px 6px}.lwat a{color:inherit;text-decoration:none}
+.lwcd{position:absolute;z-index:3;display:none;pointer-events:none;font:600 10px/15px -apple-system,BlinkMacSystemFont,Inter,Roboto,sans-serif;text-align:center;font-variant-numeric:tabular-nums;opacity:.92;border-radius:0 0 2px 2px}
 .lwct{position:absolute;z-index:4;display:flex;gap:6px}.lwct span{width:30px;height:30px;border-radius:9px;display:flex;align-items:center;justify-content:center;background:rgba(20,22,18,.82);border:1px solid rgba(255,255,255,.14);color:#e8ecdf;font-size:17px;font-weight:800;cursor:pointer}
 #lwfs{position:fixed;inset:0;z-index:400;background:#0b0b0c;display:flex;flex-direction:column}
 html.lwfs-on,html.lwfs-on body{overflow:hidden}html.lwfs-on #sheet{z-index:520}html.lwfs-on #shade{z-index:510}
@@ -1728,7 +1729,7 @@ function termRedraw(){if(LW.g===S.page)lwLines(true)}
 function lwP2(n){return('0'+n).slice(-2)}
 var LWM=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 /* 429: grafik sozlamalari (⚙) — sham ranglari, pilik/ramka, oxirgi narx chizig'i, fon, panjara, kursor (oddiy/magnit), vaqt mintaqasi. localStorage tc_cs (+ server sinxroni 'cs') */
-var CSD={up:'#c2f23a',dn:'#ff5c5c',wk:1,bd:0,pl:1,lv:1,bg:'none',grid:1,cm:'0',tz:'loc',sco:1,bg1:'#131722',bg2:'#3a1d5c',gd:'v',ga:100};
+var CSD={up:'#c2f23a',dn:'#ff5c5c',wk:1,bd:0,pl:1,lv:1,cd:1,bg:'none',grid:1,cm:'0',tz:'loc',sco:1,bg1:'#131722',bg2:'#3a1d5c',gd:'v',ga:100};
 var CSC=null;
 function csG(){if(CSC)return CSC;var o={},v={};try{v=JSON.parse(localStorage.getItem('tc_cs')||'{}')||{}}catch(e){}for(var k in CSD)o[k]=v[k]!=null?v[k]:CSD[k];CSC=o;return o}
 function lwD(t){var K=csG();if(K.tz=='loc')return new Date(t*1000);var off=K.tz=='utc'?0:parseFloat(K.tz)||0;return new Date((t+off*3600)*1000+new Date(t*1000).getTimezoneOffset()*60000)}
@@ -1769,6 +1770,7 @@ function lwMount(g){var host=document.getElementById('tlw');if(!host)return;if(L
   var vd=ch.addHistogramSeries({priceScaleId:'vd',priceFormat:{type:'volume'},lastValueVisible:false,priceLineVisible:false,base:0});
   ch.priceScale('vd').applyOptions({scaleMargins:{top:.8,bottom:.01},visible:false});
   var ov=document.createElement('div');ov.className='lwo';el.appendChild(ov);
+  var cdv=document.createElement('div');cdv.className='lwcd';el.appendChild(cdv);
   var ct=document.createElement('div');ct.className='lwct';var bl=document.createElement('img');bl.className='lwbl';bl.src='/blogo.png';bl.alt='';bl.onerror=function(){bl.remove()};el.appendChild(bl);
   ct.innerHTML='<span class="lwrt" onclick="lwRt()" title="realtime">»</span><span class="lwfb" onclick="lwFs(!LW.fs)">'+FSI.in+'</span>';el.appendChild(ct);
   ch.subscribeCrosshairMove(function(pr){lwLeg(pr);try{ofTip(pr)}catch(e){}});
@@ -2960,14 +2962,26 @@ function cmOpen(e){var p=drPt(e,false);if(!p||!LW.g)return;LW.cmp=p;var sym=bpSy
  var x=e.clientX,y=e.clientY;flyOpen({getBoundingClientRect:function(){return{left:x,right:x,top:y-6,bottom:y-6}}},h,false)}
 /* 466: narx shkalasida o'ng tugma (TradingView kabi): tiklash, avto, faqat shamlar bo'yicha, teskari, Oddiy/Foiz/100 ga indeks/Logarifmik,
    Yorliqlar va Chiziqlar (ichki menyu), sozlamalar. Holat: tc_ct {pm 0..3, inv}, tc_cs {sco, lv, pl, grid}. */
-var PST={uz:{rst:'Narx shkalasini tiklash',auto:'Avto (ma\'lumotni ekranga sig\'dirish)',sco:'Faqat narx grafigi bo\'yicha masshtab',inv:'Shkalani teskari qilish',pm0:'Oddiy',pm2:'Foiz',pm3:'100 ga indekslangan',pm1:'Logarifmik',lb:'Yorliqlar',ln:'Chiziqlar',lv:'Oxirgi narx yorlig\'i',pl:'Oxirgi narx chizig\'i',grid:'Panjara chiziqlari',back:'Orqaga',more:'Boshqa sozlamalar…'},
- ru:{rst:'Сбросить шкалу цены',auto:'Авто (вписать данные в экран)',sco:'Масштабировать только график цены',inv:'Инвертировать шкалу',pm0:'Обычная',pm2:'Проценты',pm3:'Индексированная к 100',pm1:'Логарифмическая',lb:'Метки',ln:'Линии',lv:'Метка последней цены',pl:'Линия последней цены',grid:'Линии сетки',back:'Назад',more:'Другие настройки…'},
- en:{rst:'Reset price scale',auto:'Auto (fits data to screen)',sco:'Scale price chart only',inv:'Invert scale',pm0:'Regular',pm2:'Percent',pm3:'Indexed to 100',pm1:'Logarithmic',lb:'Labels',ln:'Lines',lv:'Symbol last price label',pl:'Symbol last price line',grid:'Grid lines',back:'Back',more:'More settings…'}};
+var PST={uz:{rst:'Narx shkalasini tiklash',auto:'Avto (ma\'lumotni ekranga sig\'dirish)',sco:'Faqat narx grafigi bo\'yicha masshtab',inv:'Shkalani teskari qilish',pm0:'Oddiy',pm2:'Foiz',pm3:'100 ga indekslangan',pm1:'Logarifmik',lb:'Yorliqlar',ln:'Chiziqlar',cd:'Sham yopilishigacha vaqt',lv:'Oxirgi narx yorlig\'i',pl:'Oxirgi narx chizig\'i',grid:'Panjara chiziqlari',back:'Orqaga',more:'Boshqa sozlamalar…'},
+ ru:{rst:'Сбросить шкалу цены',auto:'Авто (вписать данные в экран)',sco:'Масштабировать только график цены',inv:'Инвертировать шкалу',pm0:'Обычная',pm2:'Проценты',pm3:'Индексированная к 100',pm1:'Логарифмическая',lb:'Метки',ln:'Линии',lv:'Метка последней цены',cd:'Отсчёт до закрытия бара',pl:'Линия последней цены',grid:'Линии сетки',back:'Назад',more:'Другие настройки…'},
+ en:{rst:'Reset price scale',auto:'Auto (fits data to screen)',sco:'Scale price chart only',inv:'Invert scale',pm0:'Regular',pm2:'Percent',pm3:'Indexed to 100',pm1:'Logarithmic',lb:'Labels',ln:'Lines',lv:'Symbol last price label',cd:'Countdown to bar close',pl:'Symbol last price line',grid:'Grid lines',back:'Back',more:'More settings…'}};
+/* 573: sham yopilishigacha qolgan vaqt — oxirgi narx yorlig'i ostida, narx shkalasida (TradingView «Countdown to bar close»); har soniya.
+   Sozlama: narx shkalasi menyusi → Yorliqlar → «Sham yopilishigacha vaqt» (cs.cd). Replay'da va yorliq o'chiq bo'lsa — yo'q */
+function cdTick(){var g=LW.g,se=LW.se,ch=LW.ch,el=LW.el;if(!g||!se||!ch||!el)return;var d=el.querySelector('.lwcd');if(!d)return;var K=csG(),D;
+ try{D=se.data()}catch(e){D=null}var b=D&&D[D.length-1];if(!K.cd||!K.lv||!b||b.close==null||g.rp||document.hidden){d.style.display='none';return}
+ var sec=TFS[g.tf]||3600,now=Date.now()/1000,end;if(g.tf=='1M'){var t=new Date(b.time*1000);end=Date.UTC(t.getUTCFullYear(),t.getUTCMonth()+1,1)/1000}else end=b.time+sec;
+ var r=Math.max(0,Math.floor(end-now)),z=function(n){return(n<10?'0':'')+n},dd=Math.floor(r/86400),hh=Math.floor(r%86400/3600),mm=Math.floor(r%3600/60),ss=r%60;
+ var tx=dd?dd+'d '+z(hh)+'h':hh?z(hh)+':'+z(mm)+':'+z(ss):z(mm)+':'+z(ss);
+ /* LWC narx yorlig'i — ko'rinib turgan oxirgi sham narxida; hisoblagich o'sha yorliq ostida */
+ var vr=null;try{vr=ch.timeScale().getVisibleLogicalRange()}catch(e){}var ix=vr?Math.max(0,Math.min(D.length-1,Math.floor(vr.to))):D.length-1,lb=ix==D.length-1?b:D[ix];
+ var y=se.priceToCoordinate(ix==D.length-1?(LW.rlast||b.close):lb.close),w=0;try{w=ch.priceScale('right').width()}catch(e){}if(y==null||!w||y<0||y>el.clientHeight-40){d.style.display='none';return}
+ var upc=lb.close>=lb.open,c=upc?K.up:K.dn;d.style.cssText='display:block;right:0;width:'+w+'px;top:'+Math.round(y+9)+'px;background:'+c+';color:'+(upc?'#0b0b0c':'#fff');if(d.textContent!==tx)d.textContent=tx}
+setInterval(function(){try{cdTick()}catch(e){}},1000);
 function psT(k){return(PST[S.lang]||PST.uz)[k]||PST.uz[k]}
 function psMenu(e,sub){var x=e.clientX,y=e.clientY;LW.pse={clientX:x,clientY:y};var C=ctS(),K=csG(),au=true;try{au=LW.ch.priceScale('right').options().autoScale!==false}catch(q){}
  var ck=function(on){return'<em class="psk">'+(on?'✓':'')+'</em>'},it=function(on,txt,f,sc,ar){return'<div class="fi" onclick="'+f+'">'+ck(on)+'<span class="cmn">'+esc(txt)+'</span>'+(sc?'<i class="cms">'+sc+'</i>':'')+(ar?'<i class="cms">›</i>':'')+'</div>'},
   h='<div class="cmx psm">';
- if(sub=='lb')h+=it(0,'‹ '+psT('back'),'psMenu(LW.pse)')+'<hr>'+it(K.lv,psT('lv'),'psCs(\'lv\',\'lb\')');
+ if(sub=='lb')h+=it(0,'‹ '+psT('back'),'psMenu(LW.pse)')+'<hr>'+it(K.lv,psT('lv'),'psCs(\'lv\',\'lb\')')+it(K.cd,psT('cd'),'psCs(\'cd\',\'lb\')');
  else if(sub=='ln')h+=it(0,'‹ '+psT('back'),'psMenu(LW.pse)')+'<hr>'+it(K.pl,psT('pl'),'psCs(\'pl\',\'ln\')')+it(K.grid,psT('grid'),'psCs(\'grid\',\'ln\')');
  else h+='<div class="fi" onclick="flyClose();psReset()">'+CMI.rst+'<span class="cmn">'+esc(psT('rst'))+'</span><i class="cms">Alt + R</i></div><hr>'
   +it(au,psT('auto'),'flyClose();psAuto()')+it(K.sco,psT('sco'),'psCs(\'sco\')')+it(C.inv,psT('inv'),'flyClose();ctSet(\'inv\','+(C.inv?0:1)+')','Alt + I')+'<hr>'
