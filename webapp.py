@@ -2208,6 +2208,8 @@ _BB_C: dict = {}
 
 async def api_bubbles(request):
     body, _uid = await _body(request)
+    if not (await pro_status(_uid))["on"]:          # 575: Bubbles — Pro
+        return web.json_response({"pro": False, "b": []}, headers=NO_CACHE)
     sym = re.sub(r"[^A-Z0-9]", "", str(body.get("sym") or "").upper())
     sym = re.sub(r"(USDT|USDC|FDUSD)$", "", sym) + "USDT"
     tf = str(body.get("tf") or "")
