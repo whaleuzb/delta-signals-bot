@@ -2347,6 +2347,15 @@ function oaiSync(p){var g=LW.g,k=g&&alKey(g);if(!k||k.m!='crypto')return;var on=
  api('oaisub',{op:on?'set':'del',sym:k.s}).then(function(d){if(d&&d.pro===false){proWall('ai');return}if(prev&&prev.split('|')[0]===k.s)toast(on?[sy+': avto tahlil signallari botga yuboriladi (15m, 1h, 4h)',sy+': сигналы автоанализа будут приходить в бот',sy+': auto analysis signals will be sent to the bot'][L]:['Avto tahlil signallari o\'chirildi','Сигналы автоанализа выключены','Auto analysis signals off'][L])}).catch(function(){LW.osK=''})}
 function oaiNeed(){var g=LW.g,k=g&&alKey(g);if(!k||k.m!='crypto')return;var key=k.s+'|'+g.tf;if(LW.oaK===key&&LW.oaT&&Date.now()-LW.oaT<60000)return;if(LW.oaK!==key)LW.oaD=null;LW.oaK=key;LW.oaT=Date.now();
  api('oai',{sym:k.s,tf:g.tf}).then(function(d){if(LW.oaK!==key)return;LW.oaD=d;if(d&&d.pro===false&&!LW.oaW){LW.oaW=1;proWall('ai')}LW.dv=(LW.dv||0)+1;drDraw()}).catch(function(){LW.oaT=Date.now()-45000})}
+/* 572: botga yuborilgan signal — grafikda ajratilgan ramka, «🔔 Bot signali», kirish/SL/TP (shu tanga va TF bo'lsa, 6 soat) */
+function oaiFocus(x,P,se,xr,wd,up,dn,L){var F=OAF,g=LW.g,k=g&&alKey(g);if(!F||!k||wlBase(k.s)!==F.s||(F.tf&&g.tf!==F.tf)||Date.now()-F.at>21600000)return;
+ var ya=se.priceToCoordinate(F.hi),yb=se.priceToCoordinate(F.lo);if(ya==null||yb==null)return;var lg=F.side=='long',c=lg?up:dn,xe=xr+wd,h=Math.max(4,yb-ya);
+ x.save();x.strokeStyle='#e8ecdf';x.lineWidth=2;x.setLineDash([]);x.strokeRect(xr-2.5,ya-2.5,wd+5,h+5);x.fillStyle=c;x.globalAlpha=.16;x.fillRect(xr,ya,wd,h);x.globalAlpha=1;
+ var ln=function(v,cc,tx){var yy=se.priceToCoordinate(v);if(yy==null||yy<0||yy>P.h)return;x.strokeStyle=cc;x.lineWidth=1.2;x.setLineDash([5,3]);x.beginPath();x.moveTo(xr-30,yy);x.lineTo(xe,yy);x.stroke();x.setLineDash([]);
+  x.font='700 9.5px ui-monospace,Menlo,monospace';x.textAlign='right';x.lineWidth=3;x.strokeStyle='#0b0b0c';x.strokeText(tx+' '+fp(v),xr-34,yy+3);x.fillStyle=cc;x.fillText(tx+' '+fp(v),xr-34,yy+3)};
+ ln(F.e,'#e8ecdf',['Kirish','Вход','Entry'][L]);ln(F.sl,dn,'SL');F.tp.forEach(function(v,j){ln(v,up,'TP'+(j+1))});
+ x.font='800 11px ui-monospace,Menlo,monospace';var ty=Math.max(14,ya-24),t1='🔔 '+['Bot signali','Сигнал бота','Bot signal'][L]+' · '+(lg?'▲ LONG':'▼ SHORT')+(F.tf?' · '+F.tf:''),w=x.measureText(t1).width+14,lx=Math.max(4,Math.min(xr-2,P.w-w-4));
+ x.fillStyle='rgba(11,11,12,.92)';x.fillRect(lx,ty-12,w,18);x.fillStyle=c;x.fillRect(lx,ty-12,3,18);x.textAlign='left';x.fillStyle='#e8ecdf';x.fillText(t1,lx+7,ty+1);x.restore()}
 function oaiPaint(x,P,p){var D=LW.oaD,se=LW.se,L=gxL();if(!se)return;try{oaiSync(p)}catch(e){}x.font='600 10.5px sans-serif';x.textAlign='left';x.fillStyle='rgba(232,236,223,.6)';
  if(!D){x.fillText(['Avto tahlil: hisoblanmoqda…','Автоанализ: расчёт…','Auto analysis: computing…'][L],10,P.h-92);return}
  if(D.pro===false){x.fillText(['Avto tahlil — Pro','Автоанализ — Pro','Auto analysis — Pro'][L],10,P.h-92);return}
@@ -2378,7 +2387,7 @@ function oaiPaint(x,P,p){var D=LW.oaD,se=LW.se,L=gxL();if(!se)return;try{oaiSync
    LB.push(function(){x.fillStyle='rgba(11,11,12,.9)';x.fillRect(xr+2,ty-12,250,28);x.fillStyle=c;x.fillRect(xr+2,ty-12,2,28);
    x.font='800 11px ui-monospace,Menlo,monospace';x.textAlign='left';x.lineWidth=3;x.strokeStyle='#0b0b0c';var t1=(lg?'▲ LONG':'▼ SHORT')+' · '+SN[u.st][L];x.strokeText(t1,xr+6,ty);x.fillStyle=c;x.fillText(t1,xr+6,ty);
    x.font='600 9.5px ui-monospace,Menlo,monospace';var t2=fp(u.lo)+'–'+fp(u.hi)+' · SL '+fp(u.sl)+' · TP '+fp(u.tp[0])+' · R:R '+u.rr;x.strokeText(t2,xr+6,ty+12);x.fillStyle='rgba(232,236,223,.85)';x.fillText(t2,xr+6,ty+12)});
-   H.push({k:'u',ya:Math.min(ya,ty-10),yb:Math.max(yb,ty+14),x0:xr,u:u})});if(p.lb==1||p.lb===true)LB.forEach(function(f){f()})}   /* 545: setup yozuvlari — sozlamada yoqilsa (standart yashirin; tafsilot — hover) */
+   H.push({k:'u',ya:Math.min(ya,ty-10),yb:Math.max(yb,ty+14),x0:xr,u:u})});if(p.lb==1||p.lb===true)LB.forEach(function(f){f()});try{oaiFocus(x,P,se,xr,wd,up,dn,L)}catch(e){}}   /* 545: setup yozuvlari — sozlamada yoqilsa (standart yashirin; tafsilot — hover) */
  if(p.mt!==0&&+p.mt!==0&&D.mtf){var ks=Object.keys(D.mtf),bx=10,by=P.h-112-(D.live&&D.live.d0!=null?45:0),w=228,hh=16+ks.length*15+(D.live&&D.live.d0!=null?45:0);x.fillStyle='rgba(14,15,16,.85)';x.fillRect(bx,by,w,hh);x.strokeStyle='rgba(232,236,223,.12)';x.strokeRect(bx+.5,by+.5,w-1,hh-1);
   x.font='700 10px ui-monospace,Menlo,monospace';x.textAlign='left';x.fillStyle='rgba(232,236,223,.7)';x.fillText(['Avto tahlil','Автоанализ','Auto analysis'][L],bx+7,by+12);
   ks.forEach(function(k,i){var m=D.mtf[k],yy=by+27+i*15,bc=m.bias=='bull'?up:m.bias=='bear'?dn:'#9aa094';x.fillStyle='#e8ecdf';x.fillText(k,bx+7,yy);x.fillStyle=bc;x.fillText(m.bias=='bull'?'▲ bull':m.bias=='bear'?'▼ bear':'● neutral',bx+42,yy);
@@ -3954,6 +3963,13 @@ function wpGo(s){try{tg.HapticFeedback.selectionChanged()}catch(e){}clearTimeout
 function wpLists(){var o=wlAll();sheetOpen('<h4>'+esc(wpL(0))+'</h4>'+Object.keys(o.L).map(function(n){return'<div class="wpli'+(n==o.n?' on':'')+'" onclick="wpUse(this.dataset.n)" data-n="'+esc(n)+'"><span>'+esc(n)+'</span><small>'+o.L[n].length+'</small></div>'}).join('')
   +'<div class="wpli" onclick="sheetClose();wlNew()"><span>+ '+esc(stl('wl_new'))+'</span></div>'+(Object.keys(o.L).length>1?'<div class="wpli" style="color:#ff5c5c" onclick="sheetClose();wlRm()"><span>✕ '+esc(stl('wl_rm'))+': '+esc(o.n)+'</span></div>':''))}
 function wpUse(n){sheetClose();var o=wlAll();if(!o.L[n])return;o.n=n;wlPut(o);WP.P={};WP.old={};wpDraw();wpPoll()}
+/* 572: bot xabaridagi «Ilovada ochish» (/app?sym=X&tf=1h&oai=side,lo,hi,e,sl,tp1..) — o'sha tanga grafigi, o'sha TF, Avto tahlil yoqiladi
+   va botga yuborilgan setup grafikda ajratib ko'rsatiladi (OAF, 6 soat). oai'siz (devor xabarlari) — faqat grafik. */
+var OAF=null;
+function deepChart(q){var s=wlBase(q.get('sym')||'');if(!s)return;var tf=TFS[q.get('tf')]?q.get('tf'):null,o=String(q.get('oai')||'').split(',');
+ if(o.length>=5&&(o[0]=='long'||o[0]=='short')){var n=o.slice(1).map(Number);if(n.every(isFinite)){OAF={s:s,tf:tf,side:o[0],lo:n[0],hi:n[1],e:n[2],sl:n[3],tp:n.slice(4),at:Date.now()};
+  var L=indList();if(!L.some(function(x){return x.t=='oai'}))L.push({id:'oai'+Date.now().toString(36),t:'oai',on:1,p:indLastP('oai')});else L.forEach(function(x){if(x.t=='oai'){x.on=1;x.p=x.p||{};if(x.p.sg===0)x.p.sg=1}});indLSave(L)}}
+ try{navPush()}catch(e){}chTerm(s,null,tf||undefined);var k=0,f=function(){if(LW.g===S.page&&LW.el){if(!LW.fs)lwFs(true);try{indApply(true)}catch(e){}return}if(++k<80)setTimeout(f,150)};setTimeout(f,150)}
 function chTerm(base,sh,tf){base=wlBase(base);if(!base)return;tick();try{if(!MCF)localStorage.setItem('tc_dsym',base)}catch(e){}S.page={id:'term',ch:base,chi:{symbol:base+'USDT',price:null,market:'crypto',ch:1},tf:tf&&TFS[tf]?tf:'1h',c:null,adds:[],drag:null,pend:null,sh:sh||null};
  var p=document.getElementById('page');p.scrollTop=0;termRender();if(!p.classList.contains('show'))pageShow();termLoad()}
 function chTermRender(g){var i=g.chi,p=document.getElementById('page');TER.W=Math.max(280,Math.min(560,(p.clientWidth||390)-28-12));
@@ -4925,6 +4941,6 @@ navWrap(['openGroup','cxTerm','cxStats','openTerm','dfTrades','dfTerm','newSig',
   var saved=null;try{saved=localStorage.getItem('tc_ws')}catch(e){}
   S.cur=(S.ws.filter(function(x){return x.id==+saved})[0]||S.ws[0]||{}).id;if(saved&&String(saved).indexOf('cx:')==0)S.cur=saved;if(EMB&&DQ.get('ws')&&S.ws.some(function(x){return x.id==+DQ.get('ws')}))S.cur=+DQ.get('ws');if(EMB&&/^cx:[a-z]+$/.test(DQ.get('ws')||''))S.cur=DQ.get('ws');
   var q=q0;if(TABS.indexOf(q.get('tab'))>=0)S.tab=q.get('tab');if(!S.ws.length&&S.tab=='home')S.tab='top';if(q.get('g'))setTimeout(function(){openGroup(+q.get('g'))},50);if(q.get('df'))setTimeout(function(){dfGo(+q.get('acc')||null)},50);if(q.get('ref'))setTimeout(openRef,50);
-  render();load();if(DESK)dwSet();setTimeout(function(){if(!S.cex)cexLoad();dfxLoad()},800);setInterval(function(){if(!document.hidden&&(S.tab=='home'||S.tab=='signals')&&!pgOn()&&!document.getElementById('sheet').classList.contains('show'))load()},30000)})
+  render();load();if(DESK)dwSet();if(!EMB&&q.get('sym'))setTimeout(function(){deepChart(q)},400);setTimeout(function(){if(!S.cex)cexLoad();dfxLoad()},800);setInterval(function(){if(!document.hidden&&(S.tab=='home'||S.tab=='signals')&&!pgOn()&&!document.getElementById('sheet').classList.contains('show'))load()},30000)})
  .catch(function(){document.getElementById('view').innerHTML='<div class="empty glass">Error</div>'})})();
 </script></body></html>

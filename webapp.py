@@ -520,7 +520,10 @@ async def oai_loop(_app=None):
                             f"{T['z']}: " + ", ".join(T.get(z, z.upper()) for z in s_["why"]),
                             f"{T['c']}: " + ", ".join(T.get(c, c) for c in s_["conf"]),
                             f"<i>{T['note']}</i>"])
-                        await notify.send(uid, msg, langs[uid], "/app?sym=" + sym[:-4])
+                        # 572: «Ilovada ochish» — aynan shu tahlil: tanga, TF va setup (zona/kirish/SL/TP) havolada
+                        g8 = lambda v: f"{v:.8g}"
+                        oq = ",".join([s_["side"], g8(s_["lo"]), g8(s_["hi"]), g8(s_["e"]), g8(s_["sl"])] + [g8(v) for v in s_["tp"][:3]])
+                        await notify.send(uid, msg, langs[uid], f"/app?sym={sym[:-4]}&tf={tf}&oai={oq}")
                     if not last.get("_init"):
                         last["_init"] = 1
                         changed = True
