@@ -2933,6 +2933,22 @@ async def api_dfcandles(request):
         src = "binance"
     elif ex in ("bn", "by", "okx", "bg"):
         mkt, src = "x:%s:%s" % (ex, "p" if mkt == "futures" else "s"), None
+    if body.get("live") and not before:
+        # 576: jonli yangilanish — faqat oxirgi 3 sham, o'sha manbadan; 1.5 s kesh (barcha foydalanuvchilar uchun umumiy).
+        # Avval grafik 15 s da bir to'liq so'rov (+30 s kesh) bilan yangilanardi — narx 15–45 s kechikardi
+        lk = ("L", mkt, pair, tf, src)
+        hit = _CANDLES.get(lk)
+        if hit and _t.monotonic() - hit[0] < 1.5:
+            rows, used = hit[1], hit[2]
+        else:
+            now = int(_t.time() * 1000)
+            inf = {}
+            cs = await tracker.klines_any(mkt, pair, now - 3 * _TF_MS[tf], tf, now, limit=3, only=src, info=inf)
+            rows = [[c.open_ms, float(c.open), float(c.high), float(c.low), float(c.close), float(getattr(c, "volume", 0) or 0)]
+                    + ([float(c.tb)] if getattr(c, "tb", None) is not None else []) for c in cs][-3:]
+            used = inf.get("src")
+            _CANDLES[lk] = (_t.monotonic(), rows, used)
+        return web.json_response({"tf": tf, "c": rows, "src": used, "inc": True, "live": 1}, headers=NO_CACHE)
     key = (mkt, pair, tf, before, src)
     hit = _CANDLES.get(key)
     if hit and _t.monotonic() - hit[0] < (600 if before else 30):
