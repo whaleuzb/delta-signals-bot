@@ -1353,7 +1353,7 @@ function cxSpotOpen(){var g=S.page;if(!g||!g.cx||g.cx.mkt!='spot')return;api('ce
 /* 596: kompyuterdagi oddiy grafik (g.ch) — pastki paneldagi birja (BP.ex) pozitsiyasi shu juftlikda bo'lsa: kirish, TP, SL, LIQ, limitlar
    grafikda va surib boshqariladi. Birja terminali (g.cx) bilan bir xil funksiyalar — g.bxc «virtual cx» konteksti orqali */
 function chCx(g){if(!g||!g.ch||g.cx||g.view||typeof bpOn!='function'||!bpOn())return null;var ex=BP.ex;if(!ex||ex=='paper'||ex=='dipfunded')return null;if(!cexAcc(ex))return null;
- var sym=g.chi.symbol;if(!g.bxc||g.bxc.cx.ex!==ex||g.bxc.cx.sym!==sym)g.bxc={id:'term',cx:{ex:ex,sym:sym,mkt:'fut'}};var c=g.bxc;c.c=g.c;c.pend=g.pend;c.drag=g.drag;c.xarm=g.xarm;return c}
+ var sym=g.view?wlBase(g.view)+'USDT':g.chi.symbol;if(!g.bxc||g.bxc.cx.ex!==ex||g.bxc.cx.sym!==sym)g.bxc={id:'term',cx:{ex:ex,sym:sym,mkt:'fut'}};var c=g.bxc;c.c=g.c;c.pend=g.pend;c.drag=g.drag;c.xarm=g.xarm;return c}
 /* 600: simulyator (BP.ex=='paper') — grafikdagi juftlikning pozitsiyasi: guruh/kanal hisobida signal (BP.gp, termLines signal yo'li),
    shaxsiy hisobda paper pozitsiya (BP.pp: TP/SL surish → paper tpsl) va limit orderlar. Surib qo'yib yuborilsa — tasdiq oynasi */
 function chPp(g){if(!g||!g.ch||g.cx||typeof bpOn!='function'||!bpOn()||BP.ex!='paper')return null;var b=wlBase(g.view||g.ch);
@@ -4193,7 +4193,7 @@ function chOpenKey(key){api('chartpub',{op:'get',key:key}).then(function(r){if(!
 function sigAttach(){var g=LW.g;if(!g||!g.sig)return;var D=drGet();confirmBox(stl(D.length?'sa_q':'sa_rm'),function(){api('chartpub',{op:'sig',sig:g.sig,d:D,inds:indList(),tf:g.tf}).then(function(r){haptic('success');toast(PI.ok+' '+esc(stl(r.key?'sa_ok':'sa_off')))}).catch(function(){toast(esc(t('err')))})})}
 function tplShare(n){if(!SET||!SET.tp)return;var k=SET.tp.k,v=(tplAll()[k]||{})[n];if(!v)return;api('chartpub',{op:'tpl',k:k,n:n,v:v}).then(function(r){if(!r.key)return;var u='https://t.me/'+(S.bot||BOT)+'?startapp=tp_'+r.key;
  try{tg.openTelegramLink('https://t.me/share/url?url='+encodeURIComponent(u)+'&text='+encodeURIComponent('📐 '+n))}catch(e){openLink(u)}}).catch(function(){toast(esc(t('err')))})}
-function lwLines(force){var g=LW.g,se=LW.se;if(!g||!se||LW.drag&&!force)return;var i=termItem();if(!i)return;var L=(g.view?[]:termLines(i,g)).concat(alLines(g)).concat(otLines());LW.L=L;
+function lwLines(force){var g=LW.g,se=LW.se;if(!g||!se||LW.drag&&!force)return;var i=termItem();if(!i)return;var L=(g.view&&!(g.ch&&(chCx(g)||chPp(g)))?[]:termLines(i,g)).concat(alLines(g)).concat(otLines());   /* 602: boshqa juftlik ko'rilganda ham birja/simulyator pozitsiyasi */LW.L=L;
  var sig=JSON.stringify(L.map(function(l){return[l.k,l.p,l.lb,l.c,l.hit,l.dr]}))+(g.xarm?g.xarm.k:'')+(LW.arm?LW.arm.k:'');
  if(sig!==LW.sig||force){LW.sig=sig;
   Object.keys(LW.pl).forEach(function(k){if(!L.some(function(l){return l.k==k})){se.removePriceLine(LW.pl[k].pl);LW.pl[k].el.remove();LW.pl[k].hd.remove();delete LW.pl[k]}});
