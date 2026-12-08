@@ -1330,7 +1330,10 @@ function tvGo(){var T=S.tv,i=T.info,fut=T.mkt=='fut';if(!i)return;
   .catch(function(e){toast(esc(t(e==429?'cx_e_rate':'cx_e_net')));tvRe()})})}
 function cxTerm(ex,sym,mkt){tick();S.page={id:'term',cx:{ex:ex,sym:sym,mkt:mkt=='spot'?'spot':'fut'},tf:'1h',c:null,adds:[],drag:null,pend:null};var p=document.getElementById('page');p.scrollTop=0;termRender();if(!p.classList.contains('show'))pageShow();termLoad();cxOrders(ex);cxSpotOpen()}
 function cxSpotOpen(){var g=S.page;if(!g||!g.cx||g.cx.mkt!='spot')return;api('cextrade',{ex:g.cx.ex,op:'spot_open',a:{}}).then(function(d){if(S.page!==g||!d.ok)return;g.so=d.r||[];if(S.tv)S.tv.sopen=g.so;if(!g.drag&&!g.pend)termRender()}).catch(function(){})}
-function cxCan(g){var a=cexAcc(g.cx.ex)||{};return!!(a.trade&&a.trade[g.cx.mkt])}
+function cxCan(g){var a=cexAcc(g.cx.ex)||{};if(a.trade===null)return true;   /* 586: ruxsatni tekshirib bo'lmadi — bloklamaymiz, birja o'zi javob beradi */
+ return!!(a.trade&&a.trade[g.cx.mkt])}
+/* 586: savdo ruxsati yo'q — sababi va yechimi (avval chiziqlar jim surilmay qolardi) */
+function cxRoTxt(g){var bn=g.cx.ex=='binance';return t('cx_ro').replace('{p}',bn?(g.cx.mkt=='spot'?'Enable Spot & Margin Trading':'Enable Futures'):'Trade')+(bn&&g.cx.mkt!='spot'?' '+t('cx_ro_bn'):'')}
 function cxOrdList(g){return g.cx.mkt=='spot'?(g.so||[]):((S.cxo||{})[g.cx.ex]||[])}
 function cxItem(g){var ex=g.cx.ex,a=cexAcc(ex)||{},sym=g.cx.sym,base={df:1,cx:1,id:'cx',symbol:sym,side:'LONG',lev:1,status:'NONE',tps:[],orders:[]};
  var spot=g.cx.mkt=='spot',p=spot?null:(a.pos||[]).filter(function(x){return x.sym==sym})[0],O=cxOrdList(g).filter(function(o){return o.sym==sym});
@@ -1380,6 +1383,7 @@ function cxTermRender(g){var i=termItem(),ex=g.cx.ex,a=cexAcc(ex)||{},p=document
     +(can&&lim?'<button class="btn" style="margin:0;flex:none;width:auto;padding:8px 10px" onclick="cxEditLim(\''+o.id+'\')">'+ic('pen',13)+'</button>':'')
     +(can?'<button class="btn" style="margin:0;color:var(--r);flex:none;width:42px;padding:8px 0" onclick="cxCancel(\''+ex+'\',\''+esc(o.sym)+'\',\''+o.id+'\','+(o.algo?1:0)+')">✕</button>':'')+'</div></div>'}).join('');
  if(can)h+='<div class="rs" style="margin:10px 4px 0;line-height:1.5">'+PI.tip+' '+esc(t(spot?'cx_drag_spot':'cx_drag'))+'</div>';
+ else if(a.trade)h+='<div class="card glass" style="margin-top:10px;padding:12px 14px"><div class="rs" style="line-height:1.5">'+PI.warn+' '+esc(cxRoTxt(g))+'</div><div style="display:flex;gap:8px;margin-top:10px"><button class="btn" onclick="cexOpen(\''+esc(ex)+'\')">'+esc(t('cx_perm'))+'</button><button class="btn p" onclick="S.cex=null;cexLoad(1);toast(esc(t(\'wait\')))">'+esc(t('cx_recheck'))+'</button></div></div>';
  h+='<div class="endsp"></div>';p.innerHTML=h;termBind()}
 function cxCancel(ex,sym,id,algo){var g=S.page,spot=g&&g.cx&&g.cx.mkt=='spot';confirmBox(t('tr_cancel_q'),function(){api('cextrade',{ex:ex,op:spot?'spot_cancel':'fut_cancel',a:{sym:sym,id:id,algo:!!algo}}).then(function(d){
  if(d.ok){toast(esc(t('tr_cancelled')));cxOrders(ex);cxSpotOpen()}else toast(esc(cexErr(d.err))+(d.msg?'<br><span style="opacity:.7;font-size:12px">'+esc(d.msg)+'</span>':''))}).catch(function(){toast(esc(t('cx_e_net')))})})}
@@ -4138,7 +4142,9 @@ function lwPos(){var se=LW.se,ov=LW.ov;if(!se||!ov)return;var h=ov.clientHeight-
  R.sort(function(a,b){return a.y-b.y});for(var q=1;q<R.length;q++)if(R[q].y<R[q-1].y+18&&!R[q].out)R[q].y=R[q-1].y+18;
  R.forEach(function(r){r.o.el.style.transform='translateY('+Math.round(r.y-9)+'px)';r.o.hd.style.transform='translateY('+Math.round(r.y-9)+'px)';r.o.hd.style.right=(sw+6)+'px';
   r.o.hd.style.visibility=r.out?'hidden':''})}
-function lwDown(e){var t_=e.target.closest&&e.target.closest('.lwl.dr,.lwh');if(!t_||e.target.closest('[data-x]'))return;var k=t_.getAttribute('data-k'),o=LW.pl[k];if(!o||!o.l.dr||o.l.hit)return;
+function lwDown(e){var t_=e.target.closest&&e.target.closest('.lwl.dr,.lwh');
+ if(!t_&&e.target.closest&&e.target.closest('.lwl')&&LW.g&&LW.g.cx&&!cxCan(LW.g)){haptic('error');toast(esc(cxRoTxt(LW.g)));return}   /* 586 */
+ if(!t_||e.target.closest('[data-x]'))return;var k=t_.getAttribute('data-k'),o=LW.pl[k];if(!o||!o.l.dr||o.l.hit)return;
  e.preventDefault();e.stopPropagation();
  if(e.pointerType!=='mouse'&&!lwArmed(k)){LW.arm={k:k,u:Date.now()+6000};haptic('selection');toast(esc(t('lw_armed')));lwLines(true);
   setTimeout(function(){if(LW.arm&&LW.arm.k==k&&Date.now()>=LW.arm.u&&!LW.drag){LW.arm=null;lwLines(true)}},6100);return}
