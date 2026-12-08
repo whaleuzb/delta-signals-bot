@@ -191,13 +191,21 @@ async def klines(code: str, tf: str, tf_ms: int, start_ms: int, end_ms: int | No
                 pts = [(t, tot if code == "TOTAL" else btc) for t, tot, btc in g if (tot if code == "TOTAL" else btc)]
             elif code == "USDTD":
                 g, u = await asyncio.gather(_cmc_global(start_ms, end_ms, tf_ms), _cmc_usdt(start_ms, end_ms, tf_ms))
-                step = {"5m": 300_000, "1h": 3_600_000}.get(_cmc_iv(tf_ms), 86_400_000)
-                um = {t - t % step: v for t, v in u}
+                # eng yaqin vaqtdagi Tether qiymati (yarim qadam ichida) — CMC kunlik nuqtalari 00:00 va 23:59 bo'lishi
+                # mumkin, aniq kalit bo'yicha moslashtirish bo'shliqlar qoldirardi
+                import bisect
+                step = _IV_MS[_cmc_iv(tf_ms)]
+                u.sort()
+                ut = [t for t, _v in u]
                 pts = []
                 for t, tot, _b in g:
-                    v = um.get(t - t % step)
-                    if v and tot:
-                        pts.append((t, v / tot * 100))
+                    j = bisect.bisect_left(ut, t)
+                    best = None
+                    for k in (j - 1, j):
+                        if 0 <= k < len(u) and abs(ut[k] - t) <= step * 0.6 and (best is None or abs(ut[k] - t) < abs(ut[best] - t)):
+                            best = k
+                    if best is not None and tot:
+                        pts.append((t, u[best][1] / tot * 100))
             else:
                 return []
     except Exception as e:
