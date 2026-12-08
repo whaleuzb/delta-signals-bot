@@ -3739,7 +3739,7 @@ function gaDep(){var w=saWs();if(!w)return;var v=window.prompt(gaT('setd')+' —
 /* ---- order chiptasi (o'ngda suzuvchi) ---- */
 var OT={side:'buy',mkt:'fut',type:'market',amt:'',price:'',lev:10,tp:'',sl:''};
 function otOpen(side){OT.side=side;if(BP.ex=='paper'){if(!saWs())OT.mkt='fut';otDraw();return}var acc=cexAcc(BP.ex)||{},tr=acc.trade||{};if(OT.mkt=='fut'&&tr.fut===false)OT.mkt='spot';if(OT.mkt=='spot'&&tr.spot===false)OT.mkt='fut';otDraw()}
-function otDraw(){var c=document.getElementById('lwfsc');if(!c)return;var o=document.getElementById('ot');if(!o){o=document.createElement('div');o.id='ot';c.appendChild(o);o.addEventListener('click',otClick);o.addEventListener('input',function(e){var k=e.target.getAttribute('data-f');if(k)OT[k]=e.target.value})}
+function otDraw(){var c=document.getElementById('lwfsc');if(!c)return;var o=document.getElementById('ot');if(!o){o=document.createElement('div');o.id='ot';c.appendChild(o);o.addEventListener('click',otClick);o.addEventListener('input',function(e){var k=e.target.getAttribute('data-f');if(k){OT[k]=e.target.value;try{lwLines(true)}catch(q){}}})}
  var sym=bpSym(),gw=BP.ex=='paper'?saWs():null,fut=OT.mkt=='fut',buy=OT.side=='buy',pap=BP.ex=='paper'&&!gw;
  o.innerHTML='<div class="oth">'+(gw?'<span class="gaic">'+(gw.channel?PI.chan:PI.grp)+'</span>':exB(BP.ex,18))+'<b>'+esc(sym)+'USDT</b><span style="flex:1"></span><span class="otx" data-o="x">✕</span></div>'
   +(BP.ex=='paper'?'<div class="otac" data-o="acc">'+esc(gaT('acc'))+': <b>'+esc(saName())+'</b> ▾</div>':'')
@@ -3750,7 +3750,7 @@ function otDraw(){var c=document.getElementById('lwfsc');if(!c)return;var o=docu
   +'<label>'+esc(bt('amt'))+'</label><input data-f="amt" value="'+esc(OT.amt)+'" inputmode="decimal">'
   +(fut?'<label>'+esc(bt('lev'))+'</label><div class="otl">'+(pap||gw?[2,5,10,20,50]:[3,5,10,20,50]).map(function(l){return'<span class="'+(+OT.lev==l?'on':'')+'" data-lev="'+l+'">'+l+'x</span>'}).join('')+'</div>':'')
   +(fut||gw?'<label>'+esc(gw?gaT('tps'):bt('tp'))+'</label><input data-f="tp" value="'+esc(OT.tp)+'" inputmode="decimal"><label>'+esc(bt('sl'))+'</label><input data-f="sl" value="'+esc(OT.sl)+'" inputmode="decimal">':'')
-  +'<button class="otgo '+(buy?'b':'s')+'" data-o="go">'+esc((fut?(buy?bt('lng'):bt('sht')):(buy?bt('buy'):bt('sell')))+' '+sym)+'</button>'}
+  +'<button class="otgo '+(buy?'b':'s')+'" data-o="go">'+esc((fut?(buy?bt('lng'):bt('sht')):(buy?bt('buy'):bt('sell')))+' '+sym)+'</button>';try{lwLines(true)}catch(q){}}
 /* 474: simulyatordan ulangan guruh/kanallarga signal — order oynasida «Guruhga signal ham yuborish», guruhlar tanlanadi (tc_otsig).
    Simulyator pozitsiyasi ochilgach har bir tanlangan guruhga `act:newsig` (fut, leveraj, LONG/SHORT, market/limit, TF = grafik, SL, TP lar vergul bilan, marja). */
 var SGT={uz:['Guruhga signal ham yuborish','Guruh yoki kanal tanlang','Ulangan guruh yo\'q — botni guruhingizga qo\'shing','Signal uchun SL va kamida bitta TP kerak','bir nechta — vergul bilan','Signal yuborildi','Signal yuborilmadi'],
@@ -3767,7 +3767,7 @@ function otSigSend(a,tot){var W=sgWs().map(function(w){return w.id}),ids=(OT.sws
  ids.forEach(function(id){var A={ws:id,sym:bpSym(),kind:'fut',lev:a.lev,side:a.side=='long'?'LONG':'SHORT',mode:a.price?'limit':'market',tf:LW.g&&LW.g.tf||'1h',entry:a.price||null,sl:sl,tps:tps,amount:a.margin};
   api('act',{action:'newsig',args:A}).then(function(r){if(r.pending){toast(esc(t('slow')));return}var w=sgWs().filter(function(x){return x.id==id})[0];toast((r.ok?PI.mega:PI.warn)+' '+esc((r.ok?sgT(5):sgT(6))+' · '+(w?wsName(w):'')+(r.ok?'':': '+noEmoji(String(r.msg||'').replace(/<[^>]+>/g,'')))))}).catch(function(){toast(esc(sgT(6)))})})}
 function otClick(e){var l=e.target.closest('[data-lev]');if(l){OT.lev=+l.getAttribute('data-lev');otDraw();return}var sw=e.target.closest('[data-sw]');if(sw){var id=+sw.getAttribute('data-sw'),L=OT.sws||[];OT.sws=L.indexOf(id)>=0?L.filter(function(x){return x!==id}):L.concat([id]);sgSave();otDraw();return}var x=e.target.closest('[data-o]');if(!x)return;var k=x.getAttribute('data-o');
- if(k=='x'){var o=document.getElementById('ot');if(o)o.remove();return}if(k=='acc'){saMenu(x);return}if(k=='buy'||k=='sell')OT.side=k;else if(k=='fut'||k=='spot')OT.mkt=k;else if(k=='market'||k=='limit')OT.type=k;else if(k=='sig'){OT.sig=!OT.sig;sgSave()}else if(k=='go'){otGo();return}otDraw()}
+ if(k=='x'){var o=document.getElementById('ot');if(o)o.remove();try{lwLines(true)}catch(q){}return}if(k=='acc'){saMenu(x);return}if(k=='buy'||k=='sell')OT.side=k;else if(k=='fut'||k=='spot')OT.mkt=k;else if(k=='market'||k=='limit')OT.type=k;else if(k=='sig'){OT.sig=!OT.sig;sgSave()}else if(k=='go'){otGo();return}otDraw()}
 function otGo(){if(BP.ex=='paper'&&saWs()){gaOrder();return}var sym=bpSym()+'USDT',fut=OT.mkt=='fut',tot=parseFloat(String(OT.amt).replace(',','.')),a={sym:sym,type:OT.type};if(!(tot>0)){toast(esc(bt('amt')));return}
  if(OT.type=='limit'){var p=parseFloat(String(OT.price).replace(',','.'));if(!(p>0)){toast(esc(bt('price')));return}a.price=p}
  if(fut){var lv=+OT.lev||10;a.side=OT.side=='buy'?'long':'short';a.lev=lv;a.margin=Math.round(tot/lv*100)/100;var tp=parseFloat(String(OT.tp||'').split(/[,;\s]+/)[0]),sl=parseFloat(OT.sl);if(tp>0)a.tp=tp;if(sl>0)a.sl=sl}else{a.side=OT.side;a.quote=tot}
@@ -3947,6 +3947,16 @@ function alKey(g){if(g.view)return{s:String(g.view).replace(/(USDT|USDC)$/,'')+'
  if(g.df)return{s:String(g.df.sym).replace(/(USDT|USDC)$/,'')+'USDT',m:'crypto'};var i=termItem();return i?{s:i.symbol,m:i.market=='futures'?'futures':'crypto'}:null}
 function alReq(g,a){var k=alKey(g);if(!k)return Promise.reject();a.sym=k.s;a.mkt=k.m;var s0=k.s;return api('alerts',a).then(function(d){if(S.page===g&&(alKey(g)||{}).s===s0){g.al=d.a||[];g.alT=Date.now();lwLines(true);if(LW.rp=='al')rpDraw()}return d})}
 function alLoad(g){var k=alKey(g);if(!k)return;if(g.alS===k.s&&Date.now()-(g.alT||0)<30000)return;g.alS=k.s;g.alT=Date.now();alReq(g,{op:'list'}).catch(function(){})}
+/* 583: buyurtma oynasi (OT) ochiq bo'lsa — kiritilgan Limit, TP lar va SL grafikda: foiz (leverajli, ROE) va $ (summa kiritilgan bo'lsa).
+   Market'da hisob joriy narxdan. Chiziqlar surilmaydi (qiymat oynada o'zgartiriladi), har kiritishda yangilanadi */
+function otLines(){if(!document.getElementById('ot'))return[];var num=function(v){v=parseFloat(String(v==null?'':v).replace(',','.'));return v>0?v:null};
+ var fut=OT.mkt=='fut',dir=fut?(OT.side=='buy'?1:-1):1,lv=fut?(+OT.lev||1):1,tot=num(OT.amt),lim=OT.type=='limit'?num(OT.price):null,L=[];
+ var ref=function(){return lim||LW.rlast||0},f=function(p){var r=ref();if(!r)return'';var mv=(p/r-1)*dir,pc=mv*100*lv;return(pc>=0?'+':'')+pc.toFixed(2)+'%'+(tot?' · '+(mv>=0?'+':'−')+'$'+n2(Math.abs(mv*tot)):'')};
+ if(lim)L.push({k:'ot_e',p:lim,c:'#b4b9ae',lb:'Limit',dr:false,np:0});
+ String(OT.tp||'').split(/[,;\s]+/).map(num).filter(Boolean).forEach(function(p,k,a){L.push({k:'ot_tp'+k,p:p,c:'#c2f23a',lb:a.length>1?'TP'+(k+1):'TP',dr:false,f:f})});
+ var sl=num(OT.sl);if(sl)L.push({k:'ot_sl',p:sl,c:'#ff5c5c',lb:'SL',dr:false,f:f});
+ if(fut&&lv>1){var r0=lim||LW.rlast;if(r0){var lq=r0*(1-dir/lv);if(lq>0)L.push({k:'ot_liq',p:lq,c:'#ff9f43',lb:'LIQ',dr:false,ns:true})}}
+ return L}
 function alLines(g){return(g.al||[]).filter(function(a){return a.sym===(g.alS||'')}).map(function(a){return{k:'al'+a.id,p:a.p,lb:'🔔'+(a.note?' '+a.note:''),c:'#ffc83d',dr:!a.hit,x:true,hit:a.hit,np:0}})}
 function alAdd(g,p){p=termRound(p);alReq(g,{op:'add',price:p}).then(function(d){if(d.ok===false){if(d.pro){proWall('alert');return}toast(esc(t('al_max')));return}haptic('success');toast(esc(t('al_ok')))}).catch(function(){toast(esc(t('err')))})}
 function alMove(g,k,p){alReq(g,{op:'move',id:+k.slice(2),price:p}).then(function(){haptic('success')}).catch(function(){lwLines(true)})}
@@ -4093,7 +4103,7 @@ function chOpenKey(key){api('chartpub',{op:'get',key:key}).then(function(r){if(!
 function sigAttach(){var g=LW.g;if(!g||!g.sig)return;var D=drGet();confirmBox(stl(D.length?'sa_q':'sa_rm'),function(){api('chartpub',{op:'sig',sig:g.sig,d:D,inds:indList(),tf:g.tf}).then(function(r){haptic('success');toast(PI.ok+' '+esc(stl(r.key?'sa_ok':'sa_off')))}).catch(function(){toast(esc(t('err')))})})}
 function tplShare(n){if(!SET||!SET.tp)return;var k=SET.tp.k,v=(tplAll()[k]||{})[n];if(!v)return;api('chartpub',{op:'tpl',k:k,n:n,v:v}).then(function(r){if(!r.key)return;var u='https://t.me/'+(S.bot||BOT)+'?startapp=tp_'+r.key;
  try{tg.openTelegramLink('https://t.me/share/url?url='+encodeURIComponent(u)+'&text='+encodeURIComponent('📐 '+n))}catch(e){openLink(u)}}).catch(function(){toast(esc(t('err')))})}
-function lwLines(force){var g=LW.g,se=LW.se;if(!g||!se||LW.drag&&!force)return;var i=termItem();if(!i)return;var L=(g.view?[]:termLines(i,g)).concat(alLines(g));LW.L=L;
+function lwLines(force){var g=LW.g,se=LW.se;if(!g||!se||LW.drag&&!force)return;var i=termItem();if(!i)return;var L=(g.view?[]:termLines(i,g)).concat(alLines(g)).concat(otLines());LW.L=L;
  var sig=JSON.stringify(L.map(function(l){return[l.k,l.p,l.lb,l.c,l.hit,l.dr]}))+(g.xarm?g.xarm.k:'')+(LW.arm?LW.arm.k:'');
  if(sig!==LW.sig||force){LW.sig=sig;
   Object.keys(LW.pl).forEach(function(k){if(!L.some(function(l){return l.k==k})){se.removePriceLine(LW.pl[k].pl);LW.pl[k].el.remove();LW.pl[k].hd.remove();delete LW.pl[k]}});
