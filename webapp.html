@@ -5051,9 +5051,6 @@ navWrap(['openGroup','cxTerm','cxStats','openTerm','dfTrades','dfTerm','newSig',
   var saved=null;try{saved=localStorage.getItem('tc_ws')}catch(e){}
   S.cur=(S.ws.filter(function(x){return x.id==+saved})[0]||S.ws[0]||{}).id;if(saved&&String(saved).indexOf('cx:')==0)S.cur=saved;if(EMB&&DQ.get('ws')&&S.ws.some(function(x){return x.id==+DQ.get('ws')}))S.cur=+DQ.get('ws');if(EMB&&/^cx:[a-z]+$/.test(DQ.get('ws')||''))S.cur=DQ.get('ws');
   var q=q0;if(TABS.indexOf(q.get('tab'))>=0)S.tab=q.get('tab');if(!S.ws.length&&S.tab=='home')S.tab='top';if(q.get('g'))setTimeout(function(){openGroup(+q.get('g'))},50);if(q.get('df'))setTimeout(function(){dfGo(+q.get('acc')||null)},50);if(q.get('ref'))setTimeout(openRef,50);
-  render();load();if(DESK)dwSet();if(!EMB&&q.get('sym'))setTimeout(function(){deepChart(q)},400);
-  /* 578: chatlar ro'yxatidagi «OCHISH» — Telegram parametrsiz ochadi; 20 daqiqa ichida kelgan avto signal/devor xabari bo'lsa — o'sha grafik (bir marta) */
-  else if(!EMB&&d.oai_last&&d.oai_last.q&&!q.get('g')&&!q.get('df')&&!q.get('tab')&&!q.get('ref')&&!sp){var ok0=null;try{ok0=localStorage.getItem('tc_oail')}catch(e){}
-   if(ok0!==String(d.oai_last.at)){try{localStorage.setItem('tc_oail',String(d.oai_last.at))}catch(e){}setTimeout(function(){deepChart(new URLSearchParams(d.oai_last.q))},400)}}setTimeout(function(){if(!S.cex)cexLoad();dfxLoad()},800);setInterval(function(){if(!document.hidden&&(S.tab=='home'||S.tab=='signals')&&!pgOn()&&!document.getElementById('sheet').classList.contains('show'))load()},30000)})
+  render();load();if(DESK)dwSet();if(!EMB&&q.get('sym'))setTimeout(function(){deepChart(q)},400);setTimeout(function(){if(!S.cex)cexLoad();dfxLoad()},800);setInterval(function(){if(!document.hidden&&(S.tab=='home'||S.tab=='signals')&&!pgOn()&&!document.getElementById('sheet').classList.contains('show'))load()},30000)})
  .catch(function(){document.getElementById('view').innerHTML='<div class="empty glass">Error</div>'})})();
 </script></body></html>
