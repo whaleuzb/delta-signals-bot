@@ -3995,6 +3995,8 @@ STRINGS.update({
     "desk.bad": {"uz": "Kirish havolasi eskirgan. Ilovada «Telegram orqali kirish»ni qayta bosing.",
                  "ru": "Ссылка для входа устарела. Нажмите «Войти через Telegram» в приложении ещё раз.",
                  "en": "The sign-in link has expired. Press “Sign in with Telegram” in the app again."},
+    "wg.off": {"uz": "Chat ichidagi widjetlar hozircha Telegram tomonidan yoqilmagan — shu ma'lumot ilovada:", "ru": "Виджеты в чате пока не включены Telegram — эти данные есть в приложении:", "en": "In-chat widgets aren't enabled by Telegram yet — this is available in the app:"},
+    "wg.open_app": {"uz": "📱 Ilovada ochish", "ru": "📱 Открыть в приложении", "en": "📱 Open in the app"},
     "wg.fail": {"uz": "Widjetni yuborib bo'lmadi — Telegram ilovangizni yangilang yoki keyinroq urinib ko'ring.",
                 "ru": "Не удалось отправить виджет — обновите Telegram или попробуйте позже.",
                 "en": "Could not send the widget — update Telegram or try again later."},

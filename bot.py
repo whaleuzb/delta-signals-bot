@@ -8108,6 +8108,20 @@ async def cmd_widgets(update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
                                               reply_markup=widgets_kb(lang))
 
 
+_WG_TAB = {"pos": "signals", "df": "wallet", "dip": "dip", "tour": "tour", "ref": "dip"}
+
+
+async def _widget_fallback(bot, uid: int, lang, param: str, err: Exception) -> bool:
+    """595: Telegram 2026-12-06 dan beri `sendWidget`ni rad etadi (`Input_media_widget_not_allowed`).
+    Shunday bo'lsa — xato o'rniga ilovaning tegishli bo'limini ochadigan tugmali xabar."""
+    if "widget_not_allowed" not in str(err).lower() or not BOT_USERNAME:
+        return False
+    await bot.send_message(uid, i18n.t("wg.off", lang), reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton(
+        i18n.t("wg.open_app", lang), url=f"https://t.me/{BOT_USERNAME}?startapp={param}",
+        api_kwargs={"style": "success"})]]))
+    return True
+
+
 async def on_widgets_cb(update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
     q = update.callback_query
     await q.answer()
@@ -8124,7 +8138,9 @@ async def on_widgets_cb(update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
         return
     try:
         await f(ctx.bot, uid, lang)
-    except Exception:
+    except Exception as e:
+        if await _widget_fallback(ctx.bot, uid, lang, _WG_TAB.get(kind, "home"), e):
+            return
         log.exception("Widjet yuborilmadi (%s)", kind)
         await q.message.reply_text(i18n.t("wg.fail", lang))
 
@@ -8137,7 +8153,9 @@ async def cmd_start(update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
         try:
             if await widgets.send_trade(ctx.bot, uid, int(ctx.args[0][3:]), lang):
                 return
-        except Exception:
+        except Exception as e:
+            if await _widget_fallback(ctx.bot, uid, lang, "sg_" + ctx.args[0][3:], e):
+                return
             log.exception("Savdo widjeti yuborilmadi")
             await update.effective_message.reply_text(i18n.t("wg.fail", lang))
             return
