@@ -6070,8 +6070,12 @@ def _open_on_cex_kb(sig_id: int, d: dict, lang):
     """353: guruh postida "🏦 Birjamda ochish" — Mini App to'g'ridan-to'g'ri (startapp=sg_<id>):
     o'quvchi signalni o'z birjasi (Binance) yoki Dip Funded hisobida bir bosishda ochadi.
     Main Mini App yoqilmagan bo'lsa yoki kripto bo'lmasa — tugmasiz. Post keyin tahrirlanmaydi."""
-    if not (BOT_USERNAME and MAIN_APP) or d.get("market", "crypto") not in ("crypto", "futures"):
+    if not BOT_USERNAME:
         return None
+    if not MAIN_APP or d.get("market", "crypto") not in ("crypto", "futures"):
+        # 594: tugmasiz qolardi — endi botni ishga tushirish tugmasi (bosgan odam broadcast ro'yxatiga kiradi)
+        return InlineKeyboardMarkup([[InlineKeyboardButton(
+            i18n.t("sig.open_bot", lang), url=f"https://t.me/{BOT_USERNAME}?start=grp")]])
     return InlineKeyboardMarkup([[InlineKeyboardButton(
         i18n.t("sig.open_cex", lang), url=f"https://t.me/{BOT_USERNAME}?startapp=sg_{sig_id}",
         api_kwargs={"style": "success"}),

@@ -3320,6 +3320,23 @@ async def api_top(request):
     }, headers=NO_CACHE)
 
 
+async def api_wa(request):
+    """594: Mini App'da «botdan xabar olish» ruxsati (`requestWriteAccess` yoki `allows_write_to_pm`) —
+    foydalanuvchi broadcast ro'yxatiga qo'shiladi (havola orqali kirganlar ham; avval ularga yozib bo'lmasdi)."""
+    body, uid = await _body(request)
+    if not body.get("ok"):
+        return web.json_response({"ok": False}, headers=NO_CACHE)
+    from urllib.parse import parse_qs
+    try:
+        u = json.loads((parse_qs(str(body.get("initData") or "")).get("user") or ["{}"])[0])
+    except Exception:
+        u = {}
+    if not isinstance(u, dict) or int(u.get("id") or 0) != uid:
+        u = {}
+    await db.upsert_user(uid, (u.get("username") or None), (u.get("first_name") or None), private=True)
+    return web.json_response({"ok": True}, headers=NO_CACHE)
+
+
 async def api_diptasks(request):
     """282: DIP Earn — faol vazifalar (bajarilganlari belgilangan) va joylashtirish
     arizasi uchun auditoriya ma'lumoti."""
@@ -4859,6 +4876,7 @@ def routes() -> list:
         web.post("/api/app/top", api_top),
         web.post("/api/app/diptop", api_diptop),
         web.post("/api/app/diptasks", api_diptasks),
+        web.post("/api/app/wa", api_wa),
         web.post("/api/app/hstat", api_hstat),
         web.post("/api/app/period", api_period),
         web.post("/api/app/group", api_group),

@@ -3969,6 +3969,7 @@ STRINGS.update({
                      "en": "🔔 <b>{sym}</b> fell below {price}\nNow: {cur}"},
     "ntf.btn": {"uz": "📱 Ilovada ochish", "ru": "📱 Открыть в приложении", "en": "📱 Open in app"},
     "sig.open_cex": {"uz": "🏦 Birjamda ochish", "ru": "🏦 Открыть на бирже", "en": "🏦 Open on my exchange"},
+    "sig.open_bot": {"uz": "🤖 Botni ishga tushirish", "ru": "🤖 Запустить бота", "en": "🤖 Start the bot"},
     "sig.chat_trade": {"uz": "⚡ Chatda savdo", "ru": "⚡ Сделка в чате", "en": "⚡ Trade in chat"},
     "wg.btn": {"uz": "🧩 Chat vidjetlari", "ru": "🧩 Виджеты в чате", "en": "🧩 Chat widgets"},
     "wg.pos": {"uz": "📊 Ochiq pozitsiyalar (jonli)", "ru": "📊 Открытые позиции (онлайн)", "en": "📊 Open positions (live)"},
