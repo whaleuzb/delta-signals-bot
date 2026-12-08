@@ -524,7 +524,10 @@ html.dwide #lwwl{order:8}#lwrp{order:8;width:280px;flex:none;display:flex;flex-d
 #drfly .gxi span{flex:1}#drfly .gxs{font-style:normal;font-size:11px;color:rgba(232,236,223,.45);margin-left:12px;white-space:nowrap}#drfly .gxi b.gxf{display:inline;color:rgba(232,236,223,.2);font-size:15px;margin-left:8px;cursor:pointer;width:18px;text-align:center}
 #drfly .gxi:hover b.gxf{color:rgba(232,236,223,.55)}#drfly .gxi b.gxf.on{color:#ffc83d}
 #gxbar{position:absolute;z-index:9;display:flex;align-items:center;gap:1px;padding:3px;border-radius:8px;background:rgba(24,26,21,.96);border:1px solid rgba(255,255,255,.14);box-shadow:0 8px 24px rgba(0,0,0,.5);user-select:none;touch-action:none}
-#lwfsc>#gxbar{inset:auto}#gxbar .gxg{width:14px;height:28px;display:grid;place-items:center;cursor:grab;color:rgba(232,236,223,.4);font-size:12px}#gxbar .gxk{width:30px;height:30px;border-radius:6px;display:grid;place-items:center;cursor:pointer;color:#e8ecdf}
+#lwfsc>#gxbar{inset:auto}
+/* 579: telefonda asboblar qatori ekrandan keng bo'lib sahifani yonga surardi — o'z ichida suriladi; sahifa yonga qimirlamaydi; grafik ichidagi qatlamlar chegaradan chiqmaydi */
+#gxbar:not(.dock){max-width:calc(100% - 8px);overflow-x:auto;scrollbar-width:none}#gxbar:not(.dock)::-webkit-scrollbar{display:none}#gxbar .gxk,#gxbar .gxg{flex:none}
+.page{overflow-x:hidden;overscroll-behavior-x:none}#tbox{overflow:hidden}#gxbar .gxg{width:14px;height:28px;display:grid;place-items:center;cursor:grab;color:rgba(232,236,223,.4);font-size:12px}#gxbar .gxk{width:30px;height:30px;border-radius:6px;display:grid;place-items:center;cursor:pointer;color:#e8ecdf}
 #gxbar .gxk:hover{background:rgba(255,255,255,.08)}#gxbar .gxk.on{background:rgba(194,242,58,.18);color:#c2f23a}#gxbar svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.3;stroke-linecap:round;stroke-linejoin:round}
 .gxbt.on{color:#ffc83d}
 /* 461: ramkasiz asboblar — kompyuter yuqori qatori va chap panel (TradingView kabi, faqat hover/faol fon) */
@@ -1757,7 +1760,7 @@ function lwTickFmt(t,k){var d=lwD(t);if(k===0)return String(d.getFullYear());if(
 function lwPrec(p){if(!(p>0))return 2;var k=Math.max(2,Math.min(10,Math.ceil(-Math.log10(p))+4));if(p>=1000)k=2;else if(p>=1)k=Math.min(k,4);return k}
 function lwMount(g){var host=document.getElementById('tlw');if(!host)return;if(LW.fs&&LW.g!==g&&!dw())lwFs(false);if(LW.fs&&document.getElementById('lwfsc'))host=document.getElementById('lwfsc');
  if(LW.g!==g||!LW.el){if(LW.ch){try{LW.ch.remove()}catch(e){}}var keep=dw()&&LW.fs?{fs:LW.fs,wl:LW.wl,wlp:LW.wlp,fsev:LW.fsev}:null;if(keep&&LW.el&&LW.el.parentNode)LW.el.remove();
-  var el=document.createElement('div');el.style.cssText='position:absolute;inset:0';
+  var el=document.createElement('div');el.style.cssText='position:absolute;inset:0;overflow:hidden';
   var ch=LightweightCharts.createChart(el,{autoSize:true,
    layout:{attributionLogo:false,background:{type:'solid',color:'rgba(0,0,0,0)'},textColor:'rgba(200,205,194,.62)',fontSize:10,fontFamily:'-apple-system,BlinkMacSystemFont,Inter,Roboto,sans-serif'},
    grid:{vertLines:{color:'rgba(255,255,255,.035)'},horzLines:{color:'rgba(255,255,255,.035)'}},
@@ -2925,7 +2928,7 @@ function gxBar(){var host=gxHost();var b=document.getElementById('gxbar');var fa
   b.addEventListener('click',function(e){var x=e.target.closest('[data-gk]');if(x){var k=x.getAttribute('data-gk');if(g&&LW.g)drTool(k);gxBarSync()}})}
  var pos=null;try{pos=JSON.parse(localStorage.getItem('tc_dfpos')||'null')}catch(e){}var W=host.clientWidth,H=host.clientHeight;
  b.innerHTML='<span class="gxg" title="⠿">⠿</span>'+fav.filter(function(k){return DRI[k]}).map(function(k){return'<span class="gxk'+(LW.g&&LW.g.tool==k?' on':'')+'" data-gk="'+k+'" title="'+esc(gxName(k))+'">'+DRI[k]+'</span>'}).join('');
- var x=pos?pos.x:Math.max(60,(W-b.offsetWidth)/2),y=pos?pos.y:8;if(gxDock()){b.className='dock';b.style.left=b.style.top='';host.onwheel=function(e){if(host.scrollWidth>host.clientWidth){host.scrollLeft+=e.deltaY||e.deltaX;e.preventDefault()}};return}b.className='';b.style.left=Math.max(0,Math.min(W-b.offsetWidth,x))+'px';b.style.top=Math.max(0,Math.min(H-b.offsetHeight,y))+'px'}
+ var x=pos?pos.x:Math.max(dw()?60:4,(W-b.offsetWidth)/2),y=pos?pos.y:8;if(gxDock()){b.className='dock';b.style.left=b.style.top='';host.onwheel=function(e){if(host.scrollWidth>host.clientWidth){host.scrollLeft+=e.deltaY||e.deltaX;e.preventDefault()}};return}b.className='';b.style.left=Math.max(0,Math.min(W-b.offsetWidth,x))+'px';b.style.top=Math.max(0,Math.min(H-b.offsetHeight,y))+'px'}
 function gxBarSync(){var b=document.getElementById('gxbar');if(!b)return;var t=LW.g&&LW.g.tool;[].forEach.call(b.querySelectorAll('[data-gk]'),function(x){x.classList.toggle('on',x.getAttribute('data-gk')==t)})}
 function gxBarDrag(b){b.addEventListener('dblclick',function(e){if(e.target.closest('.gxg')&&dw()&&LW.fs)gxMode('d')});
  b.addEventListener('pointerdown',function(e){if(!e.target.closest('.gxg'))return;e.preventDefault();e.stopPropagation();
