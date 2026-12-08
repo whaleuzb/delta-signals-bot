@@ -524,6 +524,9 @@ async def oai_loop(_app=None):
                         g8 = lambda v: f"{v:.8g}"
                         oq = ",".join([s_["side"], g8(s_["lo"]), g8(s_["hi"]), g8(s_["e"]), g8(s_["sl"])] + [g8(v) for v in s_["tp"][:3]])
                         await notify.send(uid, msg, langs[uid], f"/app?sym={sym[:-4]}&tf={tf}&oai={oq}")
+                        # 578: chatlar ro'yxatidagi «OCHISH» (asosiy Mini App) parametrsiz ochiladi — ilova oxirgi signalni shundan oladi
+                        await db.set_setting(f"oai_last:{uid}", json.dumps({"q": f"sym={sym[:-4]}&tf={tf}&oai={oq}",
+                                                                            "at": int(time.time())}))
                     if not last.get("_init"):
                         last["_init"] = 1
                         changed = True
@@ -752,7 +755,14 @@ async def api_me(request):
                      and w["public_approved"] else None),
         })
     import dipfunded
-    return web.json_response({"uid": uid, "lang": lang, "ws": out,
+    ol = None
+    try:                                   # 578: oxirgi 20 daqiqadagi bot xabari (avto signal / devor) — «OCHISH» bilan ochilsa
+        v = json.loads(await db.get_setting(f"oai_last:{uid}") or "null")
+        if v and time.time() - float(v.get("at") or 0) < 1200:
+            ol = {"q": str(v.get("q") or "")[:300], "at": int(v["at"])}
+    except Exception:
+        ol = None
+    return web.json_response({"uid": uid, "lang": lang, "ws": out, "oai_last": ol,
                               "bot": request.app["bot_username"],
                               # 256: veb servisda Dip Funded kaliti yo'q (enabled() False) —
                               # havolalar faqat sayt manziliga bog'liq, hisoblarni bot beradi.
@@ -2690,6 +2700,7 @@ async def wall_loop(_app=None):
                                 lines.append("• " + T[kind].format(p=f"{p_:,.8g}".replace(",", " "), u="$" + _fk(u), sd=T[sd], d=d))
                             _WS_CD[ck] = time.time()
                             await notify.send(uid, "\n".join(lines), langs[uid], "/app?sym=" + sym[:-4])
+                            await db.set_setting(f"oai_last:{uid}", json.dumps({"q": "sym=" + sym[:-4], "at": int(time.time())}))
             except Exception:
                 log.info("Devor xabarlari", exc_info=True)
             await asyncio.sleep(30)
