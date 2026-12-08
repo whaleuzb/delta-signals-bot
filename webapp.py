@@ -2942,7 +2942,7 @@ async def api_dfcandles(request):
         if not idx.is_idx(sym):
             raise web.HTTPBadRequest()
         now = before - 1 if before else int(_t.time() * 1000)
-        n = 3 if body.get("live") and not before else _CN
+        n = 12 if body.get("live") and not before else _CN      # jonli: 12 ta olinadi (birinchi sham ochilishi to'g'ri bo'lsin), 3 tasi qaytadi
         cs = await idx.klines(sym, tf, _TF_MS[tf], now - (n - 1) * _TF_MS[tf], now, limit=n)
         rows = [[c.open_ms, float(c.open), float(c.high), float(c.low), float(c.close), float(c.volume or 0)]
                 for c in cs if not before or c.open_ms < before]

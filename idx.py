@@ -72,8 +72,18 @@ def _cmc_iv(tf_ms: int) -> str:
     return "5m" if tf_ms < 3_600_000 else "1h" if tf_ms < 86_400_000 else "1d"
 
 
+_IV_MS = {"5m": 300_000, "1h": 3_600_000, "1d": 86_400_000}
+
+
+def _cmc_rng(start_ms: int, end_ms: int, tf_ms: int) -> int:
+    """600-2: CMC bitta so'rovda ≤ 2200 nuqta beradi («Too many items requested. Limit is 2200») —
+    oraliq 2000 nuqtaga qisqartiriladi (aks holda kunlikdan kichik TF'larda grafik bo'sh edi)."""
+    return max(start_ms, end_ms - 2000 * _IV_MS[_cmc_iv(tf_ms)])
+
+
 async def _cmc_global(start_ms: int, end_ms: int, tf_ms: int) -> list[tuple[int, float, float]]:
     """[(ms, total_mcap, btc_dominance%)]"""
+    start_ms = _cmc_rng(start_ms, end_ms, tf_ms)
     j = await _get(f"{_CMC}/global-metrics/quotes/historical",
                    {"format": "chart_crypto_details", "interval": _cmc_iv(tf_ms),
                     "timeStart": start_ms // 1000, "timeEnd": end_ms // 1000})
@@ -96,6 +106,7 @@ async def _cmc_global(start_ms: int, end_ms: int, tf_ms: int) -> list[tuple[int,
 
 async def _cmc_usdt(start_ms: int, end_ms: int, tf_ms: int) -> list[tuple[int, float]]:
     """[(ms, usdt_mcap)]"""
+    start_ms = _cmc_rng(start_ms, end_ms, tf_ms)
     j = await _get(f"{_CMC}/cryptocurrency/historical",
                    {"id": 825, "convertId": 2781, "interval": _cmc_iv(tf_ms),
                     "timeStart": start_ms // 1000, "timeEnd": end_ms // 1000})
@@ -154,8 +165,9 @@ def _bucket(points, tf_ms: int, tf: str):
         else:
             b = t - t % tf_ms
         if len(p) == 2:
-            o = h = l = c = p[1]
-            v = 0.0
+            c = p[1]
+            o = out[-1].close if out and (cur is None or cur.open_ms != b) else c
+            h, l, v = max(o, c), min(o, c), 0.0
         else:
             o, h, l, c, v = p[1], p[2], p[3], p[4], p[5]
         if cur is None or cur.open_ms != b:
