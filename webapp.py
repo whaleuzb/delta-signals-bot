@@ -3893,11 +3893,25 @@ async def _cimg_fetch(c: str):
     async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=40)) as cs:
         url = _CIMG_FIX.get(c)
         if not url and c in _CEX_CG:
-            async with cs.get(f"https://api.coingecko.com/api/v3/exchanges/{_CEX_CG[c]}",
-                              headers={"accept": "application/json"}) as r:
-                if r.status != 200:
-                    raise RuntimeError(f"cg ex {r.status}")
-                url = (await r.json()).get("image")
+            # 598: tanga logotiplari bilan bir navbatda (2.5 s oraliq) — aks holda CoinGecko 429 qaytaradi;
+            # 429 bo'lsa 6 s kutib 2 marta qayta urinadi. Topilgan manzil keshda (db) saqlanadi.
+            for att in range(3):
+                async with _CG_SLOCK:
+                    w = _CG_Q["last"] + 2.5 - time.time()
+                    if w > 0:
+                        await asyncio.sleep(w)
+                    _CG_Q["last"] = time.time()
+                    async with cs.get(f"https://api.coingecko.com/api/v3/exchanges/{_CEX_CG[c]}",
+                                      headers={"accept": "application/json"}) as r:
+                        st = r.status
+                        if st == 200:
+                            url = (await r.json()).get("image")
+                if st == 200:
+                    break
+                if st != 429 or att == 2:
+                    raise RuntimeError(f"cg ex {st}")
+                await asyncio.sleep(6)
+            log.info("Birja logosi manzili %s: %s", c, url)
             if not url:
                 return None
         if not url:
