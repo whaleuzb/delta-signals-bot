@@ -1310,6 +1310,30 @@ async def ensure_dw_task(ctx) -> None:
         log.warning("Delta Wear vazifasi yaratilmadi", exc_info=True)
 
 
+BN_REF_URL = "https://www.binanceuz.co/join?ref=MAMURJON"
+BN_TASK_REWARD = 300.0
+
+
+async def ensure_bn_task(ctx) -> None:
+    """592: Earn'da Binance Uzbekistan (referal) vazifasi — bir marta yaratiladi, logotip bilan.
+    Havola vazifasi: ro'yxatdan o'tganini tekshirib bo'lmaydi (egasi shunday tanladi)."""
+    try:
+        if await db.get_setting("bn_task_id"):          # bir marta (o'chirilsa ham qayta yaratilmaydi)
+            return
+        tid = await db.dip_task_add("link", "Binance Uzbekistan", BN_REF_URL, None, BN_TASK_REWARD,
+                                    note="O'zbekistondagi yagona qonuniy birja: aksiya va kripto savdosi. "
+                                         "Ro'yxatdan o'ting va $100 bonus oling")
+        try:
+            with open(os.path.join(_ANNOUNCE_DIR, "bn_logo.png"), "rb") as f:
+                await db.dip_task_set_logo(tid, f.read())
+        except Exception:
+            log.warning("Binance vazifasi logotipi qo'yilmadi", exc_info=True)
+        await db.set_setting("bn_task_id", str(tid))
+        log.info("Earn: Binance Uzbekistan vazifasi yaratildi (#%s)", tid)
+    except Exception:
+        log.warning("Binance vazifasi yaratilmadi", exc_info=True)
+
+
 async def _app_diptask(ctx, uid: int, lang, a) -> tuple[bool, str]:
     """282: DIP Earn vazifasi — kanal/guruh bo'lsa obuna bot orqali tekshiriladi,
     bot/havola vazifalarida tekshirib bo'lmaydi (bosilgani yetarli)."""
@@ -12831,6 +12855,7 @@ def main() -> None:
     app.job_queue.run_once(announce_channel_job, 90)
     app.job_queue.run_once(announce_preview_job, 75)
     app.job_queue.run_once(ensure_dw_task, 30)
+    app.job_queue.run_once(ensure_bn_task, 35)
     app.job_queue.run_repeating(promo_job, interval=60, first=45)
     app.job_queue.run_once(promo_emoji_job, 15)
     app.job_queue.run_repeating(housekeeping_job, interval=86400, first=240)
