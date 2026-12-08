@@ -957,6 +957,15 @@ async def api_tickers(request):
             out[b0] = [m[b0][0], round(m[b0][1], 2)]
         else:
             miss.append(b0)
+    import idx as _idx
+    for b0 in [x for x in miss if _idx.is_idx(x)]:    # 599: indekslar
+        try:
+            v = await _idx.last(b0)
+        except Exception:
+            v = None
+        if v:
+            out[b0] = [v[0], v[1]]
+    miss = [x for x in miss if not _idx.is_idx(x)]
     if miss:                                    # 439: faqat fyuchersda bor tangalar — MEXC fyuchers narxi (24s % siz)
         fm = await _wl_fut()
         for b0 in miss:
@@ -2927,6 +2936,20 @@ async def api_dfcandles(request):
     mkt = "futures" if body.get("mk") == "fut" else "crypto"
     # 564: tanlangan birja (qidiruvdagi qator): mx — MEXC, bn spot — Binance data-api, qolgani relay orqali
     ex = body.get("ex")
+    if ex == "ix":
+        # 599: bozor indekslari (TOTAL, BTC.D, USDT.D, SPX) — idx moduli (CMC / Yahoo), 60 s kesh o'zida
+        import idx
+        if not idx.is_idx(sym):
+            raise web.HTTPBadRequest()
+        now = before - 1 if before else int(_t.time() * 1000)
+        n = 3 if body.get("live") and not before else _CN
+        cs = await idx.klines(sym, tf, _TF_MS[tf], now - (n - 1) * _TF_MS[tf], now, limit=n)
+        rows = [[c.open_ms, float(c.open), float(c.high), float(c.low), float(c.close), float(c.volume or 0)]
+                for c in cs if not before or c.open_ms < before]
+        if body.get("live") and not before:
+            return web.json_response({"tf": tf, "c": rows[-3:], "src": "idx", "inc": True, "live": 1}, headers=NO_CACHE)
+        rows, inc = _inc(rows, 0 if before else _since(body))
+        return web.json_response({"tf": tf, "c": rows, "src": "idx", "inc": inc}, headers=NO_CACHE)
     if ex == "mx":
         src = "futures" if mkt == "futures" else "exchange"
     elif ex == "bn" and mkt == "crypto":
