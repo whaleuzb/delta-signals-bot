@@ -3883,13 +3883,25 @@ _CIMG_FIX = {
     "exaster2": "https://coin-images.coingecko.com/coins/images/69040/large/_ASTER.png",
     "exlighter2": "https://coin-images.coingecko.com/coins/images/71121/large/lighter.png",
 }
+# 598: qidiruv va watchlist'dagi birja logolari — CoinGecko exchanges API'dagi rasmiy rasm (id → image)
+_CEX_CG = {"exbinance2": "binance", "exbybit2": "bybit_spot", "exokx2": "okex", "exmexc2": "mxc", "exbitget2": "bitget"}
 
 
 async def _cimg_fetch(c: str):
     import aiohttp
     import base64
     async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=40)) as cs:
-        url = _CIMG_FIX.get(c) or (await _cg_map(cs)).get(c)
+        url = _CIMG_FIX.get(c)
+        if not url and c in _CEX_CG:
+            async with cs.get(f"https://api.coingecko.com/api/v3/exchanges/{_CEX_CG[c]}",
+                              headers={"accept": "application/json"}) as r:
+                if r.status != 200:
+                    raise RuntimeError(f"cg ex {r.status}")
+                url = (await r.json()).get("image")
+            if not url:
+                return None
+        if not url:
+            url = (await _cg_map(cs)).get(c)
         if not url:
             if _CG_Q["n"] >= 6:
                 raise RuntimeError("navbat to'la")
@@ -3918,7 +3930,7 @@ async def _cimg_fetch(c: str):
                 return None
             ct = r.headers.get("Content-Type", "image/png").split(";")[0]
             body = await r.read()
-        if c in _CIMG_FIX:
+        if c in _CIMG_FIX or c in _CEX_CG:
             # birja logosi — har doim PNG ga o'tkaziladi (format/sarlavha qanday bo'lmasin brauzer o'qiydi)
             log.info("Birja logosi %s: %s, %s bayt, boshi %r", c, ct, len(body), body[:12])
             try:
