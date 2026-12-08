@@ -12289,8 +12289,8 @@ ANNOUNCE_START = "signals"   # 442: kanaldagi tugma — t.me/<bot>?startapp=<shu
 _ANNOUNCE_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "announce")
 
 
-# 591: avval faqat adminga ko'rinish (preview) — tasdiqlangach False qilinadi
-ANNOUNCE_HOLD = True
+# 591: avval faqat adminga ko'rinish (preview); egasi «yubor» dedi — ochildi
+ANNOUNCE_HOLD = False
 ANNOUNCE_PREV_KEY = "announce_2026_12_all_prev"
 
 
@@ -12305,6 +12305,7 @@ def _ann_album() -> list[str]:
 async def _ann_send(bot, chat_id, caption: str, kb) -> tuple[list[int], int | None]:
     """E'lonni yuborish: albom bo'lsa — rasmlar + ostida tugmali matn (albomga tugma qo'yib bo'lmaydi);
     aks holda bitta rasm + izoh + tugma. Qaytaradi: (xabar id'lari, tugmali xabar id yoki None)."""
+    caption = premoji(html.escape(caption, quote=False))   # 591: premium emoji (xaritada bo'lsa)
     album = _ann_album()
     if len(album) >= 2:
         from telegram import InputMediaPhoto
@@ -12314,10 +12315,17 @@ async def _ann_send(bot, chat_id, caption: str, kb) -> tuple[list[int], int | No
         finally:
             for f in files:
                 f.close()
-        btn = await bot.send_message(chat_id, caption, reply_markup=kb, disable_web_page_preview=True)
+        btn = await bot.send_message(chat_id, caption, reply_markup=kb, disable_web_page_preview=True,
+                                     parse_mode=ParseMode.HTML)
         return [m.message_id for m in msgs], btn.message_id
+    mp4 = os.path.join(_ANNOUNCE_DIR, ANNOUNCE_FILE + ".mp4")
+    if os.path.exists(mp4):      # 591: harakatli (animatsiya) e'lon — ovozsiz mp4
+        with open(mp4, "rb") as f:
+            msg = await bot.send_animation(chat_id, f, caption=caption[:1024], reply_markup=kb, parse_mode=ParseMode.HTML,
+                                           width=1080, height=1350, duration=8)
+        return [msg.message_id], None
     with open(os.path.join(_ANNOUNCE_DIR, ANNOUNCE_FILE + ".png"), "rb") as f:
-        msg = await bot.send_photo(chat_id, f, caption=caption[:1024], reply_markup=kb)
+        msg = await bot.send_photo(chat_id, f, caption=caption, reply_markup=kb, parse_mode=ParseMode.HTML)
     return [msg.message_id], None
 
 
