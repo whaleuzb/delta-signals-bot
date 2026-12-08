@@ -289,7 +289,7 @@ RESULTLINK_CHAT_ID = int(_rl) if _rl.lstrip("-").isdigit() else None
 # 261: har bir taklif uchun DIP (Dip Funded DIP bilan bir xil qiymat).
 DIP_PER_REF = float(os.getenv("DIP_PER_REF", "5"))
 # 263: tokenlarni chiqarish shu balansdan boshlab ochiladi.
-DIP_MIN_OUT = float(os.getenv("DIP_MIN_OUT", "3000"))
+DIP_MIN_OUT = float(os.getenv("DIP_MIN_OUT", "1000"))   # 590: 3000 → 1000
 # 264: USDT qilib hamyonga chiqarishda tokenlardan olib qolinadigan komissiya (%).
 DIP_USDT_FEE_PCT = float(os.getenv("DIP_USDT_FEE_PCT", "10"))
 # 282: DIP Earn — o'z kanali/botini vazifa sifatida joylashtirish narxi (USDT).

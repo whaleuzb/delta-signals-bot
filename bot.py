@@ -1114,7 +1114,7 @@ async def _app_diplook(uid: int, a) -> tuple[bool, str]:
 
 
 async def _app_dipout(ctx, uid: int, lang, a) -> tuple[bool, str]:
-    """263/264: DIP tokenlarni chiqarish — faqat balans `DIP_MIN_OUT` (3000)
+    """263/264: DIP tokenlarni chiqarish — faqat balans `DIP_MIN_OUT` (1000)
     dan oshganda. Ikki yo'l: 'df' — Dip Funded DIP balansiga (darhol, API
     orqali, komissiyasiz); 'usdt' — hamyonga, tokenlardan `DIP_USDT_FEE_PCT`
     (10%) komissiya olib qolinadi, adminlar qo'lda to'laydi."""
