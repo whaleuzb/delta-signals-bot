@@ -1789,6 +1789,10 @@ function lwMount(g){var host=document.getElementById('tlw');if(!host)return;if(L
   ch.subscribeCrosshairMove(function(pr){lwLeg(pr);try{ofTip(pr)}catch(e){}});
   LW={of:{},ofK:{},cs:null,cst:null,indSer:[],indKey:null,bl:bl,ct:ct,vd:vd,el:el,ch:ch,se:se,ov:ov,g:g,pl:{},sig:'',dk:'',arm:null,drag:null,L:[],qu:Date.now()+900};if(keep){for(var kk in keep)LW[kk]=keep[kk];setTimeout(function(){lwFsHdr();wlRender();if(LW.wl)wlPoll()},0)}
   ov.addEventListener('pointerdown',lwDown);drInit();
+  /* 587: mobil — barmoq olingach kursor (+) chiziqlari grafikda qotib qolardi; 1.2 s dan keyin yashiriladi */
+  var chT=0,chC=function(){clearTimeout(chT);chT=setTimeout(function(){if(LW.ch!==ch)return;try{ch.clearCrosshairPosition();lwLeg({});ofTip({})}catch(e){}},1200)};
+  el.addEventListener('touchstart',function(){clearTimeout(chT)},{passive:true,capture:true});
+  el.addEventListener('touchend',chC,{passive:true,capture:true});el.addEventListener('touchcancel',chC,{passive:true,capture:true});
   /* 447: grafik maydonida ikki marta bosish — pastki panel indikatorlarini yashirish/ko'rsatish (narx shkalasi, chizmalar, yorliqlar va asbob tanlanganda emas) */
   el.addEventListener('pointerdown',function(e){LW.pd={x:e.clientX,y:e.clientY,t:Date.now()}},true);
   el.addEventListener('pointerup',function(e){var g2=LW.g,pd=LW.pd;if(!g2||g2.tool||LW.drag||LW.drg)return;if(!pd||Math.abs(pd.x-e.clientX)>8||Math.abs(pd.y-e.clientY)>8||Date.now()-pd.t>350){LW.tap=null;return}var t2=e.target;if(t2.closest&&t2.closest('.lwl,.lwh,.drmt,.rpui,[data-id],[data-x],button'))return;
