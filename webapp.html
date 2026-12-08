@@ -3703,13 +3703,13 @@ function brkClose(){fadeRm(document.getElementById('brk'),260)}
    guruhga signal (`newsig`, summa = marja), pozitsiyani yopish/qisman yopish/BE/TP-SL — botdagi signal amallari (guruhga xabar bilan).
    Depozit belgilanmagan bo'lsa — so'raladi (`dep`/`fdep`). Tanlangan hisob tcd_bpsa. Istalgan grafikdan «Signal» tugmasi — shu chipta. */
 var GAT={uz:{acc:'Hisob',me:'Shaxsiy',dep:'Depozit',spd:'Spot',ftd:'Futures',askf:'«{w}» futures depoziti belgilanmagan. Necha USDT?',asks:'«{w}» spot depoziti belgilanmagan. Necha USDT?',
-  need:'Signal uchun SL va kamida bitta TP kerak',tps:'TP (bir nechta — vergul bilan)',sent:'Signal yuborildi',nosig:'Ochiq signal yo\'q',pend:'Limit (kutilmoqda)',be:'BE',ed:'TP/SL',
+  need:'Signal uchun SL va kamida bitta TP kerak',tpsl:'TP qo\'yilsa, SL ham kerak (yoki ikkalasini bo\'sh qoldiring)',tps:'TP (bir nechta — vergul bilan)',sent:'Signal yuborildi',nosig:'Ochiq signal yo\'q',pend:'Limit (kutilmoqda)',be:'BE',ed:'TP/SL',
   eds:'Yangi SL:',edt:'Yangi TP lar (vergul bilan):',noacc:'Guruh yoki kanal ulanmagan — botni guruhingizga qo\'shing',sig:'Signal',pnl:'Ochiq PnL',free:'Bo\'sh',setd:'Depozit o\'zgartirish'},
  ru:{acc:'Счёт',me:'Личный',dep:'Депозит',spd:'Спот',ftd:'Фьючерсы',askf:'Фьючерсный депозит «{w}» не задан. Сколько USDT?',asks:'Спотовый депозит «{w}» не задан. Сколько USDT?',
-  need:'Для сигнала нужны SL и минимум один TP',tps:'TP (несколько — через запятую)',sent:'Сигнал отправлен',nosig:'Открытых сигналов нет',pend:'Лимит (ожидание)',be:'БУ',ed:'TP/SL',
+  need:'Для сигнала нужны SL и минимум один TP',tpsl:'Если указан TP, нужен и SL (или оставьте оба пустыми)',tps:'TP (несколько — через запятую)',sent:'Сигнал отправлен',nosig:'Открытых сигналов нет',pend:'Лимит (ожидание)',be:'БУ',ed:'TP/SL',
   eds:'Новый SL:',edt:'Новые TP (через запятую):',noacc:'Нет подключённых групп/каналов — добавьте бота в группу',sig:'Сигнал',pnl:'Открытый PnL',free:'Свободно',setd:'Изменить депозит'},
  en:{acc:'Account',me:'Personal',dep:'Deposit',spd:'Spot',ftd:'Futures',askf:'Futures deposit for “{w}” is not set. How many USDT?',asks:'Spot deposit for “{w}” is not set. How many USDT?',
-  need:'Signal needs SL and at least one TP',tps:'TP (several — comma separated)',sent:'Signal sent',nosig:'No open signals',pend:'Limit (waiting)',be:'BE',ed:'TP/SL',
+  need:'Signal needs SL and at least one TP',tpsl:'A TP needs an SL too (or leave both empty)',tps:'TP (several — comma separated)',sent:'Signal sent',nosig:'No open signals',pend:'Limit (waiting)',be:'BE',ed:'TP/SL',
   eds:'New SL:',edt:'New TPs (comma separated):',noacc:'No connected groups/channels — add the bot to your group',sig:'Signal',pnl:'Open PnL',free:'Free',setd:'Change deposit'}};
 function gaT(k){return(GAT[S.lang]||GAT.uz)[k]||GAT.uz[k]}
 try{BP.sa=localStorage.getItem('tcd_bpsa')||'me'}catch(e){BP.sa='me'}
@@ -3727,10 +3727,10 @@ function gaOrder(){var w=saWs();if(!w)return;var fut=OT.mkt=='fut',sym=bpSym(),t
  if(dep==null){var v=window.prompt(gaT(fut?'askf':'asks').replace('{w}',wsName(w)),'1000');if(v==null)return;v=parseFloat(String(v).replace(',','.'));if(!(v>0))return;
   actWs(fut?'fdep':'dep',v,w.id).then(function(r){if(r&&r.ok){w[fut?'fut_deposit':'deposit']=v;gaOrder()}});return}
  var tps=String(OT.tp||'').split(/[,;\s]+/).map(function(x){return parseFloat(x)}).filter(function(x){return x>0}),sl=parseFloat(String(OT.sl||'').replace(',','.'));
- if(!(sl>0)||!tps.length){toast(esc(gaT('need')));return}var px=null;if(OT.type=='limit'){px=parseFloat(String(OT.price).replace(',','.'));if(!(px>0)){toast(esc(bt('price')));return}}
+ if(tps.length&&!(sl>0)){toast(esc(gaT('tpsl')));return}if(!(sl>0))sl=null;var px=null;   /* 582: TP/SL majburiy emas */if(OT.type=='limit'){px=parseFloat(String(OT.price).replace(',','.'));if(!(px>0)){toast(esc(bt('price')));return}}
  var side=fut?(OT.side=='buy'?'LONG':'SHORT'):'LONG',mg=Math.round(tot/lv*100)/100;
  var A={ws:w.id,sym:sym,kind:fut?'fut':'spot',lev:fut?lv:null,side:side,mode:px?'limit':'market',tf:LW.g&&LW.g.tf||'1h',entry:px,sl:sl,tps:tps,amount:mg};
- confirmBox(gaT('sig')+' → '+wsName(w)+'\n\n'+side+' '+sym+'USDT'+(fut?' '+lv+'x':' spot')+' · $'+tot+(fut?' (margin $'+mg+')':'')+' · '+(px?'Limit '+px:'Market')+'\nSL '+sl+' · TP '+tps.join(', '),function(){var b=document.querySelector('#ot .otgo');if(b)b.disabled=true;
+ confirmBox(gaT('sig')+' → '+wsName(w)+'\n\n'+side+' '+sym+'USDT'+(fut?' '+lv+'x':' spot')+' · $'+tot+(fut?' (margin $'+mg+')':'')+' · '+(px?'Limit '+px:'Market')+'\n'+(sl?'SL '+sl:'SL —')+' · TP '+(tps.length?tps.join(', '):'—'),function(){var b=document.querySelector('#ot .otgo');if(b)b.disabled=true;
   api('act',{action:'newsig',args:A}).then(function(r){if(b)b.disabled=false;if(r.pending){toast(esc(t('slow')));return}toast((r.ok?PI.mega:PI.warn)+' '+esc(r.ok?gaT('sent')+' · '+wsName(w):noEmoji(String(r.msg||'').replace(/<[^>]+>/g,''))));
    if(r.ok){OT.amt='';otDraw();if(bpOn()){BP.open=1;BP.min=0;bpSave();bpMount()}setTimeout(function(){bpLoad(1)},1500)}}).catch(function(){if(b)b.disabled=false;toast('Error')})})}
 function gaAct(id,a,arg,args){toast(esc(t('wait')));return api('act',{sig:id,action:a,arg:arg,args:args}).then(function(r){if(r.pending){toast(esc(t('slow')));return}toast((r.ok?PI.ok:PI.err)+' '+esc(noEmoji(String(r.msg||'OK').replace(/<[^>]+>/g,''))));setTimeout(function(){bpLoad(1)},800)}).catch(function(){toast('Error')})}
@@ -4755,12 +4755,13 @@ function nsKind(k){nsSet('kind',k)}function nsSide(k){nsSet('side',k)}function n
 function nsArgs(){var sl=num(NS.sl),tps=nums(NS.tps);return{ws:NS.ws||S.cur,sym:NS.sym,kind:NS.kind,lev:NS.lev,side:NS.kind=='fut'?NS.side:'LONG',mode:NS.mode,tf:NS.tf||'1h',entry:num(NS.entry),sl:sl,tps:tps,amount:num(NS.amount)}}
 /* 369: botdagidek — avval TEKSHIRISH (bot bir xil tekshiruvdan o'tkazadi, post qilmaydi), keyin "Yuborish" */
 function nsSend(){nsKeep();var b=document.getElementById('ns_go'),A=nsArgs();
- if(!NS.sym||!A.sl||!A.tps.length||(NS.mode=='limit'&&!A.entry)){haptic('error');toast(esc(t('man_fill')));return}
+ if(!NS.sym||(NS.mode=='limit'&&!A.entry)){haptic('error');toast(esc(t('man_fill')));return}
+ if(A.tps.length&&!A.sl){haptic('error');toast(esc(gaT('tpsl')));return}   /* 582: TP/SL majburiy emas; TP bo'lsa SL ham kerak */
  b.disabled=true;toast(esc(t('wait')));A.dry=1;
  api('act',{action:'newsig',args:A}).then(function(r){b.disabled=false;if(r.pending){toast(esc(t('slow')));return}
   var d=null;try{d=JSON.parse(r.msg)}catch(e){}if(!r.ok||!d){haptic('error');toast(esc(noEmoji(String(r.msg||'Error').replace(/<[^>]+>/g,''))));return}
   delete A.dry;NS.args=A;NS.prev=d;nsPrev()}).catch(function(){b.disabled=false;toast('Error')})}
-function nsPrev(){var d=NS.prev,p=document.getElementById('page');if(!d||!p)return;var lg=d.side=='LONG',dir=lg?1:-1,lev=d.lev||1,e=+d.entry,risk=Math.abs(e-d.sl);
+function nsPrev(){var d=NS.prev,p=document.getElementById('page');if(!d||!p)return;var lg=d.side=='LONG',dir=lg?1:-1,lev=d.lev||1,e=+d.entry,risk=d.sl!=null?Math.abs(e-d.sl):0;
  var row=function(l,v,c){return'<div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:9px 2px;border-bottom:1px solid rgba(255,255,255,.06)"><span class="rs" style="margin:0">'+l+'</span><span style="text-align:right"><b class="'+(c||'')+'">'+v+'</b></span></div>'};
  var sm=function(x){return' <span style="font-weight:500;font-size:12px">'+x+'</span>'};
  var h='<div class="ghd"><div class="bk glass" onclick="nsRender()">'+ic('back',18)+'</div><div class="av">'+coinIc(d.sym,30)+'</div><div><h2>'+esc(t('nsp_title'))+'</h2><div class="rs">'+esc(d.ws)+'</div></div></div>';
@@ -4768,9 +4769,9 @@ function nsPrev(){var d=NS.prev,p=document.getElementById('page');if(!d||!p)retu
   +'<div id="nspc" style="height:250px;position:relative"></div></div>';
  h+='<div class="eq glass" style="margin-top:10px;padding:6px 14px">'
   +row(esc(t('ns_entry')),(d.mode=='market'?'Market ≈ ':'Limit ')+fp(e)+(d.mode=='limit'&&d.price?sm(pcH(e,d.price,0)):''))
-  +row('SL',fp(d.sl)+sm(pcH(d.sl,e,dir,lev)),'r');
+  +(d.sl!=null?row('SL',fp(d.sl)+sm(pcH(d.sl,e,dir,lev)),'r'):row('TP / SL','—'));
  d.tps.forEach(function(x,k){h+=row('TP'+(k+1),fp(x)+sm(pcH(x,e,dir,lev)+(risk?' · R:R '+(Math.abs(x-e)/risk).toFixed(2):'')),'g')});
- var am=NS.args&&NS.args.amount;if(am){var rk=am*Math.abs(d.sl/e-1)*lev;h+=row(esc(t('ns_amount')),'$'+n2(am)+sm('<span class="r">'+esc(t('nsp_risk'))+' −$'+n2(rk)+'</span>'))}
+ var am=NS.args&&NS.args.amount;if(am){var rk=d.sl!=null?am*Math.abs(d.sl/e-1)*lev:null;h+=row(esc(t('ns_amount')),'$'+n2(am)+(rk!=null?sm('<span class="r">'+esc(t('nsp_risk'))+' −$'+n2(rk)+'</span>'):''))}
  h+='</div><div style="display:grid;grid-template-columns:1fr 1.4fr;gap:8px;margin-top:12px"><button class="btn" style="margin:0;padding:14px" onclick="nsRender()">'+PI.pen+' '+esc(t('nsp_edit'))+'</button>'
   +'<button class="btn p" id="nsp_go" style="margin:0;padding:14px;font-size:15px" onclick="nsPost()">'+PI.ok+' '+esc(t('ns_send'))+'</button></div><div class="endsp"></div>';
  p.innerHTML=h;window.scrollTo(0,0);nspChart(d)}
@@ -4778,13 +4779,13 @@ function nspChart(d){lwLoad(function(){var el=document.getElementById('nspc');if
  var ch=LightweightCharts.createChart(el,{autoSize:true,layout:{background:{type:'solid',color:'rgba(0,0,0,0)'},textColor:'rgba(200,205,194,.62)',fontSize:10},
   grid:{vertLines:{color:'rgba(255,255,255,.035)'},horzLines:{color:'rgba(255,255,255,.035)'}},rightPriceScale:{borderColor:'rgba(255,255,255,.08)',scaleMargins:{top:.08,bottom:.06}},
   timeScale:{borderColor:'rgba(255,255,255,.08)',timeVisible:true,rightOffset:4},crosshair:{mode:0},localization:{locale:'en-US'}});NS.ch=ch;
- var L=[d.entry,d.sl].concat(d.tps);
+ var L=[d.entry].concat(d.sl!=null?[d.sl]:[]).concat(d.tps);
  var se=ch.addCandlestickSeries({upColor:'#c2f23a',downColor:'#ff5c5c',borderVisible:false,wickUpColor:'#c2f23a',wickDownColor:'#ff5c5c',
   priceFormat:{type:'price',precision:lwPrec(d.entry),minMove:Math.pow(10,-lwPrec(d.entry))},
   autoscaleInfoProvider:function(o){var r=o();if(!r||!r.priceRange)return{priceRange:{minValue:Math.min.apply(null,L),maxValue:Math.max.apply(null,L)}};
    r.priceRange.minValue=Math.min(r.priceRange.minValue,Math.min.apply(null,L));r.priceRange.maxValue=Math.max(r.priceRange.maxValue,Math.max.apply(null,L));return r}});
  var e=+d.entry,dir=d.side=='LONG'?1:-1,lev=d.lev||1,add=function(p,c,tl,st){se.createPriceLine({price:p,color:c,lineWidth:1,lineStyle:st||0,axisLabelVisible:true,title:tl})};
- add(e,'rgba(255,255,255,.85)',t('ns_entry'),2);add(d.sl,'#ff5c5c','SL '+pcT(d.sl,e,dir,1));d.tps.forEach(function(x,k){add(x,'#c2f23a','TP'+(k+1)+' '+pcT(x,e,dir,1))});
+ add(e,'rgba(255,255,255,.85)',t('ns_entry'),2);if(d.sl!=null)add(d.sl,'#ff5c5c','SL '+pcT(d.sl,e,dir,1));d.tps.forEach(function(x,k){add(x,'#c2f23a','TP'+(k+1)+' '+pcT(x,e,dir,1))});
  api('dfcandles',{sym:d.sym.replace(/USDT$/,''),tf:d.tf}).then(function(r){if(NS.ch!==ch)return;var c=(r.c||[]).map(function(x){return{time:Math.floor(x[0]/1000),open:+x[1],high:+x[2],low:+x[3],close:+x[4]}});
   if(!c.length){var now=Math.floor(Date.now()/1000);c=[{time:now,open:e,high:e,low:e,close:e}]}se.setData(c);var n=c.length;ch.timeScale().setVisibleLogicalRange({from:Math.max(0,n-60),to:n+4})}).catch(function(){})})}
 function nsPost(){var b=document.getElementById('nsp_go');if(!NS.args)return;if(b)b.disabled=true;toast(esc(t('wait')));

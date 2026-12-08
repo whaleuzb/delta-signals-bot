@@ -757,14 +757,14 @@ def draft_text(d: dict, sig_id: int | None = None, lang: str | None = None) -> s
     if sl is None:
         # TP/SL hali kiritilmagan — limit to'lgach so'raladi (foydalanuvchi:
         # "boshida faqat limitni kiritamiz, TP/SL limit aktivlashgandan
-        # keyin so'ralsin"). R:R hali hisoblab bo'lmaydi.
-        lines.append(i18n.t("sig.tpsl_later", lang))
+        # keyin so'ralsin"). R:R hali hisoblab bo'lmaydi. 582: market signal TP/SL'siz ham bo'lishi mumkin.
+        lines.append(i18n.t("sig.tpsl_later" if d.get("entry_mode") == "limit" else "sig.tpsl_none", lang))
         liq = parsing.liq_price(d["side"], e, L)
         if liq is not None:
             lines.append(f"💥 {i18n.t('sig.liq', lang)}: <b>{fmt_price(liq)}</b>")
         return "\n".join(lines)
     risk = abs(e - sl) / e * 100
-    reward = abs(tps[-1] - e) / e * 100
+    reward = abs(tps[-1] - e) / e * 100 if tps else 0      # 582: faqat SL (TP'siz) signal
     rr = reward / risk if risk else 0
     for i, t in enumerate(tps, 1):
         pct = abs(t - e) / e * 100 * L
@@ -775,7 +775,8 @@ def draft_text(d: dict, sig_id: int | None = None, lang: str | None = None) -> s
     liq = parsing.liq_price(d["side"], e, L)
     if liq is not None:
         lines.append(f"💥 {i18n.t('sig.liq', lang)}: <b>{fmt_price(liq)}</b>")
-    lines += ["", f"{i18n.t('sig.rr', lang)}: <b>1:{rr:.2f}</b>"]
+    if tps:
+        lines += ["", f"{i18n.t('sig.rr', lang)}: <b>1:{rr:.2f}</b>"]
     return "\n".join(lines)
 
 
@@ -936,15 +937,21 @@ async def _app_newsig(ctx, uid: int, lang, a) -> tuple[bool, str]:
             entry = float(f.get("entry"))
         except (TypeError, ValueError):
             return False, i18n.t("app.ns_entry", lang)
+    # 582: TP/SL majburiy emas — ikkalasi ham bo'lmasa signal `sl=None, tps=[]` (limit sehrgaridagi kabi; kuzatuv
+    # faqat likvidatsiyani tekshiradi, TP/SL keyin «TP/SL» amali bilan qo'shiladi). Faqat SL — mumkin. TP bo'lsa SL ham kerak.
     try:
-        sl = float(f.get("sl"))
+        sl = float(f.get("sl")) if f.get("sl") not in (None, "", 0) else None
         tps = [float(x) for x in (f.get("tps") or []) if float(x) > 0]
     except (TypeError, ValueError):
         return False, i18n.t("man.bad_format", lang)
+    if sl is not None and sl <= 0:
+        sl = None
+    if tps and sl is None:
+        return False, i18n.t("app.ns_tp_nosl", lang)
     tps = sorted(set(tps), reverse=(side == "SHORT"))
     d = {"symbol": sym, "side": side, "entry": entry, "sl": sl, "tps": tps,
          "market": market, "entry_mode": mode, "leverage": lev}
-    err = parsing.validate(d, lang)
+    err = parsing.validate(d, lang) if sl is not None else (i18n.t("err.positive", lang) if entry <= 0 else None)
     if err:
         return False, err
     # 281: taymfreym ilovada tanlanadi (sehrgardagi kabi), standart 1h.
@@ -7304,8 +7311,9 @@ async def on_alloc_pick(update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
     AWAITING_ALLOC.pop(q.from_user.id, None)
     dep = float(ws["deposit"])
     await db.set_signal_allocation(sig_id, amount, dep)
-    entry, sl = float(sig["entry"]), float(sig["sl_initial"])
-    risk_money = amount * abs(entry - sl) / entry * lev(sig)
+    entry = float(sig["entry"])
+    sl = float(sig["sl_initial"]) if sig["sl_initial"] is not None else None   # 582: SL'siz signal
+    risk_money = amount * abs(entry - sl) / entry * lev(sig) if sl else 0.0
     await q.edit_message_text(
         i18n.t("al.set", lang, sid=sig_id, sym=html.escape(sig["symbol"]),
                amt=amount, risk=risk_money, pct=risk_money / dep * 100),

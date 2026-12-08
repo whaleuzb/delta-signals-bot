@@ -250,6 +250,11 @@ STRINGS: dict[str, dict[str, str]] = {
         "ru": " <i>(🎯 вход сразу)</i>",
         "en": " <i>(🎯 entered at market)</i>",
     },
+    "sig.tpsl_none": {
+        "uz": "<i>TP/SL — keyinroq e'lon qilinadi.</i>",
+        "ru": "<i>TP/SL — сообщим позже.</i>",
+        "en": "<i>TP/SL will be announced later.</i>",
+    },
     "sig.tpsl_later": {
         "uz": "<i>TP/SL — limit to'lgandan keyin so'raladi.</i>",
         "ru": "<i>TP/SL — спросим после исполнения лимита.</i>",
@@ -409,6 +414,7 @@ STRINGS: dict[str, dict[str, str]] = {
     "app.ns_nosym": {"uz": "{s} birjada topilmadi", "ru": "{s} не найдена на бирже",
                      "en": "{s} not found on the exchange"},
     "app.ns_lev": {"uz": "Leverajni tanlang", "ru": "Выберите плечо", "en": "Choose leverage"},
+    "app.ns_tp_nosl": {"uz": "TP qo'yilsa, SL ham kerak (yoki ikkalasini ham bo'sh qoldiring)", "ru": "Если указан TP, нужен и SL (или оставьте оба пустыми)", "en": "A TP needs an SL too (or leave both empty)"},
     "app.ns_entry": {"uz": "Kirish narxini yozing", "ru": "Укажите цену входа", "en": "Enter the entry price"},
     "app.dep_ok": {"uz": "✅ Spot depozit: {v:,.2f}$", "ru": "✅ Спот депозит: {v:,.2f}$",
                    "en": "✅ Spot deposit: {v:,.2f}$"},
