@@ -360,7 +360,7 @@ html.solo.dwide #lwfs{border-right:0}html.solo.dwide .sheet{left:max(8px,calc(50
 /* 456: kompyuter qobig'ida signal/birja tabi — o'ngda faqat savdo/boshqaruv paneli (mobil menyu, sarlavha, orqaga yo'q) */
 html.tcol .top,html.tcol .nav,html.tcol #page .ghd .bk{display:none!important}html.tcol #bg,html.tcol .neb,html.tcol .grain,html.tcol .streak{display:none!important}html.tcol,html.tcol body{background:#0b0b0c!important}html.tcol body{padding-top:10px}
 /* 458: SELL/BUY, birjalar oynasi, order chiptasi, pastki savdo paneli */
-#ot .oth3{font-size:11px;min-height:0;margin:-2px 2px 2px;color:rgba(232,236,223,.6)}#ot .oth3:empty{display:none}#ot .oth3 .g{color:#c2f23a}#ot .oth3 .r{color:#ff5c5c}#ot .oth3 i{font-style:normal}#ot input.bad{border-color:#ff5c5c!important;box-shadow:0 0 0 1px #ff5c5c inset}
+#ot .oth3{font-size:11px;min-height:0;margin:-2px 2px 2px;color:rgba(232,236,223,.6)}#ot .oth3:empty{display:none}#ot .oth3 .g{color:#c2f23a}#ot .oth3 .r{color:#ff5c5c}#ot .oth3 i{font-style:normal}input.bad,#ot input.bad{border-color:#ff5c5c!important;box-shadow:0 0 0 1px #ff5c5c inset}
 #ot .otac{font-size:12px;padding:6px 8px;border-radius:7px;background:rgba(255,255,255,.06);cursor:pointer}#ot .otac b{color:#c2f23a}#ot .otdp{font-size:11.5px;color:rgba(232,236,223,.65)}
 .gaic{display:inline-flex;width:18px;justify-content:center;color:#c2f23a}.bpsa{display:inline-flex;align-items:center;gap:5px}
 #ot .otsg{margin-top:10px;padding-top:8px;border-top:1px solid rgba(255,255,255,.08)}#ot .otsk{display:flex;align-items:center;gap:8px;cursor:pointer;font-size:12.5px;font-weight:600}#ot .otsk b{width:16px;height:16px;border-radius:4px;border:1.5px solid rgba(255,255,255,.3);display:grid;place-items:center;font-size:11px;color:#0b0b0c}#ot .otsk.on b{background:#c2f23a;border-color:#c2f23a}
@@ -1294,8 +1294,8 @@ function tvSet(k,v){var T=S.tv;T[k]=v;if(k=='mkt'||k=='sym'){T.info=null;T.book=
 function tvQ(k,x){var T=S.tv,px=tvPx();if(!px)return;var up=(T.side=='buy')==(k=='tp'),v=+(px*(1+(up?x:-x)/100)).toPrecision(6);T[k]=String(v);var e=document.getElementById('tv_'+k);if(e){e.value=T[k];ph(e)}}
 function tvSetP(p){var T=S.tv;if(T.type!='limit')return;T.price=String(p);var e=document.getElementById('tv_p');if(e)e.value=T.price;tvCalc('amt')}
 function tvBbo(){var T=S.tv,b=T.book;if(!b)return;tvSetP(T.side=='buy'?(b.bids[0]||[0])[0]:(b.asks[0]||[0])[0])}
-function tvIn(id){var T=S.tv,e=document.getElementById(id);if(!e)return;var v=e.value.replace(',','.');
- if(id=='tv_p'){T.price=v;tvCalc('amt')}else if(id=='tv_a'){T.amt=v;T.pct=0;tvCalc('amt')}else if(id=='tv_t'){T.total=v;T.pct=0;tvCalc('total')}else if(id=='tv_tp')T.tp=v;else if(id=='tv_sl')T.sl=v;ph(e);if(id=='tv_p'){ph(document.getElementById('tv_tp'));ph(document.getElementById('tv_sl'))}}
+function tvIn(id){var T=S.tv,e=document.getElementById(id);if(!e)return;var v=e.value.replace(',','.');e.classList.toggle('bad',!!String(e.value).trim()&&otNum(e.value)==null);
+ if(id=='tv_p'){T.price=v;tvCalc('amt')}else if(id=='tv_a'){T.amt=v;T.pct=0;tvCalc('amt')}else if(id=='tv_t'){T.total=v;T.pct=0;tvCalc('total')}else if(id=='tv_tp')T.tp=v;else if(id=='tv_sl')T.sl=v;ph(e);if(id=='tv_p'||id=='tv_a'||id=='tv_t'){ph(document.getElementById('tv_tp'));ph(document.getElementById('tv_sl'))}}
 function tvCalc(from){var T=S.tv,px=tvPx();if(!px)return;
  if(from=='amt'){var a=parseFloat(T.amt);T.total=a>0?String(Math.round(a*px*100)/100):'';var e=document.getElementById('tv_t');if(e)e.value=T.total}
  else{var tt=parseFloat(T.total);T.amt=tt>0?String(+(tt/px).toPrecision(6)):'';var e2=document.getElementById('tv_a');if(e2)e2.value=T.amt}}
@@ -1311,7 +1311,8 @@ function tvPick(){var T=S.tv;if(T.ex=='dipfunded'){var s=S.dfs;if(!s)return;var 
 function tvSellAsset(a,q){var T=S.tv;if(T.ex=='dipfunded')return;T.mkt='spot';T.sym=a+'USDT';T.side='sell';T.type='market';T.info=null;T.book=null;T.price='';T.amt=String(q);T.total='';T.pct=0;T.tab='orders';tick();tvRe();window.scrollTo({top:0,behavior:'smooth'})}
 function tvCancel(sym,id,algo){var T=S.tv;if(T.ex=='dipfunded'){confirmBox(t('tr_cancel_q'),function(){dfAct({op:'cancel',order_id:id})});return}confirmBox(t('tr_cancel_q'),function(){api('cextrade',{ex:T.ex,op:T.mkt=='fut'?'fut_cancel':'spot_cancel',a:{sym:sym,id:id,algo:!!algo}}).then(function(d){
  if(d.ok){toast(esc(t('tr_cancelled')));tvOrdLoad()}else toast(esc(cexErr(d.err))+(d.msg?'<br><span style="opacity:.7;font-size:12px">'+esc(d.msg)+'</span>':''))}).catch(function(){toast(esc(t('cx_e_net')))})})}
-function tvGo(){var T=S.tv,i=T.info,fut=T.mkt=='fut';if(!i)return;var amt=parseFloat(T.amt),tot=parseFloat(T.total),px=tvPx(),a={sym:T.sym,type:T.type};
+function tvGo(){var T=S.tv,i=T.info,fut=T.mkt=='fut';if(!i)return;
+ var bk=function(v){return String(v==null?'':v).trim()&&otNum(v)==null};if(bk(T.amt)||bk(T.total)||(T.type=='limit'&&bk(T.price))||(T.tpsl&&(bk(T.tp)||bk(T.sl)))){toast(esc(['Narx yoki summa noto\'g\'ri yozilgan','Неверно указана цена или сумма','Invalid price or amount'][gxL()]));return}   /* 584 */var amt=parseFloat(T.amt),tot=parseFloat(T.total),px=tvPx(),a={sym:T.sym,type:T.type};
  if(!(amt>0)&&!(tot>0)){toast(esc(t('tr_need_amt')));return}
  if(T.ex=='dipfunded'){var bs=T.sym.replace(/USDT$/,''),d={symbol:bs},sm;
   if(T.side=='buy'){d.op='buy';d.amount=tot>0?Math.round(tot*100)/100:Math.round(amt*px*100)/100;if(T.type=='limit'){var lp=parseFloat(T.price);if(!(lp>0)){toast(esc(t('df_limit_p')));return}d.limit=lp}
@@ -4985,7 +4986,10 @@ var PHR={ns:function(){return nsPx()},tv:function(){return tvPx()},tvm:function(
 function ph(el){var o=el&&el.nextElementSibling;if(!o||!o.classList||!o.classList.contains('ph'))return;var d=el.dataset,ref=+(d.ref||0);
  if(d.rk&&PHR[d.rk])ref=+PHR[d.rk]()||ref;if(d.refid){var e2=document.getElementById(d.refid),v2=e2&&num(e2.value);if(v2)ref=v2}
  var ps=d.multi?nums(el.value):[num(el.value)].filter(function(x){return x});
- o.innerHTML=ref>0&&ps.length?ps.map(function(p,k){return(ps.length>1?'<span style="opacity:.6">TP'+(k+1)+'</span> ':'')+pcH(p,ref,+d.dir||0,+d.lev||1)}).join(' · '):''}
+ var usd=null;if(d.rk=='tv'&&S.tv){var T9=S.tv,px9=tvPx(),tt=parseFloat(T9.total),aa=parseFloat(T9.amt);usd=tt>0?tt:(aa>0&&px9?aa*px9:null)}   /* 584: birja formasi — $ natija */
+ var bad=String(el.value||'').trim()&&String(el.value).split(d.multi?/[,;\s]+/:/$^/).filter(Boolean).some(function(x){return otNum(x)==null});el.classList.toggle('bad',!!bad);
+ if(bad){o.innerHTML='<b class="r">'+esc(['Narx noto\'g\'ri yozilgan','Неверная цена','Invalid price'][gxL()])+'</b>';return}
+ o.innerHTML=ref>0&&ps.length?ps.map(function(p,k){var mv=(p/ref-1)*(+d.dir||0);return(ps.length>1?'<span style="opacity:.6">TP'+(k+1)+'</span> ':'')+pcH(p,ref,+d.dir||0,+d.lev||1)+(usd&&d.dir?' <span style="opacity:.75">'+(mv>=0?'+':'−')+'$'+n2(Math.abs(mv*usd))+'</span>':'')}).join(' · '):''}
 function phAll(r){(r||document).querySelectorAll('input[data-ref]').forEach(ph)}
 function phA(ref,dir,lev,multi,refid,rk){return' data-ref="'+(+ref||0)+'" data-dir="'+(dir||0)+'" data-lev="'+(lev||1)+'"'+(multi?' data-multi="1"':'')+(refid?' data-refid="'+refid+'"':'')+(rk?' data-rk="'+rk+'"':'')+' oninput="ph(this)"'}
 var PH='<div class="ph"></div>';
