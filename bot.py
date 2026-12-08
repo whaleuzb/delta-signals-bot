@@ -12282,14 +12282,16 @@ async def _fix_whales_join(bot) -> None:
 # 211: bir martalik yangilanish e'loni — rasm + matn BARCHA foydalanuvchilarga
 # (oddiy broadcast yo'li bilan). Bayroq YUBORISHDAN OLDIN qo'yiladi: qayta
 # ishga tushishda ikkinchi marta ketgandan ko'ra yetmay qolgani yaxshi.
-ANNOUNCE_KEY = "announce_2026_11_chart"
-ANNOUNCE_FILE = "2026-11-chart"    # announce/<nom>.png va .txt
-ANNOUNCE_BTN = ("📈 Grafikni ochish", "?tab=signals")   # 344: tugma matni + ilova manzili qo'shimchasi
+ANNOUNCE_KEY = "announce_2026_12_all"
+ANNOUNCE_FILE = "2026-12-all"    # announce/<nom>.png va .txt
+ANNOUNCE_BTN = ("📈 Ilovani ochish", "?tab=signals")   # 344: tugma matni + ilova manzili qo'shimchasi
 ANNOUNCE_START = "signals"   # 442: kanaldagi tugma — t.me/<bot>?startapp=<shu>
 _ANNOUNCE_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "announce")
 
 
-ANNOUNCE_HOLD = False
+# 591: avval faqat adminga ko'rinish (preview) — tasdiqlangach False qilinadi
+ANNOUNCE_HOLD = True
+ANNOUNCE_PREV_KEY = "announce_2026_12_all_prev"
 
 
 def _ann_album() -> list[str]:
@@ -12342,18 +12344,44 @@ async def announce_job(ctx: ContextTypes.DEFAULT_TYPE) -> None:
 
 # 345: o'sha e'lon "Mamurjon mt" kanaliga ham (bir marta). Kanalda web_app tugma
 # ishlamaydi — `t.me/<bot>?startapp=wallet` (ilova Birja bo'limida ochiladi).
-ANNOUNCE_CH_KEY = "announce_2026_11_chart_ch"
+ANNOUNCE_CH_KEY = "announce_2026_12_all_ch"
+
+
+async def _ann_channel():
+    """591: e'lon kanali — «Trade Controller» (nomi bo'yicha, bot ulangan kanal)."""
+    async with db.pool().acquire() as c:
+        return await c.fetchrow(
+            "SELECT id, name, group_chat_id FROM workspaces WHERE is_channel AND group_chat_id IS NOT NULL "
+            "AND regexp_replace(lower(name), '[^a-z]', '', 'g') LIKE 'tradecontroller%' ORDER BY id LIMIT 1")
+
+
+async def announce_preview_job(ctx: ContextTypes.DEFAULT_TYPE) -> None:
+    """591: ANNOUNCE_HOLD paytida — post faqat adminlarga (bir marta), kanal va qabul qiluvchilar soni bilan."""
+    if not ANNOUNCE_HOLD or not config.ADMIN_IDS or await db.get_setting(ANNOUNCE_PREV_KEY):
+        return
+    await db.set_setting(ANNOUNCE_PREV_KEY, "sent")
+    try:
+        with open(os.path.join(_ANNOUNCE_DIR, ANNOUNCE_FILE + ".txt"), encoding="utf-8") as f:
+            caption = f.read().strip()
+        ch = await _ann_channel()
+        n = len(await db.broadcast_targets())
+        info = ("👀 E'lon ko'rinishi (hali hech kimga yuborilmadi).\n"
+                f"Foydalanuvchilar: {n}\n"
+                + (f"Kanal: {ch['name']} (ws={ch['id']}, chat={ch['group_chat_id']})" if ch
+                   else "Kanal: «Trade Controller» topilmadi — bot kanalga ulanmagan"))
+        for adm in sorted(config.ADMIN_IDS):
+            await _ann_send(ctx.bot, adm, caption, _announce_kb())
+            await ctx.bot.send_message(adm, info)
+    except Exception:
+        log.exception("E'lon ko'rinishi yuborilmadi")
 
 
 async def announce_channel_job(ctx: ContextTypes.DEFAULT_TYPE) -> None:
     if ANNOUNCE_HOLD or await db.get_setting(ANNOUNCE_CH_KEY):
         return
-    async with db.pool().acquire() as c:
-        row = await c.fetchrow(
-            "SELECT id, group_chat_id FROM workspaces WHERE is_channel AND group_chat_id IS NOT NULL "
-            "AND (lower(name) LIKE 'mamurjon mt%' OR id=290) ORDER BY (id=290) DESC, id LIMIT 1")
+    row = await _ann_channel()
     if not row:
-        log.warning("E'lon: 'Mamurjon mt' kanali topilmadi")
+        log.warning("E'lon: 'Trade Controller' kanali topilmadi")
         return
     await db.set_setting(ANNOUNCE_CH_KEY, "started")
     kb = InlineKeyboardMarkup([[InlineKeyboardButton(
@@ -12793,6 +12821,7 @@ def main() -> None:
     app.job_queue.run_repeating(df_tour_job, interval=120, first=20)
     app.job_queue.run_once(announce_job, 60)
     app.job_queue.run_once(announce_channel_job, 90)
+    app.job_queue.run_once(announce_preview_job, 75)
     app.job_queue.run_once(ensure_dw_task, 30)
     app.job_queue.run_repeating(promo_job, interval=60, first=45)
     app.job_queue.run_once(promo_emoji_job, 15)

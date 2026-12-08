@@ -1,0 +1,14 @@
+🚀 Trade Controller yangilandi
+
+📊 Multi-chart — 2–9 ta grafik yonma-yon, har birida o'z indikatorlari
+⚡️ Jonli narx — shamlar har 2 soniyada yangilanadi, sham tugash vaqti ko'rinadi
+🧊 Iceberg va Time & Sales — yashirin yirik orderlar va savdolar oqimi
+🔎 Qidiruv — Binance, Bybit, OKX, Bitget, MEXC: juftlikni kerakli birjada oching
+🎯 Binance TP/SL — pozitsiyada TP, SL va limitni grafikda chiziqni surib boshqaring
+📣 Istalgan grafikdan guruh va kanalga signal — TP/SL ixtiyoriy, foiz va $ ko'rinadi
+📸 Skrinshotda barcha yoqilgan indikatorlar chiqadi
+💎 DIP tokenlarni endi 1000 DIP (≈ $10) dan chiqarish mumkin
+
+🔐 Binance'da savdo qilish uchun API kalitga IP'larni qo'shing: ilovada Birja → Binance oynasida ro'yxat bor.
+
+Pastdagi tugma orqali ilovani oching 👇
