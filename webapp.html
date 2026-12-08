@@ -213,6 +213,7 @@ h3 small{font-size:12px;color:var(--mut);font-weight:600}
 #adm .amb{position:relative;width:100%;max-width:600px;max-height:94vh;overflow:visible;background:#141517;border:1px solid rgba(232,236,223,.12);border-radius:18px;padding:10px;box-shadow:0 30px 80px rgba(0,0,0,.6);animation:admUp .45s cubic-bezier(.16,1,.3,1)}@keyframes admUp{from{transform:translateY(16px) scale(.98)}}
 #adm .amm{position:relative;aspect-ratio:2/1;border-radius:12px;overflow:hidden;background:#0c0d0e;display:flex;align-items:center;justify-content:center}#adm .amm img{width:100%;height:100%;object-fit:cover;display:block}
 #adm .amm.g1{background:radial-gradient(90% 90% at 15% 100%,rgba(194,242,58,.35),transparent 60%),radial-gradient(80% 80% at 100% 0,rgba(46,211,183,.3),transparent 60%),#0f1112}
+#adm .amm.g3{background:radial-gradient(90% 90% at 15% 100%,rgba(240,185,11,.38),transparent 60%),radial-gradient(80% 80% at 100% 0,rgba(240,185,11,.14),transparent 60%),#121110}
 #adm .amm.g2{background:radial-gradient(90% 90% at 10% 0,rgba(232,236,223,.18),transparent 60%),radial-gradient(80% 80% at 100% 100%,rgba(120,120,130,.25),transparent 60%),#101113}
 #adm .amm.fit img{object-fit:contain}#adm .amm .amtg{position:absolute;left:12px;top:12px;z-index:1;font:800 11px/1 sans-serif;padding:6px 9px;border-radius:7px;background:#111;color:#fff;letter-spacing:.02em}
 #adm .amm .ambr{position:absolute;right:12px;bottom:12px;z-index:1;font:900 12px/1 sans-serif;letter-spacing:.12em;padding:6px 9px;border-radius:7px;background:rgba(17,17,17,.82);color:#f1f3ec}
@@ -779,6 +780,7 @@ function dwPage(){var p=document.getElementById('page');if(p)p.classList.toggle(
 function deskOut(){try{localStorage.removeItem('tc_dsk')}catch(e){}location.reload()}
 /* 490: hamkor reklama kartalari — Dip Funded va Delta Wear (kirish ekrani va grafik cheti) */
 var ADS={df:{u:'https://dipfunded.com',t:{uz:['Dip Funded','Prop-hisob oling va firma kapitali bilan savdo qiling','Hisob olish'],ru:['Dip Funded','Получите проп-счёт и торгуйте капиталом фирмы','Получить'],en:['Dip Funded','Get a prop account and trade the firm\'s capital','Get funded']}},
+ bn:{u:'https://www.binanceuz.co/join?ref=MAMURJON',t:{uz:['Binance Uzbekistan','O\'zbekistondagi yagona qonuniy birja · $100 bonus','Ro\'yxatdan o\'tish'],ru:['Binance Uzbekistan','Единственная легальная биржа Узбекистана · бонус $100','Регистрация'],en:['Binance Uzbekistan','The only licensed exchange in Uzbekistan · $100 bonus','Sign up']}},   /* 592 */
  dw:{u:'https://deltawear.co',t:{uz:['Delta Wear','Kripto uslubidagi kiyim brendi — treyderlar uchun','Do\'kon'],ru:['Delta Wear','Одежда в крипто-стиле — для трейдеров','Магазин'],en:['Delta Wear','Crypto-style clothing brand for traders','Shop']}}};
 /* 553: Dip Funded Black Friday 1+1 — delta-prop promos.BOGO_WINDOW: 01.12 00:00 – 04.12 00:00 Toshkent (UTC 30.11 19:00 – 03.12 19:00).
    Shu oraliqda Dip Funded reklama kartasi aksiyaga almashadi, grafik burchagida tez-tez chiqadi, Dip Funded bo'limida taymerli banner. */
@@ -819,6 +821,11 @@ function admList(){var L=['uz','ru','en'].indexOf((typeof S!='undefined'&&S.lang
    b:pk(['Sotib olish','Купить','Buy now']),go:function(){adGo('dw')}})}
  else A.push({k:'dw',w:1,g:'g2',logo:'dw',t:pk(['Delta Wear — treyderlar uchun kiyim','Delta Wear — одежда для трейдеров','Delta Wear — clothing for traders']),
   d:pk(['Kripto uslubidagi kiyim brendi: futbolka, xudi va svitshotlar.','Бренд одежды в крипто-стиле: футболки, худи и свитшоты.','Crypto-style clothing brand: tees, hoodies and sweatshirts.']),b:pk(['Do\'konga o\'tish','В магазин','Visit the shop']),go:function(){adGo('dw')}});
+ /* 592: Binance Uzbekistan (referal) */
+ A.push({k:'bn',w:2,g:'g3',logo:'bn',t:pk(['Binance Uzbekistan — qonuniy birja','Binance Uzbekistan — легальная биржа','Binance Uzbekistan — licensed exchange']),
+  d:pk(['O\'zbekistondagi yagona qonuniy birja. Aksiya va kripto valyutalarda savdo mavjud. Hoziroq ro\'yxatdan o\'ting va $100 bonus oling.','Единственная легальная биржа в Узбекистане. Торговля акциями и криптовалютой. Зарегистрируйтесь сейчас и получите бонус $100.','The only licensed exchange in Uzbekistan. Trade stocks and crypto. Sign up now and get a $100 bonus.']),
+  c:[[pk(['Bozorlar','Рынки','Markets']),pk(['Aksiya va kripto','Акции и крипто','Stocks and crypto']),2],[pk(['Bonus','Бонус','Bonus']),'$100',1]],
+  b:pk(['Ro\'yxatdan o\'tish','Зарегистрироваться','Sign up']),go:function(){adGo('bn')}});
  if(!(typeof isPro=='function'&&isPro()))A.push({k:'pro',w:2,img:'/l/ad_pro.webp',t:pk(['Order flow — Pro bilan to\'liq','Ордер-флоу — полностью с Pro','Order flow — all of it with Pro']),
   d:pk(['Cheksiz indikatorlar, 1 yillik DOM tarixi, avto tahlil va avto aysberglar, botga signallar. Bir martalik to\'lov — avtomatik yechilmaydi.','Безлимит индикаторов, история DOM за год, автоанализ и автоайсберги, сигналы в бот. Разовый платёж — без автосписаний.','Unlimited indicators, 1-year DOM history, auto analysis and icebergs, bot signals. One-time payment, no auto-renewal.']),
   c:[[pk(['Hozirgi tarif','Текущий план','Current plan']),pk(['Bepul','Бесплатный','Free']),0],[pk(['Tavsiya','Рекомендуем','Recommended']),'Pro',1,'−37%']],
@@ -826,7 +833,7 @@ function admList(){var L=['uz','ru','en'].indexOf((typeof S!='undefined'&&S.lang
  return A}
 function admShow(force){var A=admList();if(!A.length)return;var tot=A.reduce(function(a,x){return a+x.w},0),r=Math.random()*tot,a=A[0];for(var i=0;i<A.length;i++){r-=A[i].w;if(r<=0){a=A[i];break}}
  var o=document.getElementById('adm');if(o)o.remove();o=document.createElement('div');o.id='adm';
- var lg=a.logo=='df'?(typeof dfLogo=='function'?dfLogo(54):'')+'<span>Dip Funded</span>':a.logo=='dw'?'<span style="font-size:58px">Δ</span><span>Delta Wear</span>':'';
+ var lg=a.logo=='bn'?'<span style="color:#f0b90b;font-size:50px">◆</span><span>Binance UZ</span>':a.logo=='df'?(typeof dfLogo=='function'?dfLogo(54):'')+'<span>Dip Funded</span>':a.logo=='dw'?'<span style="font-size:58px">Δ</span><span>Delta Wear</span>':'';
  o.innerHTML='<div class="amb"><span class="amx" data-a="x">✕</span><div class="amm'+(a.g?' '+a.g:'')+(a.fit?' fit':'')+'"'+(a.bg?' style="background:'+esc(a.bg)+'"':'')+'>'+(a.tag?'<span class="amtg">'+esc(a.tag)+'</span>':'')+(a.fit?'<span class="ambr">Δ DELTA WEAR</span>':'')+(a.img?'<img src="'+esc(a.img)+'" alt=""'+(a.fit?' onerror="this.remove()"':'')+'>':'<div class="aml">'+lg+'</div>')+'</div>'
   +'<div class="amt">'+esc(a.t)+'</div><div class="amd">'+esc(a.d)+'</div>'
   +(a.c?'<div class="amc">'+a.c.map(function(c){return'<div class="'+(c[2]===1?'on':'')+'"><small>'+esc(c[0])+'</small><b>'+esc(c[1])+'</b>'+(c[3]?'<em>'+esc(c[3])+'</em>':'')+(c[2]===2?'':'<i>'+(c[2]?'✓':'✕')+'</i>')+'</div>'}).join('')+'</div>':'')
@@ -837,7 +844,7 @@ function admMaybe(){try{if(MCF||document.hidden||document.getElementById('adm')|
   var gap=(typeof dw=='function'&&dw()?6:12)*3600000,l=+localStorage.getItem('tc_adm')||0;if(Date.now()-l<gap)return;localStorage.setItem('tc_adm',String(Date.now()));admShow()}catch(e){}}
 setTimeout(admMaybe,45000);setInterval(admMaybe,600000);
 function adCard(k,L,cls){if(k=='df'&&bfOn()){var bt=BF.t[L]||BF.t.uz;return'<a class="adc df bf'+(cls?' '+cls:'')+'" data-ad="df" onclick="bfGo();return false" href="'+BF.u+'"><span class="adl">'+(typeof dfLogo=='function'?dfLogo(26):'')+'</span><span><b>'+esc(bt[0])+'</b><small>'+esc(bt[1])+'</small></span><em>'+esc(bt[2])+' ›</em></a>'}
- var a=ADS[k],t=a.t[L]||a.t.uz,dp=k=='dw'&&dwPick();if(dp)t=[t[0],dp.n+(dp.usd?' — $'+dp.usd:''),t[2]];var lg=k=='df'?(typeof dfLogo=='function'?dfLogo(26):''):'<span>Δ</span>';
+ var a=ADS[k],t=a.t[L]||a.t.uz,dp=k=='dw'&&dwPick();if(dp)t=[t[0],dp.n+(dp.usd?' — $'+dp.usd:''),t[2]];var lg=k=='df'?(typeof dfLogo=='function'?dfLogo(26):''):k=='bn'?'<span style="color:#f0b90b;font-size:20px">◆</span>':'<span>Δ</span>';
  return'<a class="adc '+k+(cls?' '+cls:'')+'" data-ad="'+k+'" onclick="adGo(\''+k+'\');return false" href="'+a.u+'"><span class="adl">'+lg+'</span><span><b>'+esc(t[0])+'</b><small>'+esc(t[1])+'</small></span><em>'+esc(t[2])+' ›</em></a>'}
 function adGo(k){var u=(k=='df'&&typeof S!='undefined'&&S.df)||(ADS[k]&&ADS[k].u);if(k=='dw')u+='/#catalog-browse';if(!u)return;try{if(typeof extOpen=='function'){extOpen(u);return}}catch(e){}try{if(typeof openLink=='function'){openLink(u);return}}catch(e){}window.open(u,'_blank')}
 function deskLogin(){var L=S.lang||'uz';try{var sl=localStorage.getItem('tc_lang');if(sl&&T[sl])L=sl}catch(e){}var TX={uz:['Kompyuter uchun ilova','Kirish uchun Telegram\'da botni oching va «Start» tugmasini bosing.','Telegram orqali kirish','Telegram\'da tasdiqlanishini kutyapmiz…','Havola ochilmadimi? Uni nusxalab Telegram\'da oching:'],
@@ -853,7 +860,7 @@ function deskLogin(){var L=S.lang||'uz';try{var sl=localStorage.getItem('tc_lang
   +'<div class="dsxw glass"><div class="dsxb"><i></i><i></i><i></i><span id="dsxc">'+esc(SX[3][0])+'</span></div><div class="dsxi">'+SI.map(function(n,i){return'<img src="/l/'+n+'.webp" alt=""'+(i?' loading="lazy"':' class="on"')+'>'}).join('')+'</div></div>'
   +'<div class="dsxd" id="dsxd">'+SI.map(function(n,i){return'<i'+(i?'':' class="on"')+'></i>'}).join('')+'</div>'
   +'<ul class="dsxf">'+SX[2].map(function(t){return'<li>'+esc(t)+'</li>'}).join('')+'</ul>'
-  +'<div class="dsxp"><span>'+esc(SX[4])+'</span>'+adCard('df',L)+adCard('dw',L)+'</div></div>'
+  +'<div class="dsxp"><span>'+esc(SX[4])+'</span>'+adCard('df',L)+adCard('dw',L)+adCard('bn',L)+'</div></div>'
   +'<div class="dl glass"><img class="dlg" src="/desktop/logo.png" alt="Trade Control"><div class="m">'+esc(TX[0])+'</div><p>'+esc(TX[1])+'</p><button class="btn p" id="dskb">'+esc(TX[2])+'</button><div class="m dlw" id="dskw" hidden></div></div></div>';
  (function(){var k=0;setInterval(function(){var im=m.querySelectorAll('.dsxi img'),dt=m.querySelectorAll('#dsxd i');if(!im.length||!document.body.contains(m))return;k=(k+1)%im.length;im.forEach(function(x,j){x.classList.toggle('on',j==k)});dt.forEach(function(x,j){x.classList.toggle('on',j==k)});var c=document.getElementById('dsxc');if(c)c.textContent=SX[3][k]},5000)})();
  document.body.appendChild(m);var tm=null,end=0;
@@ -2014,7 +2021,7 @@ var AD={k:0,tm:null};
 function adMount(){var c=document.getElementById('lwfsc');if(!c||!dw()||MCF)return;var x=0;try{x=+localStorage.getItem('tc_adx')||0}catch(e){}
  var el=document.getElementById('lwad');if(Date.now()<x){if(el)el.remove();return}
  if(!el){el=document.createElement('div');el.id='lwad';c.appendChild(el);el.addEventListener('click',function(e){if(e.target.closest('.adx')){e.preventDefault();e.stopPropagation();try{localStorage.setItem('tc_adx',String(Date.now()+864e5))}catch(_){}el.remove();clearInterval(AD.tm);AD.tm=null}})}
- var draw=function(){var L=(S&&S.lang)||'uz',k=(bfOn()?['df','df','dw']:['df','dw'])[AD.k%(bfOn()?3:2)];el.innerHTML=adCard(k,L)+'<span class="adx" title="✕">✕</span>';el.classList.remove('in');void el.offsetWidth;el.classList.add('in')};
+ var draw=function(){var L=(S&&S.lang)||'uz',k=(bfOn()?['df','df','dw','bn']:['df','dw','bn'])[AD.k%(bfOn()?4:3)];el.innerHTML=adCard(k,L)+'<span class="adx" title="✕">✕</span>';el.classList.remove('in');void el.offsetWidth;el.classList.add('in')};
  draw();if(!AD.tm)AD.tm=setInterval(function(){var e2=document.getElementById('lwad');if(!e2||document.hidden){if(!e2){clearInterval(AD.tm);AD.tm=null}return}AD.k++;draw()},25000)}
 function rlDraw(){var f=document.getElementById('lwfsb');if(!f)return;var r=document.getElementById('lwrail');if(!r){r=document.createElement('div');r.id='lwrail';f.appendChild(r);
   r.addEventListener('click',function(e){var x=e.target.closest('[data-rl]');if(x)rlClick(x.getAttribute('data-rl'))})}
