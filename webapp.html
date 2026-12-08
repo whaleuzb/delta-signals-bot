@@ -224,6 +224,7 @@ h3 small{font-size:12px;color:var(--mut);font-weight:600}
 #adm .amc div.on{border-color:rgba(232,236,223,.45)}#adm .amc small{display:block;font-size:11.5px;opacity:.6;margin-bottom:4px}#adm .amc b{font-size:15.5px}#adm .amc i{position:absolute;right:12px;top:50%;transform:translateY(-50%);font-style:normal;font-size:18px;opacity:.75}
 #adm .amc em{font-style:normal;font-size:10.5px;font-weight:800;padding:2px 6px;border-radius:6px;background:#e8455c;color:#fff;margin-left:6px;vertical-align:2px}
 #adm .amg{display:block;width:calc(100% - 28px);margin:0 14px 10px;padding:16px;border:0;border-radius:14px;font-weight:800;font-size:16.5px;cursor:pointer;color:#0c0d0e;background:linear-gradient(90deg,#c2f23a,#2ed3b7)}
+#adm .amg.bn{background:#fcd535;color:#0b0e11}.adc.bn em{background:#fcd535;color:#0b0e11}.adc.bn .adl{background:#0b0e11}
 #adm .amg.bf{background:linear-gradient(90deg,#ec4899,#5ee7f0);color:#0c0d0e}#adm .amf{text-align:center;font-size:11.5px;opacity:.45;margin:0 0 6px}
 .dmk{font:800 9px sans-serif;padding:2px 5px;border-radius:5px;background:rgba(232,236,223,.12);margin-left:5px;vertical-align:1px;letter-spacing:.04em}
 .ssk{width:24px;height:24px;flex:none;border-radius:50%;background:#2a2c30;color:#e8ecdf;font:800 7.5px/24px sans-serif;text-align:center;letter-spacing:-.02em;overflow:hidden}
@@ -784,6 +785,8 @@ var ADS={df:{u:'https://dipfunded.com',t:{uz:['Dip Funded','Prop-hisob oling va 
  dw:{u:'https://deltawear.co',t:{uz:['Delta Wear','Kripto uslubidagi kiyim brendi — treyderlar uchun','Do\'kon'],ru:['Delta Wear','Одежда в крипто-стиле — для трейдеров','Магазин'],en:['Delta Wear','Crypto-style clothing brand for traders','Shop']}}};
 /* 553: Dip Funded Black Friday 1+1 — delta-prop promos.BOGO_WINDOW: 01.12 00:00 – 04.12 00:00 Toshkent (UTC 30.11 19:00 – 03.12 19:00).
    Shu oraliqda Dip Funded reklama kartasi aksiyaga almashadi, grafik burchagida tez-tez chiqadi, Dip Funded bo'limida taymerli banner. */
+/* 592: Binance logotipi (hamkor reklamasi uchun) */
+function bnLogo(w){return'<svg viewBox="0 0 126.61 126.61" width="'+w+'" height="'+w+'" fill="#F0B90B"><path d="m38.73 53.2 24.59-24.58 24.6 24.6 14.3-14.31L63.32 0 24.42 38.9z"/><path d="M0 63.31 14.3 49l14.31 14.31-14.31 14.3z"/><path d="m38.73 73.41 24.59 24.59 24.6-24.6 14.31 14.29-38.9 38.91-38.91-38.88-.02-.02z"/><path d="M98 63.31 112.3 49l14.31 14.3-14.31 14.32z"/><path d="M77.83 63.3 63.32 48.78 48.81 63.3l14.51 14.51z"/></svg>'}
 var BF={s:Date.UTC(2026,10,30,19),e:Date.UTC(2026,11,3,19),u:'https://dipfunded.com/account/buy',
  t:{uz:['Black Friday 1+1','Challenge oling — ikkinchisi sovg\'a · 04.12 gacha','Olish'],ru:['Black Friday 1+1','Купите челлендж — второй в подарок · до 04.12','Купить'],en:['Black Friday 1+1','Buy a challenge, get the second free · until 04.12','Buy']}};
 function bfOn(){var n=Date.now();return n>=BF.s&&n<BF.e}
@@ -822,7 +825,7 @@ function admList(){var L=['uz','ru','en'].indexOf((typeof S!='undefined'&&S.lang
  else A.push({k:'dw',w:1,g:'g2',logo:'dw',t:pk(['Delta Wear — treyderlar uchun kiyim','Delta Wear — одежда для трейдеров','Delta Wear — clothing for traders']),
   d:pk(['Kripto uslubidagi kiyim brendi: futbolka, xudi va svitshotlar.','Бренд одежды в крипто-стиле: футболки, худи и свитшоты.','Crypto-style clothing brand: tees, hoodies and sweatshirts.']),b:pk(['Do\'konga o\'tish','В магазин','Visit the shop']),go:function(){adGo('dw')}});
  /* 592: Binance Uzbekistan (referal) */
- A.push({k:'bn',w:2,g:'g3',logo:'bn',t:pk(['Binance Uzbekistan — qonuniy birja','Binance Uzbekistan — легальная биржа','Binance Uzbekistan — licensed exchange']),
+ A.push({k:'bn',w:2,img:'/l/ad_bn.webp',cls:'bn',t:pk(['Binance Uzbekistan — qonuniy birja','Binance Uzbekistan — легальная биржа','Binance Uzbekistan — licensed exchange']),
   d:pk(['O\'zbekistondagi yagona qonuniy birja. Aksiya va kripto valyutalarda savdo mavjud. Hoziroq ro\'yxatdan o\'ting va $100 bonus oling.','Единственная легальная биржа в Узбекистане. Торговля акциями и криптовалютой. Зарегистрируйтесь сейчас и получите бонус $100.','The only licensed exchange in Uzbekistan. Trade stocks and crypto. Sign up now and get a $100 bonus.']),
   c:[[pk(['Bozorlar','Рынки','Markets']),pk(['Aksiya va kripto','Акции и крипто','Stocks and crypto']),2],[pk(['Bonus','Бонус','Bonus']),'$100',1]],
   b:pk(['Ro\'yxatdan o\'tish','Зарегистрироваться','Sign up']),go:function(){adGo('bn')}});
@@ -844,7 +847,7 @@ function admMaybe(){try{if(MCF||document.hidden||document.getElementById('adm')|
   var gap=(typeof dw=='function'&&dw()?6:12)*3600000,l=+localStorage.getItem('tc_adm')||0;if(Date.now()-l<gap)return;localStorage.setItem('tc_adm',String(Date.now()));admShow()}catch(e){}}
 setTimeout(admMaybe,45000);setInterval(admMaybe,600000);
 function adCard(k,L,cls){if(k=='df'&&bfOn()){var bt=BF.t[L]||BF.t.uz;return'<a class="adc df bf'+(cls?' '+cls:'')+'" data-ad="df" onclick="bfGo();return false" href="'+BF.u+'"><span class="adl">'+(typeof dfLogo=='function'?dfLogo(26):'')+'</span><span><b>'+esc(bt[0])+'</b><small>'+esc(bt[1])+'</small></span><em>'+esc(bt[2])+' ›</em></a>'}
- var a=ADS[k],t=a.t[L]||a.t.uz,dp=k=='dw'&&dwPick();if(dp)t=[t[0],dp.n+(dp.usd?' — $'+dp.usd:''),t[2]];var lg=k=='df'?(typeof dfLogo=='function'?dfLogo(26):''):k=='bn'?'<span style="color:#f0b90b;font-size:20px">◆</span>':'<span>Δ</span>';
+ var a=ADS[k],t=a.t[L]||a.t.uz,dp=k=='dw'&&dwPick();if(dp)t=[t[0],dp.n+(dp.usd?' — $'+dp.usd:''),t[2]];var lg=k=='df'?(typeof dfLogo=='function'?dfLogo(26):''):k=='bn'?bnLogo(24):'<span>Δ</span>';
  return'<a class="adc '+k+(cls?' '+cls:'')+'" data-ad="'+k+'" onclick="adGo(\''+k+'\');return false" href="'+a.u+'"><span class="adl">'+lg+'</span><span><b>'+esc(t[0])+'</b><small>'+esc(t[1])+'</small></span><em>'+esc(t[2])+' ›</em></a>'}
 function adGo(k){var u=(k=='df'&&typeof S!='undefined'&&S.df)||(ADS[k]&&ADS[k].u);if(k=='dw')u+='/#catalog-browse';if(!u)return;try{if(typeof extOpen=='function'){extOpen(u);return}}catch(e){}try{if(typeof openLink=='function'){openLink(u);return}}catch(e){}window.open(u,'_blank')}
 function deskLogin(){var L=S.lang||'uz';try{var sl=localStorage.getItem('tc_lang');if(sl&&T[sl])L=sl}catch(e){}var TX={uz:['Kompyuter uchun ilova','Kirish uchun Telegram\'da botni oching va «Start» tugmasini bosing.','Telegram orqali kirish','Telegram\'da tasdiqlanishini kutyapmiz…','Havola ochilmadimi? Uni nusxalab Telegram\'da oching:'],
