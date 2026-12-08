@@ -759,6 +759,15 @@ def _sym(a) -> str:
     return s
 
 
+def _bn_oid(a) -> int:
+    """589: order/algo ID — butun son, float'siz (Binance algoId 1e15 dan katta bo'lishi mumkin;
+    avval `_pos` (hi=1e15) rad etardi va eski TP/SL bekor qilinmay -4130 chiqardi)."""
+    v = str(a.get("id") or "").strip()
+    if not v.isdigit() or len(v) > 20 or int(v) <= 0:
+        raise ApiErr("bad", "id")
+    return int(v)
+
+
 def _pos(a, key, required=True, lo=0.0, hi=1e15) -> float | None:
     v = a.get(key)
     if v in (None, ""):
@@ -837,7 +846,7 @@ async def bn_spot_open(k, a=None) -> list:
 
 async def bn_spot_cancel(k, a) -> dict:
     sym = _sym(a)
-    oid = int(_pos(a, "id"))
+    oid = _bn_oid(a)
     d = await _bn_send(k, SAPI, "/api/v3/order", "DELETE", {"symbol": sym, "orderId": oid})
     return {"id": d.get("orderId"), "status": d.get("status")}
 
@@ -954,7 +963,7 @@ async def bn_fut_open(k, a=None) -> list:
                     "t": int(o.get("time") or 0)})
     lst = alg if isinstance(alg, list) else (alg.get("orders") or alg.get("data") or []) if isinstance(alg, dict) else []
     for o in lst:
-        out.append({"sym": o.get("symbol"), "id": o.get("algoId"), "algo": True,
+        out.append({"sym": o.get("symbol"), "id": str(o.get("algoId")), "algo": True,   # 589: JS'da aniqlik yo'qolmasin
                     "side": str(o.get("side") or "").lower(),
                     "type": str(o.get("orderType") or o.get("type") or "").lower(),
                     "price": _f(o.get("price")), "trigger": _f(o.get("triggerPrice") or o.get("stopPrice")) or None,
@@ -966,7 +975,7 @@ async def bn_fut_open(k, a=None) -> list:
 
 async def bn_fut_cancel(k, a) -> dict:
     sym = _sym(a)
-    oid = int(_pos(a, "id"))
+    oid = _bn_oid(a)
     if a.get("algo"):
         d = await _bn_send(k, FAPI, "/fapi/v1/algoOrder", "DELETE", {"algoId": oid})
     else:
@@ -1017,7 +1026,7 @@ async def bn_fut_modify(k, a) -> dict:
     """342: futures limit order narxini o'zgartirish (grafikda chiziqni surish) — PUT /fapi/v1/order."""
     _need(await bn_trade_perms(k), "fut")
     sym = _sym(a)
-    oid = int(_pos(a, "id"))
+    oid = _bn_oid(a)
     fx = await bn_filters("fut", sym)
     price = _s(_round(_pos(a, "price"), fx["tick"]))
     o = await _bn(k, FAPI, "/fapi/v1/order", {"symbol": sym, "orderId": oid})
@@ -1032,7 +1041,7 @@ async def bn_spot_modify(k, a) -> dict:
     """342: spot limit order narxini o'zgartirish — cancelReplace (bekor qilish + yangi, bir so'rovda)."""
     _need(await bn_trade_perms(k), "spot")
     sym = _sym(a)
-    oid = int(_pos(a, "id"))
+    oid = _bn_oid(a)
     fx = await bn_filters("spot", sym)
     price = _s(_round(_pos(a, "price"), fx["tick"]))
     o = await _bn(k, SAPI, "/api/v3/order", {"symbol": sym, "orderId": oid})
