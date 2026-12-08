@@ -1045,7 +1045,7 @@ function cexAcc(ex){if(ex=='dipfunded')return dfEntry();var a=null;((S.cex||{}).
 function cexOpen(ex){if(ex=='dipfunded'){dfOpen();return}var a=cexAcc(ex);if(!a)return;var m=cexMeta(ex);tick();
  var row=function(l,v,c){return'<div style="display:flex;justify-content:space-between;align-items:center;padding:9px 2px;border-bottom:1px solid rgba(255,255,255,.06)"><span class="rs" style="margin:0;font-size:13px">'+esc(l)+'</span><b class="'+(c||'')+'" style="font-size:14px">'+v+'</b></div>'};
  var h='<h4 style="display:flex;align-items:center;gap:10px">'+cexBadge(ex,30)+esc(m[1])+' <span class="rs" style="font-weight:600">'+esc(a.mask)+'</span></h4>';
- if(a.err)h+='<div class="glass" style="border-radius:14px;padding:12px;margin-bottom:10px;border-color:rgba(255,92,92,.35)"><b class="r">✕ '+esc(cexErr(a.err))+'</b></div>';
+ if(a.err)h+='<div class="glass" style="border-radius:14px;padding:12px;margin-bottom:10px;border-color:rgba(255,92,92,.35)"><b class="r">✕ '+esc(cexErr(a.err))+'</b></div>'+(a.err=='auth'&&!DEXS[ex]?ripBox():'');
  else h+='<div class="glass" style="border-radius:14px;padding:12px;margin-bottom:10px;border-color:rgba(194,242,58,.3)"><b class="g">✓ '+esc(t('cx_ok_conn'))+'</b>'+(S.cex&&S.cex.at?'<div class="rs" style="margin-top:3px">'+esc(t('cx_checked'))+': '+ctrDate(S.cex.at)+'</div>':'')+'</div>';
  if(!a.err){h+=row(t('cx_total'),'$'+mn(a.total||0))+row('Spot','$'+mn(a.spot_usd||0))+row('Futures',a.fut?'$'+mn(a.fut.eq||0):'—');
   var tr=a.trade||{},yn=function(v){return v?'<span class="g">✓</span>':'<span class="m">—</span>'};
@@ -1545,10 +1545,17 @@ function ctrRender(){var c=S.ctr;if(!c)return;var m=cexMeta(c.ex);
       +'<div style="font-weight:700;font-size:13.5px">$'+n2(o.quote)+'</div></div>'}).join('')+'</div>':'<p class="rs">'+esc(t('cx_tr_none'))+'</p>'}}
   h+='<button class="btn" style="margin-top:10px" onclick="cexTrades(\''+c.ex+'\',1)">'+esc(t('cx_tr_refresh'))+'</button>'}
  sheetOpen(h)}
+/* 588: relay (cex servisi) doimiy chiquvchi IP'lari — birja kalitining IP ro'yxatiga yoziladi */
+var RIPS=['208.77.246.240','208.77.246.241','208.77.246.242'];
+function ripBox(){return'<div class="glass" style="border-radius:14px;padding:12px;margin:0 0 10px"><div class="rs" style="margin-bottom:6px">'+esc(t('cx_ips'))+'</div>'
+ +'<div style="font-family:ui-monospace,monospace;font-weight:700;font-size:14px;line-height:1.7">'+RIPS.join('<br>')+'</div>'
+ +'<button class="btn" style="margin-top:8px" onclick="ripCp()">'+ic('copy',14)+' Copy</button></div>'}
+function ripCp(){var v=RIPS.join(' ');var ok=function(){haptic('success');toast(esc(t('cx_ips_cp')))};
+ try{navigator.clipboard.writeText(v).then(ok,function(){prompt('',v)})}catch(e){prompt('',v)}}
 function cexIn(id,ph){return'<input id="'+id+'" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="'+esc(ph)+'" style="width:100%;font-size:15px;font-weight:600;color:var(--ink);background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:14px;padding:11px 13px;outline:none;margin-bottom:8px;font-family:ui-monospace,monospace">'}
 function cexAdd(ex){var m=cexMeta(ex);tick();
  sheetOpen('<h4 style="display:flex;align-items:center;gap:10px">'+cexBadge(ex,30)+esc(m[1])+' — '+esc(t('cx_link'))+'</h4>'
-  +'<p style="line-height:1.5">'+esc(t(DEXS[ex]?'dx_how_'+ex:'cx_how'))+'</p>'
+  +'<p style="line-height:1.5">'+esc(t(DEXS[ex]?'dx_how_'+ex:'cx_how'))+'</p>'+(DEXS[ex]?'':ripBox())
   +(DEXS[ex]?cexIn('cx_k',t('dx_addr'))+(ex=='aster'?cexIn('cx_p',t('dx_agent'))+cexIn('cx_s',t('dx_agent_key')):'')   /* 386 */
    :cexIn('cx_k','API Key')+cexIn('cx_s','Secret Key')+(ex=='bitget'?cexIn('cx_p','Passphrase'):''))
   +'<button class="btn p full" id="cx_go" onclick="cexSave(\''+ex+'\')">'+esc(t('cx_link'))+'</button>')}
