@@ -1698,6 +1698,13 @@ STRINGS: dict[str, dict[str, str]] = {
     "earn.cant_check": {"uz": "Obunani hozir tekshirib bo'lmadi, keyinroq urinib ko'ring", "ru": "Не удалось проверить подписку, попробуйте позже", "en": "Couldn't check the subscription, try again later"},
     "earn.not_sub": {"uz": "Avval obuna bo'ling, keyin «Tekshirish»ni bosing", "ru": "Сначала подпишитесь, затем нажмите «Проверить»", "en": "Subscribe first, then tap “Check”"},
     "earn.already": {"uz": "Bu vazifa uchun DIP allaqachon olingan", "ru": "DIP за это задание уже получены", "en": "You already got DIP for this task"},
+    # 593: Binance UZ — UID orqali, admin tasdiqlaydi
+    "bn.need": {"uz": "Binance Uzbekistan'da ro'yxatdan o'ting, so'ng profilingizdagi UID raqamini yuboring", "ru": "Зарегистрируйтесь в Binance Uzbekistan и отправьте UID из профиля", "en": "Sign up on Binance Uzbekistan, then send the UID from your profile"},
+    "bn.bad": {"uz": "UID noto'g'ri — faqat raqamlar (6–12 ta)", "ru": "Неверный UID — только цифры (6–12)", "en": "Invalid UID — digits only (6–12)"},
+    "bn.used": {"uz": "Bu UID boshqa foydalanuvchi tomonidan yuborilgan", "ru": "Этот UID уже отправлен другим пользователем", "en": "This UID was already submitted by another user"},
+    "bn.pend": {"uz": "UID tekshirilmoqda — tasdiqlangach {n} DIP beriladi", "ru": "UID проверяется — после подтверждения начислим {n} DIP", "en": "UID is being checked — {n} DIP after approval"},
+    "bn.ok": {"uz": "✅ Binance UZ: UID tasdiqlandi. +{n} DIP! Balans: {bal} DIP", "ru": "✅ Binance UZ: UID подтверждён. +{n} DIP! Баланс: {bal} DIP", "en": "✅ Binance UZ: UID approved. +{n} DIP! Balance: {bal} DIP"},
+    "bn.no": {"uz": "Binance UZ: UID tasdiqlanmadi — ro'yxatdan bizning havola orqali o'tilmagan. Havola orqali ro'yxatdan o'tib, yangi UID yuboring", "ru": "Binance UZ: UID не подтверждён — регистрация не по нашей ссылке. Зарегистрируйтесь по ссылке и отправьте новый UID", "en": "Binance UZ: UID not approved — the sign-up wasn't via our link. Sign up via the link and send a new UID"},
     "earn.got": {"uz": "✅ +{n} DIP! Balans: {bal} DIP", "ru": "✅ +{n} DIP! Баланс: {bal} DIP", "en": "✅ +{n} DIP! Balance: {bal} DIP"},
     "earn.bad_target": {"uz": "Manzilni @username yoki t.me/... ko'rinishida yozing", "ru": "Укажите адрес как @username или t.me/...", "en": "Enter the address as @username or t.me/..."},
     "earn.applied": {"uz": "✅ Ariza yuborildi. Admin siz bilan bog'lanadi (narx {price} USDT, {days} kun).", "ru": "✅ Заявка отправлена. Админ свяжется с вами (цена {price} USDT, {days} дн.).", "en": "✅ Application sent. The admin will contact you (price {price} USDT, {days} days)."},

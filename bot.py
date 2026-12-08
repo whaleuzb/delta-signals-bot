@@ -1316,13 +1316,13 @@ BN_TASK_REWARD = 300.0
 
 async def ensure_bn_task(ctx) -> None:
     """592: Earn'da Binance Uzbekistan (referal) vazifasi — bir marta yaratiladi, logotip bilan.
-    Havola vazifasi: ro'yxatdan o'tganini tekshirib bo'lmaydi (egasi shunday tanladi)."""
+    593: foydalanuvchi UID yuboradi, admin tasdiqlaydi (Binance UZ'da referal API yo'q)."""
     try:
         if await db.get_setting("bn_task_id"):          # bir marta (o'chirilsa ham qayta yaratilmaydi)
             return
-        tid = await db.dip_task_add("link", "Binance Uzbekistan", BN_REF_URL, None, BN_TASK_REWARD,
+        tid = await db.dip_task_add("bnuid", "Binance Uzbekistan", BN_REF_URL, None, BN_TASK_REWARD,
                                     note="O'zbekistondagi yagona qonuniy birja: aksiya va kripto savdosi. "
-                                         "Ro'yxatdan o'ting va $100 bonus oling")
+                                         "Havola orqali ro'yxatdan o'ting ($100 bonus) va UID raqamingizni yuboring")
         try:
             with open(os.path.join(_ANNOUNCE_DIR, "bn_logo.png"), "rb") as f:
                 await db.dip_task_set_logo(tid, f.read())
@@ -1332,6 +1332,88 @@ async def ensure_bn_task(ctx) -> None:
         log.info("Earn: Binance Uzbekistan vazifasi yaratildi (#%s)", tid)
     except Exception:
         log.warning("Binance vazifasi yaratilmadi", exc_info=True)
+
+
+async def _bn_task(ctx, uid: int, lang, t_, a) -> tuple[bool, str]:
+    """593: Binance UZ — UID yuboriladi; bitta UID — bitta odam (`bnclaim:<UID>`), kutilayotgan
+    so'rov `bnpend:<uid>`. Adminlarga ✅/❌ tugmali xabar, tasdiqlansa DIP beriladi."""
+    try:
+        f = json.loads(a["args"] or "{}")
+    except ValueError:
+        f = {}
+    rw = f"{float(t_['reward']):g}"
+    if any(r["id"] == t_["id"] and r["done"] for r in await db.dip_tasks_for(uid)):
+        return False, i18n.t("earn.already", lang)
+    if await db.get_setting(f"bnpend:{uid}"):
+        return False, i18n.t("bn.pend", lang, n=rw)
+    buid = re.sub(r"\s", "", str(f.get("buid") or ""))
+    if not buid:
+        return False, "BNNEED:" + i18n.t("bn.need", lang)
+    if not re.fullmatch(r"\d{6,12}", buid):
+        return False, "BNNEED:" + i18n.t("bn.bad", lang)
+    who = await db.get_setting(f"bnclaim:{buid}")
+    if who and who != str(uid):
+        return False, "BNNEED:" + i18n.t("bn.used", lang)
+    await db.set_setting(f"bnclaim:{buid}", str(uid))
+    await db.set_setting(f"bnpend:{uid}", f"{t_['id']}:{buid}")
+    u = await db.get_user(uid)
+    nm = html.escape((u["first_name"] if u and u["first_name"] else None) or str(uid), quote=False)
+    kb = InlineKeyboardMarkup([[InlineKeyboardButton("✅ Tasdiqlash", callback_data=f"bnok:{uid}"),
+                                InlineKeyboardButton("❌ Rad etish", callback_data=f"bnno:{uid}")]])
+    for adm in sorted(config.ADMIN_IDS):
+        try:
+            await ctx.bot.send_message(
+                adm, f"🟡 <b>Binance UZ UID</b>\nFoydalanuvchi: <a href=\"tg://user?id={uid}\">{nm}</a> (<code>{uid}</code>)\n"
+                     f"UID: <code>{buid}</code>\nMukofot: {rw} DIP\n\nReferal kabinetida shu UID borligini tekshiring.",
+                parse_mode=ParseMode.HTML, reply_markup=kb)
+        except Exception:
+            log.warning("Binance UID adminga yuborilmadi (%s)", adm, exc_info=True)
+    log.info("Binance UZ UID yuborildi: uid=%s buid=%s", uid, buid)
+    return True, i18n.t("bn.pend", lang, n=rw)
+
+
+async def on_bn_review(update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
+    """593: admin ✅/❌ — Binance UZ UID."""
+    q = update.callback_query
+    if not q or not is_admin(q.from_user.id):
+        return
+    ok = q.data.startswith("bnok:")
+    try:
+        uid = int(q.data.split(":", 1)[1])
+    except ValueError:
+        return
+    pend = await db.get_setting(f"bnpend:{uid}")
+    if not pend:
+        await q.answer("Allaqachon ko'rib chiqilgan")
+        try:
+            await q.edit_message_reply_markup(None)
+        except Exception:
+            pass
+        return
+    tid, buid = pend.split(":", 1)
+    await db.set_setting(f"bnpend:{uid}", None)
+    lang = await user_lang(uid)
+    t_ = await db.dip_task_get(int(tid))
+    reward = float(t_["reward"]) if t_ else BN_TASK_REWARD
+    if ok:
+        got = await db.dip_task_complete(int(tid), uid, reward)
+        msg = i18n.t("bn.ok", lang, n=f"{reward:g}", bal=f"{await db.dip_balance(uid):g}") if got else None
+        st = "✅ Tasdiqlandi" + ("" if got else " (oldin olingan)")
+    else:
+        await db.set_setting(f"bnclaim:{buid}", None)
+        msg, st = i18n.t("bn.no", lang), "❌ Rad etildi"
+    if msg:
+        try:
+            await ctx.bot.send_message(uid, msg)
+        except Exception:
+            pass
+    await q.answer(st)
+    try:
+        await q.edit_message_text(q.message.text_html + f"\n\n<b>{st}</b> — {html.escape(q.from_user.first_name or '')}",
+                                  parse_mode=ParseMode.HTML)
+    except Exception:
+        pass
+    log.info("Binance UZ UID %s: uid=%s buid=%s", "tasdiqlandi" if ok else "rad", uid, buid)
 
 
 async def _app_diptask(ctx, uid: int, lang, a) -> tuple[bool, str]:
@@ -1346,6 +1428,8 @@ async def _app_diptask(ctx, uid: int, lang, a) -> tuple[bool, str]:
         return False, i18n.t("earn.gone", lang)
     if t_["kind"] == "dw":
         return await _dw_task(uid, lang, t_, a)
+    if t_["kind"] == "bnuid":
+        return await _bn_task(ctx, uid, lang, t_, a)
     if t_["kind"] in ("channel", "group") and not t_["chat_id"]:
         # 299: kanal/guruhda DIP faqat bot tekshira olsa beriladi — adolatli bo'lsin.
         cid, _title, _st = await resolve_task_chat(ctx.bot, t_["url"])
@@ -12679,6 +12763,7 @@ def main() -> None:
     app.add_handler(CommandHandler("admin", cmd_admin))
     app.add_handler(CommandHandler("earn", cmd_dip_tasks))
     app.add_handler(CallbackQueryHandler(on_admin, pattern=r"^adm:"))
+    app.add_handler(CallbackQueryHandler(on_bn_review, pattern=r"^bn(ok|no):\d+$"))
     app.add_handler(CommandHandler("start", cmd_start))
     app.add_handler(CommandHandler(["widgets", "vidjet"], cmd_widgets))
     app.add_handler(CallbackQueryHandler(on_widgets_cb, pattern=r"^wg:"))

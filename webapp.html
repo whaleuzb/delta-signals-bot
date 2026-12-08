@@ -4885,7 +4885,7 @@ function dipView(v){S.dseg=S.dseg||'rank';var top=seg('dseg',[['rank',t('dip_ran
  if(!S.pub)h+='<button class="btn p full rise" style="width:100%;padding:13px;font-size:14px;margin-top:6px" onclick="S.ref?refShare():openRef()">'+esc(t('dip_invite'))+'</button>';
  v.innerHTML=h}
 /* 282: DIP Earn — vazifalar va joylashtirish arizasi */
-var KIC={channel:'megaphone',group:'users',bot:'bot',link:'link',dw:'gift'};
+var KIC={channel:'megaphone',group:'users',bot:'bot',link:'link',dw:'gift',bnuid:'link'};
 function earnView(v,top){var h=top;
  if(!S.etask){h+='<div class="spk"><div class="sk"></div></div><div class="spk"><div class="sk"></div></div>';api('diptasks').then(function(d){S.etask=d;if(S.tab=='dip'&&S.dseg=='earn'){S.anim=true;render()}}).catch(function(){});v.innerHTML=h;return}
  var d=S.etask,L=d.tasks||[];S.eopen=S.eopen||{};
@@ -4903,9 +4903,13 @@ function earnView(v,top){var h=top;
  h+='<div style="text-align:center;margin:14px 0 6px" class="rise"><button class="btn" style="width:auto;display:inline-flex;align-items:center;gap:6px;padding:9px 14px;font-size:12px" onclick="earnApply()">'+ic('users',14)+' '+esc(t('earn_apply_btn'))+'</button></div>';
  v.innerHTML=h}
 function earnGo(id){var x=(S.etask.tasks||[]).filter(function(y){return y.id==id})[0];if(!x)return;openLink(x.url);S.eopen=S.eopen||{};S.eopen[id]=1;setTimeout(function(){if(S.tab=='dip'){S.anim=false;render()}},400)}
-function earnCheck(id,order,phone){toast(esc(t('wait')));api('act',{action:'diptask',args:{id:id,order:order||'',phone:phone||''}}).then(function(r){if(r.pending){toast(esc(t('slow')));return}
- var m=String(r.msg||'');if(!r.ok&&m.indexOf('DWNEED:')==0){dwSheet(id,m.slice(7));return}if(r.ok)sheetClose();
+function earnCheck(id,order,phone,buid){toast(esc(t('wait')));api('act',{action:'diptask',args:{id:id,order:order||'',phone:phone||'',buid:buid||''}}).then(function(r){if(r.pending){toast(esc(t('slow')));return}
+ var m=String(r.msg||'');if(!r.ok&&m.indexOf('DWNEED:')==0){dwSheet(id,m.slice(7));return}if(!r.ok&&m.indexOf('BNNEED:')==0){bnSheet(id,m.slice(7));return}if(r.ok)sheetClose();
  toast(esc(noEmoji(String(r.msg||'').replace(/<[^>]+>/g,''))));haptic(r.ok?'success':'error');if(r.ok){S.etask=null;S.dtop=null;S.ref=null;render()}}).catch(function(){toast('Error')})}
+/* 593: Binance UZ — ro'yxatdan o'tgach UID yuboriladi (admin tasdiqlaydi) */
+function bnSheet(id,msg){sheetOpen('<h4 style="display:flex;align-items:center;gap:8px">'+bnLogo(20)+' Binance Uzbekistan</h4><p style="line-height:1.5">'+esc(noEmoji(msg))+'</p>'
+ +'<div class="rs" style="margin:0 2px 5px">UID</div>'+dfIn('bn_u','12345678','').replace('inputmode="decimal"','inputmode="numeric"')
+ +'<div style="display:flex;gap:8px;margin-top:10px"><button class="btn" onclick="earnGo('+id+')">'+esc(t('earn_go'))+'</button><button class="btn p" onclick="var v=(document.getElementById(\'bn_u\')||{}).value||\'\';earnCheck('+id+',\'\',\'\',v.trim())">'+esc(t('earn_check'))+'</button></div>')}
 /* 354: Delta Wear xaridi — avtomatik topilmasa buyurtma raqami + telefon */
 function dwSheet(id,msg){sheetOpen('<h4>'+ic('gift',18)+' Delta Wear</h4><p style="line-height:1.5">'+esc(noEmoji(msg))+'</p>'
  +'<div class="rs" style="margin:0 2px 5px">'+esc(t('dw_order'))+'</div>'+dfIn('dw_o','#123','').replace('inputmode="decimal"','inputmode="numeric"')
