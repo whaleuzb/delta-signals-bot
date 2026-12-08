@@ -360,6 +360,7 @@ html.solo.dwide #lwfs{border-right:0}html.solo.dwide .sheet{left:max(8px,calc(50
 /* 456: kompyuter qobig'ida signal/birja tabi — o'ngda faqat savdo/boshqaruv paneli (mobil menyu, sarlavha, orqaga yo'q) */
 html.tcol .top,html.tcol .nav,html.tcol #page .ghd .bk{display:none!important}html.tcol #bg,html.tcol .neb,html.tcol .grain,html.tcol .streak{display:none!important}html.tcol,html.tcol body{background:#0b0b0c!important}html.tcol body{padding-top:10px}
 /* 458: SELL/BUY, birjalar oynasi, order chiptasi, pastki savdo paneli */
+#ot .oth3{font-size:11px;min-height:0;margin:-2px 2px 2px;color:rgba(232,236,223,.6)}#ot .oth3:empty{display:none}#ot .oth3 .g{color:#c2f23a}#ot .oth3 .r{color:#ff5c5c}#ot .oth3 i{font-style:normal}#ot input.bad{border-color:#ff5c5c!important;box-shadow:0 0 0 1px #ff5c5c inset}
 #ot .otac{font-size:12px;padding:6px 8px;border-radius:7px;background:rgba(255,255,255,.06);cursor:pointer}#ot .otac b{color:#c2f23a}#ot .otdp{font-size:11.5px;color:rgba(232,236,223,.65)}
 .gaic{display:inline-flex;width:18px;justify-content:center;color:#c2f23a}.bpsa{display:inline-flex;align-items:center;gap:5px}
 #ot .otsg{margin-top:10px;padding-top:8px;border-top:1px solid rgba(255,255,255,.08)}#ot .otsk{display:flex;align-items:center;gap:8px;cursor:pointer;font-size:12.5px;font-weight:600}#ot .otsk b{width:16px;height:16px;border-radius:4px;border:1.5px solid rgba(255,255,255,.3);display:grid;place-items:center;font-size:11px;color:#0b0b0c}#ot .otsk.on b{background:#c2f23a;border-color:#c2f23a}
@@ -3739,7 +3740,7 @@ function gaDep(){var w=saWs();if(!w)return;var v=window.prompt(gaT('setd')+' —
 /* ---- order chiptasi (o'ngda suzuvchi) ---- */
 var OT={side:'buy',mkt:'fut',type:'market',amt:'',price:'',lev:10,tp:'',sl:''};
 function otOpen(side){OT.side=side;if(BP.ex=='paper'){if(!saWs())OT.mkt='fut';otDraw();return}var acc=cexAcc(BP.ex)||{},tr=acc.trade||{};if(OT.mkt=='fut'&&tr.fut===false)OT.mkt='spot';if(OT.mkt=='spot'&&tr.spot===false)OT.mkt='fut';otDraw()}
-function otDraw(){var c=document.getElementById('lwfsc');if(!c)return;var o=document.getElementById('ot');if(!o){o=document.createElement('div');o.id='ot';c.appendChild(o);o.addEventListener('click',otClick);o.addEventListener('input',function(e){var k=e.target.getAttribute('data-f');if(k){OT[k]=e.target.value;try{lwLines(true)}catch(q){}}})}
+function otDraw(){var c=document.getElementById('lwfsc');if(!c)return;var o=document.getElementById('ot');if(!o){o=document.createElement('div');o.id='ot';c.appendChild(o);o.addEventListener('click',otClick);o.addEventListener('input',function(e){var k=e.target.getAttribute('data-f');if(k){OT[k]=e.target.value;try{lwLines(true)}catch(q){}otHints()}})}
  var sym=bpSym(),gw=BP.ex=='paper'?saWs():null,fut=OT.mkt=='fut',buy=OT.side=='buy',pap=BP.ex=='paper'&&!gw;
  o.innerHTML='<div class="oth">'+(gw?'<span class="gaic">'+(gw.channel?PI.chan:PI.grp)+'</span>':exB(BP.ex,18))+'<b>'+esc(sym)+'USDT</b><span style="flex:1"></span><span class="otx" data-o="x">✕</span></div>'
   +(BP.ex=='paper'?'<div class="otac" data-o="acc">'+esc(gaT('acc'))+': <b>'+esc(saName())+'</b> ▾</div>':'')
@@ -3749,8 +3750,8 @@ function otDraw(){var c=document.getElementById('lwfsc');if(!c)return;var o=docu
   +(OT.type=='limit'?'<label>'+esc(bt('price'))+'</label><input data-f="price" value="'+esc(OT.price)+'" inputmode="decimal">':'')
   +'<label>'+esc(bt('amt'))+'</label><input data-f="amt" value="'+esc(OT.amt)+'" inputmode="decimal">'
   +(fut?'<label>'+esc(bt('lev'))+'</label><div class="otl">'+(pap||gw?[2,5,10,20,50]:[3,5,10,20,50]).map(function(l){return'<span class="'+(+OT.lev==l?'on':'')+'" data-lev="'+l+'">'+l+'x</span>'}).join('')+'</div>':'')
-  +(fut||gw?'<label>'+esc(gw?gaT('tps'):bt('tp'))+'</label><input data-f="tp" value="'+esc(OT.tp)+'" inputmode="decimal"><label>'+esc(bt('sl'))+'</label><input data-f="sl" value="'+esc(OT.sl)+'" inputmode="decimal">':'')
-  +'<button class="otgo '+(buy?'b':'s')+'" data-o="go">'+esc((fut?(buy?bt('lng'):bt('sht')):(buy?bt('buy'):bt('sell')))+' '+sym)+'</button>';try{lwLines(true)}catch(q){}}
+  +(fut||gw?'<label>'+esc(gw?gaT('tps'):bt('tp'))+'</label><input data-f="tp" value="'+esc(OT.tp)+'" inputmode="decimal"><div class="oth3" id="ot_tph"></div><label>'+esc(bt('sl'))+'</label><input data-f="sl" value="'+esc(OT.sl)+'" inputmode="decimal"><div class="oth3" id="ot_slh"></div>':'')
+  +'<button class="otgo '+(buy?'b':'s')+'" data-o="go">'+esc((fut?(buy?bt('lng'):bt('sht')):(buy?bt('buy'):bt('sell')))+' '+sym)+'</button>';try{lwLines(true)}catch(q){}otHints()}
 /* 474: simulyatordan ulangan guruh/kanallarga signal — order oynasida «Guruhga signal ham yuborish», guruhlar tanlanadi (tc_otsig).
    Simulyator pozitsiyasi ochilgach har bir tanlangan guruhga `act:newsig` (fut, leveraj, LONG/SHORT, market/limit, TF = grafik, SL, TP lar vergul bilan, marja). */
 var SGT={uz:['Guruhga signal ham yuborish','Guruh yoki kanal tanlang','Ulangan guruh yo\'q — botni guruhingizga qo\'shing','Signal uchun SL va kamida bitta TP kerak','bir nechta — vergul bilan','Signal yuborildi','Signal yuborilmadi'],
@@ -3768,7 +3769,7 @@ function otSigSend(a,tot){var W=sgWs().map(function(w){return w.id}),ids=(OT.sws
   api('act',{action:'newsig',args:A}).then(function(r){if(r.pending){toast(esc(t('slow')));return}var w=sgWs().filter(function(x){return x.id==id})[0];toast((r.ok?PI.mega:PI.warn)+' '+esc((r.ok?sgT(5):sgT(6))+' · '+(w?wsName(w):'')+(r.ok?'':': '+noEmoji(String(r.msg||'').replace(/<[^>]+>/g,'')))))}).catch(function(){toast(esc(sgT(6)))})})}
 function otClick(e){var l=e.target.closest('[data-lev]');if(l){OT.lev=+l.getAttribute('data-lev');otDraw();return}var sw=e.target.closest('[data-sw]');if(sw){var id=+sw.getAttribute('data-sw'),L=OT.sws||[];OT.sws=L.indexOf(id)>=0?L.filter(function(x){return x!==id}):L.concat([id]);sgSave();otDraw();return}var x=e.target.closest('[data-o]');if(!x)return;var k=x.getAttribute('data-o');
  if(k=='x'){var o=document.getElementById('ot');if(o)o.remove();try{lwLines(true)}catch(q){}return}if(k=='acc'){saMenu(x);return}if(k=='buy'||k=='sell')OT.side=k;else if(k=='fut'||k=='spot')OT.mkt=k;else if(k=='market'||k=='limit')OT.type=k;else if(k=='sig'){OT.sig=!OT.sig;sgSave()}else if(k=='go'){otGo();return}otDraw()}
-function otGo(){if(BP.ex=='paper'&&saWs()){gaOrder();return}var sym=bpSym()+'USDT',fut=OT.mkt=='fut',tot=parseFloat(String(OT.amt).replace(',','.')),a={sym:sym,type:OT.type};if(!(tot>0)){toast(esc(bt('amt')));return}
+function otGo(){var bd=otBad();if(bd.length){otHints();toast(esc(['Narx yoki summa noto\'g\'ri yozilgan','Неверно указана цена или сумма','Invalid price or amount'][gxL()]));return}if(BP.ex=='paper'&&saWs()){gaOrder();return}var sym=bpSym()+'USDT',fut=OT.mkt=='fut',tot=parseFloat(String(OT.amt).replace(',','.')),a={sym:sym,type:OT.type};if(!(tot>0)){toast(esc(bt('amt')));return}
  if(OT.type=='limit'){var p=parseFloat(String(OT.price).replace(',','.'));if(!(p>0)){toast(esc(bt('price')));return}a.price=p}
  if(fut){var lv=+OT.lev||10;a.side=OT.side=='buy'?'long':'short';a.lev=lv;a.margin=Math.round(tot/lv*100)/100;var tp=parseFloat(String(OT.tp||'').split(/[,;\s]+/)[0]),sl=parseFloat(OT.sl);if(tp>0)a.tp=tp;if(sl>0)a.sl=sl}else{a.side=OT.side;a.quote=tot}
  var sgo=false;   /* 577: guruhga signal endi guruh hisobi orqali */if(sgo&&!(a.sl&&a.tp)){toast(esc(sgT(3)));return}
@@ -3949,7 +3950,17 @@ function alReq(g,a){var k=alKey(g);if(!k)return Promise.reject();a.sym=k.s;a.mkt
 function alLoad(g){var k=alKey(g);if(!k)return;if(g.alS===k.s&&Date.now()-(g.alT||0)<30000)return;g.alS=k.s;g.alT=Date.now();alReq(g,{op:'list'}).catch(function(){})}
 /* 583: buyurtma oynasi (OT) ochiq bo'lsa — kiritilgan Limit, TP lar va SL grafikda: foiz (leverajli, ROE) va $ (summa kiritilgan bo'lsa).
    Market'da hisob joriy narxdan. Chiziqlar surilmaydi (qiymat oynada o'zgartiriladi), har kiritishda yangilanadi */
-function otLines(){if(!document.getElementById('ot'))return[];var num=function(v){v=parseFloat(String(v==null?'':v).replace(',','.'));return v>0?v:null};
+/* 584: oynaning o'zida — TP/SL ostida foiz (ROE) va $; noto'g'ri yozilgan narx (masalan «11s») qizil, yuborilmaydi */
+function otNum(v){v=String(v==null?'':v).trim().replace(',','.');return/^\d+(\.\d+)?$/.test(v)&&+v>0?+v:null}
+function otBad(){var b=[];['price','amt','sl'].forEach(function(k){if(String(OT[k]||'').trim()&&otNum(OT[k])==null&&(k!='price'||OT.type=='limit'))b.push(k)});
+ if(String(OT.tp||'').trim()&&String(OT.tp).split(/[,;\s]+/).filter(Boolean).some(function(x){return otNum(x)==null}))b.push('tp');return b}
+function otHints(){var o=document.getElementById('ot');if(!o)return;var bad=otBad();[].forEach.call(o.querySelectorAll('input[data-f]'),function(e){e.classList.toggle('bad',bad.indexOf(e.getAttribute('data-f'))>=0)});
+ var fut=OT.mkt=='fut',dir=fut?(OT.side=='buy'?1:-1):1,lv=fut?(+OT.lev||1):1,tot=otNum(OT.amt),lim=OT.type=='limit'?otNum(OT.price):null,r=lim||LW.rlast||0;
+ var f=function(p){if(!r||!p)return'';var mv=(p/r-1)*dir,pc=mv*100*lv;return'<b class="'+(pc>=0?'g':'r')+'">'+(pc>=0?'+':'')+pc.toFixed(2)+'%</b>'+(tot?' <i>'+(mv>=0?'+':'−')+'$'+n2(Math.abs(mv*tot))+'</i>':'')};
+ var th=o.querySelector('#ot_tph'),sh=o.querySelector('#ot_slh');
+ if(th)th.innerHTML=bad.indexOf('tp')>=0?'<b class="r">'+esc(['Narx noto\'g\'ri yozilgan','Неверная цена','Invalid price'][gxL()])+'</b>':String(OT.tp||'').split(/[,;\s]+/).map(otNum).filter(Boolean).map(function(p,k,a){return(a.length>1?'TP'+(k+1)+' ':'')+f(p)}).join(' · ');
+ if(sh)sh.innerHTML=bad.indexOf('sl')>=0?'<b class="r">'+esc(['Narx noto\'g\'ri yozilgan','Неверная цена','Invalid price'][gxL()])+'</b>':f(otNum(OT.sl))}
+function otLines(){if(!document.getElementById('ot'))return[];var num=otNum;
  var fut=OT.mkt=='fut',dir=fut?(OT.side=='buy'?1:-1):1,lv=fut?(+OT.lev||1):1,tot=num(OT.amt),lim=OT.type=='limit'?num(OT.price):null,L=[];
  var ref=function(){return lim||LW.rlast||0},f=function(p){var r=ref();if(!r)return'';var mv=(p/r-1)*dir,pc=mv*100*lv;return(pc>=0?'+':'')+pc.toFixed(2)+'%'+(tot?' · '+(mv>=0?'+':'−')+'$'+n2(Math.abs(mv*tot)):'')};
  if(lim)L.push({k:'ot_e',p:lim,c:'#b4b9ae',lb:'Limit',dr:false,np:0});
