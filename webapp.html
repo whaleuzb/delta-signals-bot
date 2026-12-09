@@ -2808,8 +2808,8 @@ function drOne(d,P,dr){var se=LW.se,S2=drS(d),c=S2.c||DRC[d.k]||'#fff',sel=!dr&&
      +ln(xa,ya,xe,ype,S2.lc||'#8b8f86',1.2,' stroke-dasharray="5 4"')}}
   o+=ln(lx,ya,lx+wx,ya,S2.lc||'#8b8f86',sel?1.6:1.2,drDash(S2.ls))+ln(lx,yt,lx+wx,yt,S2.up,1,' stroke-opacity=".7"')+ln(lx,ys,lx+wx,ys,S2.dn,1,' stroke-opacity=".7"');
   /* o'qdagi narx yorliqlari */
-  if(S2.plb!=null?S2.plb:S2.lb){var pl=function(y,txt,col){var tw2=txt.length*6.6+12;return'<rect x="'+drN(P.w-tw2)+'" y="'+drN(y-9)+'" width="'+drN(tw2)+'" height="18" rx="3" fill="'+col+'"/><text x="'+drN(P.w-6)+'" y="'+drN(y+4)+'" fill="#fff" font-size="11" font-weight="700" text-anchor="end">'+txt+'</text>'};
-   o+=pl(yt,fp(d.tp),S2.up)+pl(ya,fp(e0),'#6b6f72')+pl(ys,fp(d.sl),S2.dn)}
+  /* 607: narx yorliqlari — narx shkalasining o'zida (TradingView kabi), LWC price line (chiziqsiz) orqali — axSync */
+  if((S2.plb!=null?S2.plb:S2.lb)&&LW.axW){var kk=d.id||'tmp';LW.axW.push({k:kk+'t',p:d.tp,c:S2.up},{k:kk+'e',p:e0,c:'#6b6f72'},{k:kk+'s',p:d.sl,c:S2.dn})}
   /* statistika — tanlanganda yoki «doim ko'rsatish» */
   if(sel||S2.ast||dr){var fs2=+S2.txs||12,tc=S2.txc||'#fff',cm=!!S2.cmp,st=S2.st||'all',f$=function(v){return'$'+(+v).toLocaleString('en-US',{maximumFractionDigits:2})},
     box=function(y,lines,col){var tw3=Math.max.apply(null,lines.map(function(q){return q.length}))*fs2*.56+16,th3=lines.length*(fs2+4)+8,cx3=Math.max(tw3/2+2,Math.min(P.w-tw3/2-2,lx+wx/2)),y3=Math.max(4,Math.min(P.h-th3-4,y-th3/2));
@@ -3654,7 +3654,11 @@ function drClone(id){var d=drGet().filter(function(x){return x.id==id})[0];if(!d
 function drDraw(){var sv=LW.sv;if(!sv||!LW.se||!LW.rt||!LW.rt.length)return;var D=drGet(),P=drPlot(),vr=LW.ch.timeScale().getVisibleLogicalRange(),rp=LW.rlast||1;
  var sig=[LW.g&&LW.g.tf,LW.indKey||'',P.w,P.h,vr?vr.from.toFixed(3)+','+vr.to.toFixed(3):'',LW.se.priceToCoordinate(rp),LW.se.priceToCoordinate(rp*1.01),LW.dv,LW.sel,LW.vlk||'',LW.dd?JSON.stringify(LW.dd):'',LW.rt.length,rp].join('|');
  if(sig===LW.dsig)return;LW.dsig=sig;sv.setAttribute('width',P.w);sv.setAttribute('height',P.h);sv.style.width=P.w+'px';sv.style.height=P.h+'px';ofCv(P);
- LW.selH=null;var o=ichSvg(P)+cmVlSvg(P)+sessSvg(P)+svpSvg(P)+obwSvg(P)+shSvg(P)+sideSvg(P)+bigvSvg(P);D.forEach(function(d){if(drVisible(d))o+=drOne(d,P,false)});if(LW.dd&&LW.dd.b)o+=drOne(LW.dd,P,true);if(LW.gd)o+=drOne({k:LW.gd.k,a:LW.gd.pts[0],b:LW.gd.pts[1],pts:LW.gd.pts},P,true);if(LW.fd)o+=drOne({k:LW.fd.k,a:LW.fd.pts[0],pts:LW.fd.pts},P,true);sv.innerHTML=o;drMt(P)}
+ LW.selH=null;LW.axW=[];var o=ichSvg(P)+cmVlSvg(P)+sessSvg(P)+svpSvg(P)+obwSvg(P)+shSvg(P)+sideSvg(P)+bigvSvg(P);D.forEach(function(d){if(drVisible(d))o+=drOne(d,P,false)});if(LW.dd&&LW.dd.b)o+=drOne(LW.dd,P,true);if(LW.gd)o+=drOne({k:LW.gd.k,a:LW.gd.pts[0],b:LW.gd.pts[1],pts:LW.gd.pts},P,true);if(LW.fd)o+=drOne({k:LW.fd.k,a:LW.fd.pts[0],pts:LW.fd.pts},P,true);sv.innerHTML=o;drMt(P);axSync()}
+function axSync(){var se=LW.se,W=LW.axW||[],M=LW.axP||(LW.axP={}),need={};if(!se)return;
+ W.forEach(function(x){if(!(x.p>0))return;need[x.k]=1;var o={price:+x.p,color:x.c,lineVisible:false,axisLabelVisible:true,axisLabelColor:x.c,axisLabelTextColor:'#ffffff',title:''};
+  try{if(M[x.k]&&M[x.k].se===se){if(M[x.k].p!==o.price||M[x.k].c!==x.c){M[x.k].pl.applyOptions(o);M[x.k].p=o.price;M[x.k].c=x.c}}else{M[x.k]={pl:se.createPriceLine(o),se:se,p:o.price,c:x.c}}}catch(e){}});
+ Object.keys(M).forEach(function(k){if(!need[k]){try{if(M[k].se===se)se.removePriceLine(M[k].pl)}catch(e){}delete M[k]}})}
 function drTb(){var g=LW.g;if(!g)return;[].forEach.call(document.querySelectorAll('[data-g]'),function(x){var n=x.getAttribute('data-g'),G=DRG.filter(function(q){return q[0]==n})[0];if(!G)return;var k=drgCur(n);x.classList.toggle('on',G[1].indexOf(g.tool)>=0);if(x.getAttribute('data-k')!==k){x.setAttribute('data-k',k);x.innerHTML=DRI[k]}});[].forEach.call(document.querySelectorAll('.lwtb [data-t]'),function(x){var k=x.getAttribute('data-t');
   if(k=='rp'){x.classList.toggle('on',!!(g.rp||g.tool=='rp'));return}if(k=='mc')return;
   if(k=='vd'||k=='ind'||k=='ct')return;x.classList.toggle('on',k=='del'?!!LW.sel:g.tool==k);if(k=='del')x.style.visibility=drGet().length?'':'hidden'});
