@@ -10,6 +10,13 @@ MEXC Spot public API (kripto) · Twelve Data (forex, ixtiyoriy) · matplotlib
 > hududni Binance 451 (huquqiy sabab) bilan bloklagani uchun MEXC Spot'ga
 > o'tildi (2026-08). MEXC'da kichik altcoinlar ham ko'proq bor.
 
+> **Rasmiy kanal (egasi buyrug'i, 2026-12-09):** @tradecontroller — «Trade Controller | Announcements»
+> (https://t.me/tradecontroller). HAR BIR yangilanish e'loni (`announce/…` orqali foydalanuvchilarga
+> ketadigan har qanday post) egasi alohida aytmasa ham shu kanalga ham yuboriladi — faqat INGLIZ tilida:
+> `announce/<nom>-en.txt` (+ `<nom>-en/` albomi yoki `<nom>-en.png`), rasmlardagi yozuvlar ham inglizcha.
+> Kod: `ANNOUNCE_CH_CHAT` va `announce_channel_job` (bot.py). Yangi e'lon tayyorlanganda `-en` nusxasini
+> ham albatta yarating va egaga ko'rinishda ikkalasini ko'rsating.
+
 ---
 
 ## Arxitektura
