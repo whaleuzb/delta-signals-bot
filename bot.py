@@ -12555,7 +12555,7 @@ _ANNOUNCE_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "announ
 
 # 591: avval faqat adminga ko'rinish (preview); egasi tasdiqlagach False
 ANNOUNCE_HOLD = True
-ANNOUNCE_PREV_KEY = "announce_2026_12_web_prev"
+ANNOUNCE_PREV_KEY = "announce_2026_12_web_prev2"   # 617: matn va rasmlar o'zgardi — ko'rinish qayta
 
 
 def _ann_album() -> list[str]:
