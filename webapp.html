@@ -612,6 +612,17 @@ html.dwide #toast{z-index:990!important}#ibm{position:fixed;inset:0;z-index:960;
 html.lwfs-on,html.lwfs-on body{overflow:hidden}html.lwfs-on #sheet{z-index:520}html.lwfs-on #shade{z-index:510}
 #lwfs .fsf{flex:none;padding:6px 8px 8px;border-top:1px solid rgba(255,255,255,.07);display:flex;justify-content:center}#lwfs .fsf>*{width:100%;max-width:460px}#lwfs .fsf .mcb{max-width:420px}#lwfs .fsf .btn{max-height:42px}#lwfs .fsf .rs{display:none}#lwfs .fsf .tile2{margin:0!important;padding:8px 10px}
 #lwfs .fsf .tile2 .k{font-size:12px;display:inline;margin-right:8px}#lwfs .fsf .tile2 .v{font-size:14px!important;display:inline}#lwfs .fsf .tile2>div[style]{margin-top:6px!important}#lwfs .fsf .btn{padding:9px;font-size:14px}#lwfs .fsf .mcb{margin:0!important}html.lwfs-on #toast{z-index:500}
+/* 605: telefon — to'liq ekran TradingView mobil kabi */
+html:not(.dwide) #lwfs .fsh{display:none}
+html:not(.dwide) #lwfs .fsl{position:absolute;left:8px;top:54px;z-index:9;width:50px;max-height:calc(100% - 70px);border:0;border-radius:14px;background:rgba(22,23,25,.96);box-shadow:0 10px 30px rgba(0,0,0,.5);padding:8px 6px;display:none}
+html.lwdraw:not(.dwide) #lwfs .fsl{display:flex}
+html:not(.dwide) #lwfs .fsm{flex:none;display:flex;justify-content:space-between;gap:10px;padding:8px 10px 6px}
+#lwfs .fsm .fmp{display:flex;align-items:center;gap:2px;height:50px;padding:0 6px;border-radius:25px;background:rgba(40,42,46,.92);border:1px solid rgba(255,255,255,.08);min-width:0}
+#lwfs .fsm .fml{flex:1 1 auto;max-width:62%}#lwfs .fsm .fms{display:flex;align-items:center;gap:8px;min-width:0;padding:0 6px;cursor:pointer}#lwfs .fsm .fms b{font-size:15px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#lwfs .fsm .fmt{padding:0 10px;font-size:15px;font-weight:700;color:#e8ecdf;cursor:pointer;white-space:nowrap}
+#lwfs .fsm .fmb{width:44px;height:40px;display:flex;align-items:center;justify-content:center;border-radius:20px;color:#e8ecdf;cursor:pointer}#lwfs .fsm .fmb.on{color:#c2f23a;background:rgba(194,242,58,.12)}
+html.dwide #lwfs .fsm{display:none}
+html:not(.dwide) #lwfsc>#lwfso{flex-wrap:nowrap;white-space:nowrap;overflow:hidden;right:64px;font-size:11px}html:not(.dwide) #lwfsc>#ilg{top:26px!important}html:not(.dwide) #lwfs .fsl{top:76px}
 #lwfs .fsh{display:flex;align-items:center;gap:4px;padding:6px 8px;flex:none;overflow-x:auto;scrollbar-width:none}#lwfs .fsh::-webkit-scrollbar{display:none}
 #lwfs .fsx{width:30px;height:30px;flex:none;display:flex;align-items:center;justify-content:center;border-radius:9px;color:#e8ecdf;font-size:15px;cursor:pointer}
 #lwfs .sym{font-weight:800;font-size:14px;white-space:nowrap}#lwfs .px{font-size:13px;font-weight:700;color:#c2f23a;margin-left:6px;white-space:nowrap}#lwfs .sp{flex:1;min-width:6px}
@@ -3812,8 +3823,8 @@ function lwShot(mode){if(mode=='share'&&DESK){dshShare();return}if(mode=='dl'&&D
 function lwFsInset(){var t=0,b=0;try{t=(tg.safeAreaInset&&tg.safeAreaInset.top||0)+(tg.contentSafeAreaInset&&tg.contentSafeAreaInset.top||0);b=(tg.safeAreaInset&&tg.safeAreaInset.bottom||0)+(tg.contentSafeAreaInset&&tg.contentSafeAreaInset.bottom||0)}catch(e){}
  var f=document.getElementById('lwfs');if(f){f.style.paddingTop='max('+t+'px, env(safe-area-inset-top))';f.style.paddingBottom='max('+b+'px, env(safe-area-inset-bottom))'}}
 function lwFs(on){var g=LW.g;if(!LW.el||!g)return;on=!!on;if(on===!!LW.fs)return;if(!on&&dw())return;LW.fs=on;try{tg.HapticFeedback.impactOccurred('light')}catch(e){}
- if(on){var f=document.createElement('div');f.id='lwfs';f.innerHTML='<div class="fsh" id="lwfsh"></div><div class="fso" id="lwfso"></div><div class="fsb" id="lwfsb"><div id="lwfsl"></div><div id="lwfsc"></div></div><div class="fsf" id="lwfsf"></div>';
-  document.body.appendChild(f);document.documentElement.classList.add('lwfs-on');document.getElementById('lwfsc').appendChild(LW.el);if(dw())document.getElementById('lwfsc').appendChild(document.getElementById('lwfso'));lwFsHdr();lwFsInset();
+ if(on){var f=document.createElement('div');f.id='lwfs';f.innerHTML='<div class="fsh" id="lwfsh"></div><div class="fso" id="lwfso"></div><div class="fsb" id="lwfsb"><div id="lwfsl"></div><div id="lwfsc"></div></div><div class="fsm" id="lwfsm"></div><div class="fsf" id="lwfsf"></div>';
+  document.body.appendChild(f);document.documentElement.classList.add('lwfs-on');document.getElementById('lwfsc').appendChild(LW.el);document.getElementById('lwfsc').appendChild(document.getElementById('lwfso'));LW.mdr=0;document.documentElement.classList.remove('lwdraw');lwFsHdr();lwFsInset();
   /* 399: Telegram to'liq ekrani faqat telefonda (kompyuterda butun oyna to'liq ekranga o'tib ketardi) */
   try{var mob=/^(ios|android)/.test(String(tg.platform||''));if(mob&&tg.requestFullscreen&&(!tg.isVersionAtLeast||tg.isVersionAtLeast('8.0'))&&!tg.isFullscreen){tg.requestFullscreen();LW.tgfs=1}}catch(e){}
   setTimeout(lwFsInset,350);setTimeout(lwFsInset,1000);
@@ -4083,7 +4094,21 @@ function lwFsHdr(){setTimeout(mcPost,0);var h=document.getElementById('lwfsh'),g
  var vs=g.view,vp=vs&&LW.wlp&&LW.wlp[vs]?LW.wlp[vs][0]:null;
  h.innerHTML='<span class="fsx" onclick="lwFs(false)">✕</span>'+(dw()?'':'<span class="fsx'+(LW.wl?' on':'')+'" onclick="wlTog()" title="watchlist">☰</span>')+''+(dw()?'<span class="dsy" onclick="ssOpen()" title="'+esc(SST[gxL()][0])+'">'+coinIc(vs||wlBase(i.symbol)||'',18)+'<b>'+esc(vs?(g.ex=='ix'&&IXL[vs]?IXL[vs][0]:vs+'USDT'):String(i.symbol||''))+(g.mk=='fut'?'.P':'')+'</b>'+(g.ex&&g.view?'<small class="dmk">'+esc(g.ex=='ix'?'INDEX':XEN[g.ex].toUpperCase())+'</small>':'')+TRS.q+'</span><span class="dsc" onclick="ssOpen(\'\',1)" title="'+esc(SST[gxL()][1])+'">'+TRS.p+'</span>':'<span class="sym">'+esc(vs?vs+'USDT':String(i.symbol||''))+(g.mk=='fut'?' <small class="dmk">PERP</small>':'')+(g.ex&&g.view?' <small class="dmk">'+esc(XEN[g.ex].toUpperCase())+'</small>':'')+'</span>')+'<span class="px">'+(vs?(vp!=null?fp(vp):''):(i.price!=null?fp(i.price):''))+'</span><span class="lwsep"></span><span class="lwtb fsa">'+(dw()?drActW(g):drAct(g))+'</span>'+(dw()?'<span id="gxslot"></span>':'')+'<span class="sp"></span>'+(dw()?drActR(g):'')
   +(dw()?'':'<span class="fsx wd" onclick="lwShot(\'dl\')" title="download">'+FSI.dl+'</span><span class="fsx wd" onclick="lwShot(\'share\')" title="share">'+FSI.sh+'</span>')+'<span class="fsx" onclick="lwFs(false)" title="exit">'+FSI.out+'</span>';
- var l=document.getElementById('lwfsl');if(l)l.innerHTML=drBar(g,true);if(dw()){rlDraw();adMount()}lwFsCtl();drTb();lwLeg(null);deskPost()}
+ var l=document.getElementById('lwfsl');if(l)l.innerHTML=drBar(g,true);if(dw()){rlDraw();adMount()}lwFsMob();lwFsCtl();drTb();lwLeg(null);deskPost()}
+/* 605: telefon (to'liq ekran) — TradingView mobil kabi: yuqori qator yo'q, grafik butun ekran; pastda ikki guruh:
+   [tanga · juftlik · TF] va [✏ chizish · ƒx · ⋯]. Chizish asboblari ✏ bosilganda suzuvchi panelda; qolgan funksiyalar ⋯ ichida */
+function lwFsMob(){var m=document.getElementById('lwfsm'),g=LW.g;if(!m||!g||dw())return;var i=termItem()||{},vs=g.view,b=vs||wlBase(i.symbol)||'',
+  lb=vs?(g.ex=='ix'&&IXL[vs]?IXL[vs][0]:vs+'USDT'+(g.mk=='fut'?'.P':'')):String(i.symbol||'')+(g.mk=='fut'?'.P':'');
+ m.innerHTML='<div class="fmp fml"><span class="fms" onclick="ssOpen()">'+coinIc(b,26)+'<b>'+esc(lb)+'</b></span><span class="fmt" onclick="tfMenu(this)">'+esc(tfLb(g.tf||'').toUpperCase())+'</span></div>'
+  +'<div class="fmp fmr"><span class="fmb'+(LW.mdr?' on':'')+'" onclick="lwMDraw()" title="draw"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l4.5-1 10-10a2.1 2.1 0 0 0-3-3l-10 10L4 20z"/><path d="M14 6l3 3"/><path d="M4 20c3 0 5 .5 7 1.5"/></svg></span>'
+  +'<span class="fmb'+(indList().some(function(x){return x.on})?' on':'')+'" onclick="indSet()" title="indicators"><b style="font-style:italic;font-family:Georgia,serif;font-size:18px">ƒx</b></span>'
+  +'<span class="fmb" onclick="lwMMore(this)" title="more"><b style="font-size:20px;letter-spacing:1px">⋯</b></span></div>'}
+function lwMDraw(){LW.mdr=LW.mdr?0:1;document.documentElement.classList.toggle('lwdraw',!!LW.mdr);if(!LW.mdr&&LW.g&&LW.g.tool&&LW.g.tool!='al')drTool(LW.g.tool);lwFsMob();try{tg.HapticFeedback.selectionChanged()}catch(e){}}
+function lwMMore(el){var g=LW.g;if(!g)return;var it=function(ic,n,f,on){return'<div class="fi'+(on?' on':'')+'" onclick="flyClose();'+f+'">'+ic+'<span>'+esc(n)+'</span></div>'},L=gxL();
+ flyOpen(el,it(CTI[ctS().t],stl('ct'),'ctMenu()')+it(ALI,'Alert','drTool(\'al\')',g.tool=='al')+(sgWs().length?it(PI.mega,gaT('sig'),'sgChart()'):'')+it(IDI,idT(0),'idMenu(document.querySelector(\'#lwfsm .fmr\'))',idMode()!='off')
+  +it('<b style="width:17px;text-align:center">☰</b>','Watchlist','wlTog()',LW.wl)+it(RPI.rp,'Replay','rpTog()',!!g.rp)+it(RPI.mc,stl('mc'),'mcOpen()')+it(MTI.set,stl('cs'),'chSet()')
+  +(g.sig?it('<b style="width:17px;text-align:center">'+PI.clip+'</b>',stl('sa'),'sigAttach()'):'')+it(FSI.dl,stl('dl'),'lwShot(\'dl\')')+it(FSI.sh,stl('shr'),'lwShot(\'share\')')
+  +it('<b style="width:17px;text-align:center;font-size:10px;letter-spacing:.04em">PRO</b>','Pro','proWall(\'pro\')')+it(FSI.out,['Yopish','Закрыть','Close'][L],'lwFs(false)'),false)}
 /* 455: qobiqqa (tab nomi) — joriy tanga, narx, 24s % */
 function deskPost(){if(!EMB||!DESK||!LW.g)return;var g=LW.g,i=termItem()||{},vs=g.view,sym=vs||wlBase(i.symbol),P=LW.wlp&&LW.wlp[sym],px=vs?(P?P[0]:null):(i.price!=null?i.price:P?P[0]:null);var k=sym+'|'+px;if(k===LW.dpk)return;LW.dpk=k;try{parent.postMessage({tc:'sym',sym:sym,px:px,ch:P?P[1]:null},location.origin)}catch(e){}}
 /* 411: to'liq ekranda limit/TP/SL boshqaruvi (Saqlash/Bekor, + TP/SL/Limit) — sahifadagi #tctl nusxasi grafik ostida */
