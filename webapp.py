@@ -1268,6 +1268,49 @@ _DESK_HTML = os.path.join(os.path.dirname(os.path.abspath(__file__)), "desk.html
 _DESK_PC: dict = {}
 
 
+# 618: Web versiya — telefon/kompyuterga ilova sifatida o'rnatish (PWA): manifest va belgilar
+_PWA_ICONS: dict = {}
+
+
+def _pwa_icon(name: str) -> bytes | None:
+    """`desktop/icon.png` dan: 180 (iOS), 192, 512 va m512 (maskable — to'q fonda 78%)."""
+    if name in _PWA_ICONS:
+        return _PWA_ICONS[name]
+    sz = {"180": 180, "192": 192, "512": 512, "m512": 512}.get(name)
+    if not sz:
+        return None
+    from PIL import Image
+    import io as _io
+    src = Image.open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "desktop", "icon.png")).convert("RGBA")
+    src = src.crop((212, 212, 812, 812))    # ichki qism (yumaloq ramkasiz) — tizim o'zi yumaloqlaydi
+    bg = Image.new("RGBA", (sz, sz), (0, 0, 0, 255))
+    k = int(sz * (0.7 if name == "m512" else 0.84))
+    ic = src.resize((k, k), Image.LANCZOS)
+    bg.alpha_composite(ic, ((sz - k) // 2, (sz - k) // 2))
+    out = _io.BytesIO()
+    bg.convert("RGB").save(out, "PNG", optimize=True)
+    _PWA_ICONS[name] = out.getvalue()
+    return _PWA_ICONS[name]
+
+
+async def pwa_icon(request):
+    b = _pwa_icon(request.match_info["name"])
+    if not b:
+        raise web.HTTPNotFound()
+    return web.Response(body=b, content_type="image/png", headers={"Cache-Control": "public, max-age=86400"})
+
+
+async def pwa_manifest(request):
+    m = {"name": "Trade Controller", "short_name": "Trade Controller", "id": "/app?desk=1",
+         "description": "Grafik, birjalar, signallar, DIP va Dip Funded — bitta ilovada",
+         "start_url": "/app?desk=1", "scope": "/", "display": "standalone", "orientation": "any",
+         "background_color": "#050506", "theme_color": "#050506", "lang": "uz",
+         "icons": [{"src": "/pwa/192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+                   {"src": "/pwa/512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+                   {"src": "/pwa/m512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}]}
+    return web.json_response(m, content_type="application/manifest+json", headers={"Cache-Control": "public, max-age=3600"})
+
+
 async def web_entry(request):
     """616: Web versiya — brauzerda to'liq ilova (kompyuter ilovasi bilan bir xil sessiya: Telegram orqali kod bilan kirish).
     Katta ekranda /desk (tablar), telefonda mobil ko'rinish — buni sahifaning o'zi hal qiladi."""
@@ -5058,6 +5101,8 @@ def routes() -> list:
         web.get("/sitemap.xml", sitemap_xml),
         web.get("/desk", desk_page),
         web.get("/web", web_entry),
+        web.get("/manifest.webmanifest", pwa_manifest),
+        web.get("/pwa/{name}.png", pwa_icon),
         web.post("/api/app/screener", api_screener),
         web.post("/api/app/econ", api_econ),
         web.post("/api/app/coins", api_coins),
