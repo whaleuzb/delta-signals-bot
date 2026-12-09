@@ -463,7 +463,7 @@ html.dwide #lwfs .fsh .chip,html.dwide #lwfs .fsl .chip,#lwrail span,.dtf span,#
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 .ph{font-size:11.5px;margin:-4px 3px 9px;min-height:14px;color:var(--mut);font-variant-numeric:tabular-nums}
 .lwo{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:3}
-.lwd{position:absolute;left:0;top:0;pointer-events:none;z-index:2;overflow:hidden}.lwd .drh{pointer-events:stroke;touch-action:none;cursor:pointer}.lwd .drp{pointer-events:all;touch-action:none;cursor:move}
+.lwd{position:absolute;left:0;top:0;pointer-events:none;z-index:2;overflow:hidden;touch-action:none}.lwd .drh{pointer-events:stroke;touch-action:none;cursor:pointer}.lwd .drp{pointer-events:all;touch-action:none;cursor:move}
 .drmt{position:absolute;z-index:6;display:flex;gap:2px;padding:3px;border-radius:10px;background:rgba(20,22,18,.95);border:1px solid rgba(255,255,255,.14);box-shadow:0 6px 18px rgba(0,0,0,.45)}
 .drmt span{width:32px;height:30px;display:flex;align-items:center;justify-content:center;border-radius:7px;color:#e8ecdf;cursor:pointer}.drmt span:hover,.drmt span.on{background:rgba(194,242,58,.16);color:#c2f23a}.drmt svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.5}
 #xask{position:fixed;inset:0;z-index:650;display:flex;align-items:center;justify-content:center}#xask .xbk{position:absolute;inset:0;background:rgba(0,0,0,.5)}
@@ -3624,7 +3624,10 @@ var MTI={set:'<svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke
 function drMt(P){var mt=LW.mt;if(!mt)return;var d=LW.sel&&drGet().filter(function(x){return x.id==LW.sel})[0],H=LW.selH;
  if(!d||!H||!H.length||LW.drg){mt.style.display='none';return}var x=1e9,y=1e9;H.forEach(function(h){x=Math.min(x,h[1]);y=Math.min(y,h[2])});
  mt.innerHTML='<span onclick="drSet(\''+d.id+'\')" title="'+esc(stl('set'))+'">'+MTI.set+'</span><span onclick="drLock(\''+d.id+'\')" class="'+(d.lk?'on':'')+'" title="'+esc(stl(d.lk?'unlock':'lock'))+'">'+(d.lk?MTI.lk:MTI.ul)+'</span><span onclick="drClone(\''+d.id+'\')" title="'+esc(stl('clone'))+'">'+MTI.cp+'</span><span onclick="drDel()" title="'+esc(stl('del'))+'">'+DRI.del+'</span>'+((d.k=='lp'||d.k=='sp')&&lpCan()?'<span onclick="lpOrd(\''+d.id+'\')" style="color:#c2f23a;font-weight:800;font-size:12.5px;padding:0 8px;width:auto;white-space:nowrap">'+PI.bolt+' '+esc(stl('ord'))+'</span>':'');
- mt.style.display='flex';var W2=mt.offsetWidth||150;mt.style.left=Math.max(4,Math.min(P.w-W2-4,x-10))+'px';mt.style.top=Math.max(4,Math.min(P.h-40,y-46))+'px'}
+ mt.style.display='flex';var W2=mt.offsetWidth||150;mt.style.left=Math.max(4,Math.min(P.w-W2-4,x-10))+'px';
+ /* 614: Long/Short — panel TP/SL foiz yorliqlarini yopmasin: pastki yorliq ostida, joy bo'lmasa — yuqori yorliq ustida */
+ if(d.k=='lp'||d.k=='sp'){var yb=-1e9;H.forEach(function(h){yb=Math.max(yb,h[2])});var yy=yb+52<P.h-40?yb+52:y-90;mt.style.top=Math.max(4,Math.min(P.h-40,yy))+'px';return}
+ mt.style.top=Math.max(4,Math.min(P.h-40,y-46))+'px'}
 /* 419: Long/Short asbobidan to'g'ridan-to'g'ri order: hajm — risk % dan (zarar = |kirish − SL| × hajm), birja futures yoki Dip Funded (faqat Long) */
 function lpCan(){var g=LW.g;return!!(g&&(g.df||g.cx&&g.cx.mkt=='fut'))}
 function lpRisk(){var r=1;try{r=+localStorage.getItem('tc_risk')||1}catch(e){}return r}
@@ -3706,14 +3709,16 @@ function drCUp(e){if(gxUp(e))return;var d=LW.dd;if(!d)return;if(d.st==1){if(Math
 function drSDown(e){var el=e.target,id=el.getAttribute&&el.getAttribute('data-id');if(!id||LW.g.tool)return;var d=drGet().filter(function(x){return x.id==id})[0];if(!d)return;
  e.preventDefault();e.stopPropagation();LW.hitT=Date.now();var hk=el.getAttribute('data-h');if(!d.pts&&hk=='p0')hk='a';else if(!d.pts&&hk=='p1')hk='b';
  if(LW.sel!==id){LW.sel=id;drTb();try{tg.HapticFeedback.selectionChanged()}catch(x){}return}
- if(d.lk)return;var p0=drPt(e,false);if(!p0)return;var a0=JSON.parse(JSON.stringify(d)),mv=false,x0=e.clientX,y0=e.clientY;LW.ch.applyOptions({handleScroll:false,handleScale:false});
+ if(d.lk)return;var p0=drPt(e,false);if(!p0)return;var a0=JSON.parse(JSON.stringify(d)),mv=false,x0=e.clientX,y0=e.clientY;LW.ch.applyOptions({handleScroll:false,handleScale:false});var pid=e.pointerId;try{LW.el.setPointerCapture(pid)}catch(q){}   /* 614: telefonda — ushlagich qayta chizilganda tegish bekor bo'lmasin */
  var move=function(ev){if(!mv&&Math.abs(ev.clientX-x0)+Math.abs(ev.clientY-y0)<4)return;mv=true;LW.drg=1;ev.preventDefault();var p=drPt(ev,!!hk);if(!p)return;
   if(d.k=='lp'||d.k=='sp'){if(hk=='a')d.a={t:Math.min(p.t,d.t2-drSec()),p:p.p};else if(hk=='e')d.t2=Math.max(p.t,d.a.t+drSec());else if(hk)d[hk]=p.p;
+   /* 614: TP va SL kirishning o'z tomonida qoladi (TradingView kabi; avval kesib o'tib 0% bo'lib qolardi) */
+   if(hk){var lg0=d.k=='lp',e1=d.a.p,m1=Math.abs(e1)*1e-4||1e-9;if(lg0){if(d.tp<e1+m1)d.tp=e1+m1;if(d.sl>e1-m1)d.sl=e1-m1}else{if(d.tp>e1-m1)d.tp=e1-m1;if(d.sl<e1+m1)d.sl=e1+m1}}
    else{var dt2=p.t-p0.t,dp2=p.p-p0.p;d.a={t:a0.a.t+dt2,p:a0.a.p+dp2};d.tp=a0.tp+dp2;d.sl=a0.sl+dp2;d.t2=a0.t2+dt2}LW.dv++;return}
   if(d.pts){if(hk&&hk.charAt(0)=='p'){d.pts[+hk.slice(1)]={t:p.t,p:p.p}}else if(!hk){var dt0=p.t-p0.t,dp0=p.p-p0.p;d.pts=a0.pts.map(function(q){return{t:q.t+dt0,p:q.p+dp0}})}d.a=d.pts[0];if(d.pts[1])d.b=d.pts[1];LW.dv++;return}
   if(hk=='c'&&d.k=='pc'){d.o=p.p-drLineP(d,p.t)}else if(hk){d[hk]=d.k=='vp'?{t:p.t,p:d.a.p}:{t:p.t,p:p.p}}else{var dt=p.t-p0.t,dp=p.p-p0.p;d.a={t:a0.a.t+(d.k=='hl'?0:dt),p:d.k=='vp'?a0.a.p:a0.a.p+dp};if(a0.b)d.b={t:a0.b.t+dt,p:a0.b.p+dp}}LW.dv++};
  var up=function(){window.removeEventListener('pointermove',move);window.removeEventListener('pointerup',up);window.removeEventListener('pointercancel',up);
-  LW.ch.applyOptions({handleScroll:true,handleScale:true});LW.hitT=Date.now();LW.drg=0;LW.dsig='';if(mv)drSave()};
+  try{LW.el.releasePointerCapture(pid)}catch(q){}LW.ch.applyOptions({handleScroll:true,handleScale:true});LW.hitT=Date.now();LW.drg=0;LW.dsig='';if(mv)drSave()};
  window.addEventListener('pointermove',move,{passive:false});window.addEventListener('pointerup',up);window.addEventListener('pointercancel',up)}
 function drInit(){var sv=document.createElementNS('http://www.w3.org/2000/svg','svg');sv.setAttribute('class','lwd');LW.el.insertBefore(sv,LW.ov);LW.sv=sv;
  var cl=document.createElement('div');cl.className='lwc';LW.el.appendChild(cl);LW.cl=cl;
