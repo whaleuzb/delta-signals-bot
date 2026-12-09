@@ -909,6 +909,37 @@ CREATE TABLE IF NOT EXISTS wall_alerts (
 );
 -- 521: w — nechta 15 daqiqalik yozuv birlashtirilgan (7 kundan eskilari 4 soatlik qilib siqiladi, 1 yil saqlanadi)
 ALTER TABLE dom_hist ADD COLUMN IF NOT EXISTS w SMALLINT NOT NULL DEFAULT 1;
+-- 603: G'oyalar (TradingView Ideas kabi) — foydalanuvchi grafikdan joylaydi; grafikda nuqta bo'lib chiqadi
+CREATE TABLE IF NOT EXISTS ideas (
+    id         BIGSERIAL PRIMARY KEY,
+    user_id    BIGINT      NOT NULL,
+    sym        TEXT        NOT NULL,
+    mk         TEXT        NOT NULL DEFAULT 'spot',
+    ex         TEXT,
+    tf         TEXT,
+    side       TEXT        NOT NULL DEFAULT 'neutral',
+    price      NUMERIC,
+    title      TEXT        NOT NULL,
+    body       TEXT        NOT NULL DEFAULT '',
+    img        BYTEA,
+    likes      INT         NOT NULL DEFAULT 0,
+    hidden     BOOLEAN     NOT NULL DEFAULT FALSE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_ideas_sym ON ideas(sym, created_at);
+CREATE TABLE IF NOT EXISTS idea_likes (
+    idea_id BIGINT NOT NULL,
+    user_id BIGINT NOT NULL,
+    PRIMARY KEY (idea_id, user_id)
+);
+CREATE TABLE IF NOT EXISTS idea_comments (
+    id         BIGSERIAL PRIMARY KEY,
+    idea_id    BIGINT      NOT NULL,
+    user_id    BIGINT      NOT NULL,
+    body       TEXT        NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_idea_cmt ON idea_comments(idea_id, id);
 """
 
 
@@ -3798,3 +3829,92 @@ async def chart_png_put(sig_id: int, data: bytes) -> None:
 async def chart_png_get(sig_id: int) -> bytes | None:
     async with pool().acquire() as c:
         return await c.fetchval("SELECT png FROM signal_chart WHERE sig_id=$1", sig_id)
+
+
+
+# ─────────────────────────── 603: G'oyalar ───────────────────────────
+
+async def ideas_for(sym: str, since_ms: int, until_ms: int, uid: int | None, mine_only: bool = False) -> list:
+    """Grafik uchun: foydalanuvchi g'oyalari + ochiq (tasdiqlangan) guruh/kanal signallari shu tanga bo'yicha."""
+    async with pool().acquire() as c:
+        rows = await c.fetch(
+            "SELECT i.id, i.side, i.price, i.title, i.tf, i.likes, i.user_id, (i.img IS NOT NULL) AS has_img, "
+            "EXTRACT(EPOCH FROM i.created_at)*1000 AS t, u.first_name, u.username "
+            "FROM ideas i LEFT JOIN users u ON u.user_id=i.user_id "
+            "WHERE i.sym=$1 AND NOT i.hidden AND i.created_at BETWEEN to_timestamp($2/1000.0) AND to_timestamp($3/1000.0) "
+            "AND ($4::bigint IS NULL OR NOT $5 OR i.user_id=$4) ORDER BY i.created_at DESC LIMIT 200",
+            sym, since_ms, until_ms, uid, mine_only)
+        sig = [] if mine_only else await c.fetch(
+            "SELECT s.id, s.side, s.entry, s.status, s.pnl_pct, s.chart_tf, w.id AS ws, w.name, w.is_channel, "
+            "(w.logo IS NOT NULL) AS has_logo, EXTRACT(EPOCH FROM COALESCE(s.opened_at, s.created_at))*1000 AS t "
+            "FROM signals s JOIN workspaces w ON w.id=s.workspace_id "
+            "WHERE w.public AND w.public_approved AND NOT w.archived AND NOT s.excluded "
+            "AND (s.symbol=$1 || 'USDT' OR s.symbol=$1) "
+            "AND COALESCE(s.opened_at, s.created_at) BETWEEN to_timestamp($2/1000.0) AND to_timestamp($3/1000.0) "
+            "ORDER BY s.created_at DESC LIMIT 200", sym, since_ms, until_ms)
+    return [rows, sig]
+
+
+async def idea_add(user_id: int, sym: str, mk: str, ex: str | None, tf: str | None, side: str,
+                   price: float | None, title: str, body: str, img: bytes | None) -> int:
+    async with pool().acquire() as c:
+        return await c.fetchval(
+            "INSERT INTO ideas (user_id, sym, mk, ex, tf, side, price, title, body, img) "
+            "VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id",
+            user_id, sym, mk, ex, tf, side, price, title, body, img)
+
+
+async def ideas_today(user_id: int) -> int:
+    async with pool().acquire() as c:
+        return await c.fetchval("SELECT COUNT(*) FROM ideas WHERE user_id=$1 AND created_at > now() - interval '1 day'",
+                                user_id)
+
+
+async def idea_get(idea_id: int, uid: int | None):
+    async with pool().acquire() as c:
+        r = await c.fetchrow(
+            "SELECT i.id, i.user_id, i.sym, i.mk, i.ex, i.tf, i.side, i.price, i.title, i.body, i.likes, i.hidden, "
+            "(i.img IS NOT NULL) AS has_img, i.created_at, u.first_name, u.username, "
+            "EXISTS(SELECT 1 FROM idea_likes l WHERE l.idea_id=i.id AND l.user_id=$2) AS liked "
+            "FROM ideas i LEFT JOIN users u ON u.user_id=i.user_id WHERE i.id=$1", idea_id, uid)
+        cm = await c.fetch(
+            "SELECT m.id, m.user_id, m.body, m.created_at, u.first_name FROM idea_comments m "
+            "LEFT JOIN users u ON u.user_id=m.user_id WHERE m.idea_id=$1 ORDER BY m.id LIMIT 200", idea_id)
+    return r, cm
+
+
+async def idea_img(idea_id: int) -> bytes | None:
+    async with pool().acquire() as c:
+        return await c.fetchval("SELECT img FROM ideas WHERE id=$1 AND NOT hidden", idea_id)
+
+
+async def idea_like(idea_id: int, uid: int) -> tuple[bool, int]:
+    """Yoqtirish / qaytarib olish. Natija: (endi yoqtirilganmi, jami)."""
+    async with pool().acquire() as c:
+        async with c.transaction():
+            gone = await c.fetchval("DELETE FROM idea_likes WHERE idea_id=$1 AND user_id=$2 RETURNING 1", idea_id, uid)
+            if not gone:
+                await c.execute("INSERT INTO idea_likes (idea_id, user_id) VALUES ($1,$2) ON CONFLICT DO NOTHING",
+                                idea_id, uid)
+            n = await c.fetchval("UPDATE ideas SET likes=(SELECT COUNT(*) FROM idea_likes WHERE idea_id=$1) "
+                                 "WHERE id=$1 RETURNING likes", idea_id)
+    return (not gone), int(n or 0)
+
+
+async def idea_comment(idea_id: int, uid: int, body: str) -> int:
+    async with pool().acquire() as c:
+        return await c.fetchval("INSERT INTO idea_comments (idea_id, user_id, body) VALUES ($1,$2,$3) RETURNING id",
+                                idea_id, uid, body)
+
+
+async def idea_comments_today(uid: int) -> int:
+    async with pool().acquire() as c:
+        return await c.fetchval("SELECT COUNT(*) FROM idea_comments WHERE user_id=$1 AND created_at > now() - interval '1 day'",
+                                uid)
+
+
+async def idea_hide(idea_id: int, uid: int, admin: bool) -> bool:
+    async with pool().acquire() as c:
+        r = await c.fetchval("UPDATE ideas SET hidden=TRUE WHERE id=$1 AND (user_id=$2 OR $3) RETURNING 1",
+                             idea_id, uid, admin)
+    return bool(r)

@@ -3360,6 +3360,163 @@ async def api_wa(request):
     return web.json_response({"ok": True}, headers=NO_CACHE)
 
 
+# ─────────────── 603: G'oyalar (TradingView Ideas kabi) ───────────────
+_IDEA_C: dict = {}
+_IDEA_SIDES = ("long", "short", "neutral")
+
+
+def _idea_nm(first, username):
+    n = (first or "").strip().split()
+    return (n[0][:24] if n else None) or (username or "Trader")
+
+
+async def api_ideas(request):
+    """Grafik uchun: shu tanga bo'yicha g'oyalar (foydalanuvchilar) va ochiq guruh/kanal signallari. 30 s kesh."""
+    body, uid = await _uid_opt(request)
+    sym = re.sub(r"[^A-Z0-9]", "", str(body.get("sym") or "").upper())
+    sym = re.sub(r"(USDT|USDC)$", "", sym) or sym
+    if not sym or len(sym) > 15:
+        raise web.HTTPBadRequest()
+    mine = bool(body.get("mine")) and uid is not None
+    now = int(time.time() * 1000)
+    try:
+        since = max(0, int(body.get("since") or 0)) or now - 365 * 86_400_000
+    except (TypeError, ValueError):
+        since = now - 365 * 86_400_000
+    key = (sym, since // 3_600_000, uid if mine else None)
+    hit = _IDEA_C.get(key)
+    if hit and time.monotonic() - hit[0] < 30:
+        return web.json_response(hit[1], headers=NO_CACHE)
+    rows, sig = await db.ideas_for(sym, since, now, uid, mine)
+    out = [{"k": "i", "id": r["id"], "t": int(r["t"]), "p": float(r["price"]) if r["price"] is not None else None,
+            "side": r["side"], "title": r["title"], "tf": r["tf"], "likes": r["likes"],
+            "a": _idea_nm(r["first_name"], r["username"]), "img": bool(r["has_img"])} for r in rows]
+    for r in sig:
+        st = r["status"]
+        out.append({"k": "s", "id": r["id"], "t": int(r["t"]), "p": float(r["entry"]),
+                    "side": "long" if r["side"] == "LONG" else "short",
+                    "title": ("LONG " if r["side"] == "LONG" else "SHORT ") + sym + "USDT" + (" · " + str(r["chart_tf"]) if r["chart_tf"] else ""),
+                    "a": r["name"], "ws": r["ws"], "logo": bool(r["has_logo"]), "ch": bool(r["is_channel"]),
+                    "st": st, "pnl": float(r["pnl_pct"]) if r["pnl_pct"] is not None else None})
+    res = {"r": out}
+    if len(_IDEA_C) > 500:
+        _IDEA_C.clear()
+    _IDEA_C[key] = (time.monotonic(), res)
+    return web.json_response(res, headers=NO_CACHE)
+
+
+async def api_idea(request):
+    body, uid = await _uid_opt(request)
+    try:
+        iid = int(body.get("id"))
+    except (TypeError, ValueError):
+        raise web.HTTPBadRequest()
+    r, cm = await db.idea_get(iid, uid)
+    if not r or (r["hidden"] and uid != r["user_id"] and uid not in config.ADMIN_IDS):
+        raise web.HTTPNotFound()
+    return web.json_response({
+        "id": r["id"], "sym": r["sym"], "mk": r["mk"], "ex": r["ex"], "tf": r["tf"], "side": r["side"],
+        "price": float(r["price"]) if r["price"] is not None else None, "title": r["title"], "body": r["body"],
+        "likes": r["likes"], "liked": bool(r["liked"]), "img": bool(r["has_img"]), "t": int(r["created_at"].timestamp() * 1000),
+        "a": _idea_nm(r["first_name"], r["username"]), "own": uid == r["user_id"], "adm": uid in config.ADMIN_IDS,
+        "cm": [{"id": c["id"], "a": _idea_nm(c["first_name"], None), "b": c["body"],
+                "t": int(c["created_at"].timestamp() * 1000), "own": c["user_id"] == uid} for c in cm]}, headers=NO_CACHE)
+
+
+def _idea_img(data: str) -> bytes | None:
+    """data:image/...;base64 → tozalangan JPEG (≤1400 px, sifat 82). Boshqa narsa — None."""
+    import base64
+    m = re.match(r"^data:image/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$", data or "")
+    if not m or len(m.group(2)) > 3_000_000:
+        return None
+    try:
+        from PIL import Image
+        im = Image.open(io.BytesIO(base64.b64decode(m.group(2))))
+        im = im.convert("RGB")
+        im.thumbnail((1400, 1400))
+        out = io.BytesIO()
+        im.save(out, "JPEG", quality=82, optimize=True)
+        return out.getvalue()
+    except Exception:
+        return None
+
+
+async def api_ideapost(request):
+    body, uid = await _body(request)
+    if not _act_allowed(uid):
+        raise web.HTTPTooManyRequests()
+    sym = re.sub(r"[^A-Z0-9]", "", str(body.get("sym") or "").upper())
+    sym = re.sub(r"(USDT|USDC)$", "", sym) or sym
+    title = re.sub(r"\s+", " ", str(body.get("title") or "")).strip()[:100]
+    text = str(body.get("body") or "").strip()[:3000]
+    side = body.get("side") if body.get("side") in _IDEA_SIDES else "neutral"
+    if not sym or len(sym) > 15 or len(title) < 3:
+        return web.json_response({"ok": False, "err": "bad"}, headers=NO_CACHE)
+    if await db.ideas_today(uid) >= (30 if uid in config.ADMIN_IDS else 10):
+        return web.json_response({"ok": False, "err": "limit"}, headers=NO_CACHE)
+    img = _idea_img(str(body.get("img") or "")) if body.get("img") else None
+    try:
+        price = float(body.get("price")) if body.get("price") is not None else None
+    except (TypeError, ValueError):
+        price = None
+    ex = body.get("ex") if body.get("ex") in ("bn", "by", "okx", "mx", "bg", "ix") else None
+    tf = body.get("tf") if body.get("tf") in _TF_MS else None
+    iid = await db.idea_add(uid, sym, "fut" if body.get("mk") == "fut" else "spot", ex, tf, side, price, title, text, img)
+    for k in [k for k in _IDEA_C if k[0] == sym]:
+        _IDEA_C.pop(k, None)
+    log.info("G'oya joylandi #%s: %s %s uid=%s", iid, sym, side, uid)
+    return web.json_response({"ok": True, "id": iid}, headers=NO_CACHE)
+
+
+async def api_idealike(request):
+    body, uid = await _body(request)
+    try:
+        iid = int(body.get("id"))
+    except (TypeError, ValueError):
+        raise web.HTTPBadRequest()
+    on, n = await db.idea_like(iid, uid)
+    return web.json_response({"ok": True, "liked": on, "likes": n}, headers=NO_CACHE)
+
+
+async def api_ideacmt(request):
+    body, uid = await _body(request)
+    if not _act_allowed(uid):
+        raise web.HTTPTooManyRequests()
+    try:
+        iid = int(body.get("id"))
+    except (TypeError, ValueError):
+        raise web.HTTPBadRequest()
+    text = str(body.get("b") or "").strip()[:500]
+    if not text:
+        return web.json_response({"ok": False, "err": "bad"}, headers=NO_CACHE)
+    if await db.idea_comments_today(uid) >= 60:
+        return web.json_response({"ok": False, "err": "limit"}, headers=NO_CACHE)
+    await db.idea_comment(iid, uid, text)
+    return web.json_response({"ok": True}, headers=NO_CACHE)
+
+
+async def api_ideadel(request):
+    body, uid = await _body(request)
+    try:
+        iid = int(body.get("id"))
+    except (TypeError, ValueError):
+        raise web.HTTPBadRequest()
+    ok = await db.idea_hide(iid, uid, uid in config.ADMIN_IDS)
+    _IDEA_C.clear()
+    return web.json_response({"ok": ok}, headers=NO_CACHE)
+
+
+async def idea_img(request):
+    try:
+        iid = int(request.match_info["id"])
+    except ValueError:
+        raise web.HTTPNotFound()
+    b = await db.idea_img(iid)
+    if not b:
+        raise web.HTTPNotFound()
+    return web.Response(body=b, content_type="image/jpeg", headers={"Cache-Control": "public, max-age=86400"})
+
+
 async def api_diptasks(request):
     """282: DIP Earn — faol vazifalar (bajarilganlari belgilangan) va joylashtirish
     arizasi uchun auditoriya ma'lumoti."""
@@ -4925,6 +5082,13 @@ def routes() -> list:
         web.post("/api/app/top", api_top),
         web.post("/api/app/diptop", api_diptop),
         web.post("/api/app/diptasks", api_diptasks),
+        web.post("/api/app/ideas", api_ideas),
+        web.post("/api/app/idea", api_idea),
+        web.post("/api/app/ideapost", api_ideapost),
+        web.post("/api/app/idealike", api_idealike),
+        web.post("/api/app/ideacmt", api_ideacmt),
+        web.post("/api/app/ideadel", api_ideadel),
+        web.get(r"/ii/{id:\d+}.jpg", idea_img),
         web.post("/api/app/wa", api_wa),
         web.post("/api/app/hstat", api_hstat),
         web.post("/api/app/period", api_period),
