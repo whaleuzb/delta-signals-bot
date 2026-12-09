@@ -2805,8 +2805,10 @@ function drOne(d,P,dr){var se=LW.se,S2=drS(d),c=S2.c||DRC[d.k]||'#fff',sel=!dr&&
   o+='<rect x="'+drN(lx)+'" y="'+drN(Math.min(ya,yt))+'" width="'+drN(wx)+'" height="'+drN(Math.abs(yt-ya))+'" fill="'+S2.up+'" fill-opacity="'+fo+'"/>'
    +'<rect x="'+drN(lx)+'" y="'+drN(Math.min(ya,ys))+'" width="'+drN(wx)+'" height="'+drN(Math.abs(ys-ya))+'" fill="'+S2.dn+'" fill-opacity="'+fo+'"/>';
   if(te!=null){var xe=drX(te),ype=se.priceToCoordinate(pe);if(xe!=null&&ype!=null){var pw=Math.max(0,Math.min(xe,lx+wx)-lx),win=lg?pe>=e0:pe<=e0,yz=win?yt:ys;
-    o+='<rect x="'+drN(lx)+'" y="'+drN(Math.min(ya,yz))+'" width="'+drN(pw)+'" height="'+drN(Math.abs(yz-ya))+'" fill="'+(win?S2.up:S2.dn)+'" fill-opacity="'+Math.min(.85,fo*1.9)+'"/>'
-     +ln(xa,ya,xe,ype,S2.lc||'#8b8f86',1.2,' stroke-dasharray="5 4"')}}
+    /* 613: TradingView kabi — TP/SL'ga tegsa: tekkan vaqtgacha to'liq balandlik; ochiq bo'lsa: butun eni bo'ylab kirishdan joriy narxgacha */
+    if(hit0)o+='<rect x="'+drN(lx)+'" y="'+drN(Math.min(ya,yz))+'" width="'+drN(pw)+'" height="'+drN(Math.abs(yz-ya))+'" fill="'+(win?S2.up:S2.dn)+'" fill-opacity="'+Math.min(.85,fo*1.9)+'"/>';
+    else{var yc=Math.max(Math.min(ype,Math.max(yt,ys)),Math.min(yt,ys));o+='<rect x="'+drN(lx)+'" y="'+drN(Math.min(ya,yc))+'" width="'+drN(wx)+'" height="'+drN(Math.abs(yc-ya))+'" fill="'+(win?S2.up:S2.dn)+'" fill-opacity="'+Math.min(.85,fo*1.9)+'"/>'}
+    o+=ln(xa,ya,xe,ype,S2.lc||'#8b8f86',1.2,' stroke-dasharray="5 4"')}}
   o+=ln(lx,ya,lx+wx,ya,S2.lc||'#8b8f86',sel?1.6:1.2,drDash(S2.ls))+ln(lx,yt,lx+wx,yt,S2.up,1,' stroke-opacity=".7"')+ln(lx,ys,lx+wx,ys,S2.dn,1,' stroke-opacity=".7"');
   /* o'qdagi narx yorliqlari */
   /* 607: narx yorliqlari — narx shkalasining o'zida (TradingView kabi), LWC price line (chiziqsiz) orqali — axSync */
