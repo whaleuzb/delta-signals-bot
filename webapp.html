@@ -1765,12 +1765,15 @@ function termItem(){var g=S.page;if(g&&g.ch)return g.chi;if(g&&g.cx)return cxIte
 var IDB=null;function idb(){if(IDB)return IDB;IDB=new Promise(function(ok,no){try{var r=indexedDB.open('tc',1);r.onupgradeneeded=function(){r.result.createObjectStore('c')};r.onsuccess=function(){ok(r.result)};r.onerror=function(){no(r.error)}}catch(e){no(e)}});IDB.catch(function(){IDB=null});return IDB}
 function idbGet(k){return idb().then(function(d){return new Promise(function(ok){try{var q=d.transaction('c').objectStore('c').get(k);q.onsuccess=function(){ok(q.result||null)};q.onerror=function(){ok(null)}}catch(e){ok(null)}})}).catch(function(){return null})}
 function idbPut(k,v){idb().then(function(d){try{d.transaction('c','readwrite').objectStore('c').put(v,k)}catch(e){}}).catch(function(){})}
-function cKey(g){var b=g.view||g.ch||(g.cx&&g.cx.sym.replace(/(USDT|USDC|FDUSD)$/,''))||(g.df&&g.df.sym);return(b?'p:'+String(b).toUpperCase():'s:'+g.sig)+'|'+g.tf+(g.mk=='fut'?'|f':'')+(g.ex?'|'+g.ex+(g.ex=='ix'?'3':''):'')}   /* 601: indeks keshi — eski (tanasiz) shamlar qolmasin */
+/* 620: birja terminali (cx) — shamlar pozitsiya birjasi va bozoridan (avval mk/ex yuborilmasdi: Binance futures CC o'rniga MEXC spot'dagi boshqa «CC» chiqardi) */
+function cxReq(g){if(!g||!g.cx||g.view||g.ch)return null;var m={binance:'bn',bybit:'by',okx:'okx',mexc:'mx',bitget:'bg'};return{mk:g.cx.mkt=='fut'?'fut':'',ex:m[g.cx.ex]||''}}
+function cKey(g){var b=g.view||g.ch||(g.cx&&g.cx.sym.replace(/(USDT|USDC|FDUSD)$/,''))||(g.df&&g.df.sym),q=cxReq(g);if(q)return'p:'+String(b).toUpperCase()+'|'+g.tf+'|cx2'+(q.mk?'|f':'')+(q.ex?'|'+q.ex:'');return(b?'p:'+String(b).toUpperCase():'s:'+g.sig)+'|'+g.tf+(g.mk=='fut'?'|f':'')+(g.ex?'|'+g.ex+(g.ex=='ix'?'3':''):'')}   /* 601: indeks keshi — eski (tanasiz) shamlar qolmasin */
 function cSave(g){if(!g.c||!g.c.length||g.rp)return;var k=cKey(g);clearTimeout(g.cST);g.cST=setTimeout(function(){idbPut(k,{c:g.c.slice(-1500),src:g.src||null,at:Date.now()})},800)}
 function termReq(g,before,since){var a={tf:g.tf};if(before){a.before=before;if(g.src)a.src=g.src}else if(since)a.since=since;
  if(g.mk=='fut')a.mk='fut';   /* 557: futures grafigi */
  if(g.lvOn){a.live=1;if(g.src)a.src=g.src}   /* 576: jonli — oxirgi shamlar, o'sha manbadan */
  if(g.ex&&(g.view||g.ch))a.ex=g.ex;   /* 564: tanlangan birja */
+ var cq=cxReq(g);if(cq){if(cq.mk)a.mk='fut';if(cq.ex)a.ex=cq.ex}   /* 620 */
  if(g.view){a.sym=g.view;return api('dfcandles',a)}
  if(g.ch){a.sym=g.ch;return api('dfcandles',a)}   /* 404: watchlist'dan boshqa tanga — faqat ko'rish */
  if(g.cx){a.sym=g.cx.sym.replace(/(USDT|USDC|FDUSD)$/,'');return api('dfcandles',a)}if(g.df){a.sym=g.df.sym;return api('dfcandles',a)}a.sig=g.sig;return api('candles',a)}
