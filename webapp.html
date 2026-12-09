@@ -843,7 +843,9 @@ function dwPage(){var p=document.getElementById('page');if(p)p.classList.toggle(
 function deskOut(){try{localStorage.removeItem('tc_dsk')}catch(e){}location.reload()}
 /* 490: hamkor reklama kartalari — Dip Funded va Delta Wear (kirish ekrani va grafik cheti) */
 var ADS={df:{u:'https://dipfunded.com',t:{uz:['Dip Funded','Prop-hisob oling va firma kapitali bilan savdo qiling','Hisob olish'],ru:['Dip Funded','Получите проп-счёт и торгуйте капиталом фирмы','Получить'],en:['Dip Funded','Get a prop account and trade the firm\'s capital','Get funded']}},
- bn:{u:'https://www.binanceuz.co/join?ref=MAMURJON',t:{uz:['Binance Uzbekistan','Haqiqiy aksiyalarda savdo qiling','Ro\'yxatdan o\'tish'],ru:['Binance Uzbekistan','Торгуйте реальными акциями','Регистрация'],en:['Binance Uzbekistan','Trade real stocks','Sign up']}},   /* 592 */
+ bn:{u:'https://www.binanceuz.co/join?ref=MAMURJON',t:{uz:['Binance Uzbekistan','O\'zbekistondagi yagona qonuniy birja · $100 bonus','Ro\'yxatdan o\'tish'],ru:['Binance Uzbekistan','Единственная легальная биржа Узбекистана · бонус $100','Регистрация'],en:['Binance Uzbekistan','The only licensed exchange in Uzbekistan · $100 bonus','Sign up']}},   /* 592 */
+ /* 619: Binance UZ ikkinchi mavzu — haqiqiy aksiyalar (havola o'sha) */
+ bn2:{u:'https://www.binanceuz.co/join?ref=MAMURJON',t:{uz:['Binance Uzbekistan','Haqiqiy aksiyalarda savdo qiling','Ro\'yxatdan o\'tish'],ru:['Binance Uzbekistan','Торгуйте реальными акциями','Регистрация'],en:['Binance Uzbekistan','Trade real stocks','Sign up']}},
  dw:{u:'https://deltawear.co',t:{uz:['Delta Wear','Kripto uslubidagi kiyim brendi — treyderlar uchun','Do\'kon'],ru:['Delta Wear','Одежда в крипто-стиле — для трейдеров','Магазин'],en:['Delta Wear','Crypto-style clothing brand for traders','Shop']}}};
 /* 553: Dip Funded Black Friday 1+1 — delta-prop promos.BOGO_WINDOW: 01.12 00:00 – 04.12 00:00 Toshkent (UTC 30.11 19:00 – 03.12 19:00).
    Shu oraliqda Dip Funded reklama kartasi aksiyaga almashadi, grafik burchagida tez-tez chiqadi, Dip Funded bo'limida taymerli banner. */
@@ -887,10 +889,15 @@ function admList(){var L=['uz','ru','en'].indexOf((typeof S!='undefined'&&S.lang
  else A.push({k:'dw',w:1,g:'g2',logo:'dw',t:pk(['Delta Wear — treyderlar uchun kiyim','Delta Wear — одежда для трейдеров','Delta Wear — clothing for traders']),
   d:pk(['Kripto uslubidagi kiyim brendi: futbolka, xudi va svitshotlar.','Бренд одежды в крипто-стиле: футболки, худи и свитшоты.','Crypto-style clothing brand: tees, hoodies and sweatshirts.']),b:pk(['Do\'konga o\'tish','В магазин','Visit the shop']),go:function(){adGo('dw')}});
  /* 592: Binance Uzbekistan (referal) */
- A.push({k:'bn',w:2,img:'/l/ad_bn.webp?v=3',cls:'bn',t:pk(['Binance Uzbekistan — qonuniy birja','Binance Uzbekistan — легальная биржа','Binance Uzbekistan — licensed exchange']),
-  d:pk(['O\'zbekistondagi yagona qonuniy birja. Aksiya va kripto valyutalarda savdo mavjud. Apple, Tesla, Nvidia va boshqa kompaniyalar aksiyalarida savdo qiling.','Единственная легальная биржа в Узбекистане. Торговля акциями и криптовалютой. Торгуйте акциями Apple, Tesla, Nvidia и других компаний.','The only licensed exchange in Uzbekistan. Trade stocks and crypto. Trade Apple, Tesla, Nvidia and other company stocks.']),
-  c:[[pk(['Bozorlar','Рынки','Markets']),pk(['Aksiya va kripto','Акции и крипто','Stocks and crypto']),2],[pk(['Litsenziya','Лицензия','License']),pk(['Qonuniy','Легально','Licensed']),1]],
+ A.push({k:'bn',w:2,img:'/l/ad_bn.webp?v=4',cls:'bn',t:pk(['Binance Uzbekistan — qonuniy birja','Binance Uzbekistan — легальная биржа','Binance Uzbekistan — licensed exchange']),
+  d:pk(['O\'zbekistondagi yagona qonuniy birja. Aksiya va kripto valyutalarda savdo mavjud. Hoziroq ro\'yxatdan o\'ting va $100 bonus oling.','Единственная легальная биржа в Узбекистане. Торговля акциями и криптовалютой. Зарегистрируйтесь сейчас и получите бонус $100.','The only licensed exchange in Uzbekistan. Trade stocks and crypto. Sign up now and get a $100 bonus.']),
+  c:[[pk(['Bozorlar','Рынки','Markets']),pk(['Aksiya va kripto','Акции и крипто','Stocks and crypto']),2],[pk(['Bonus','Бонус','Bonus']),'$100',1]],
   b:pk(['Ro\'yxatdan o\'tish','Зарегистрироваться','Sign up']),go:function(){adGo('bn')}});
+ /* 619: Binance UZ — ikkinchi mavzu, alohida reklama (havola o'sha) */
+ A.push({k:'bn2',w:2,img:'/l/ad_bn2.webp',cls:'bn',t:pk(['Haqiqiy aksiyalarda savdo qiling','Торгуйте реальными акциями','Trade real stocks']),
+  d:pk(['Binance Uzbekistan — O\'zbekistondagi yagona qonuniy birja. Apple, Tesla, Nvidia, Amazon va boshqa kompaniyalar aksiyalari.','Binance Uzbekistan — единственная легальная биржа в Узбекистане. Акции Apple, Tesla, Nvidia, Amazon и других компаний.','Binance Uzbekistan — the only licensed exchange in Uzbekistan. Apple, Tesla, Nvidia, Amazon and other company stocks.']),
+  c:[[pk(['Bozorlar','Рынки','Markets']),pk(['Aksiya va kripto','Акции и крипто','Stocks and crypto']),2],[pk(['Litsenziya','Лицензия','License']),pk(['Qonuniy','Легально','Licensed']),1]],
+  b:pk(['Ro\'yxatdan o\'tish','Зарегистрироваться','Sign up']),go:function(){adGo('bn2')}});
  if(!(typeof isPro=='function'&&isPro()))A.push({k:'pro',w:2,img:'/l/ad_pro.webp',t:pk(['Order flow — Pro bilan to\'liq','Ордер-флоу — полностью с Pro','Order flow — all of it with Pro']),
   d:pk(['Cheksiz indikatorlar, 1 yillik DOM tarixi, avto tahlil va avto aysberglar, botga signallar. Bir martalik to\'lov — avtomatik yechilmaydi.','Безлимит индикаторов, история DOM за год, автоанализ и автоайсберги, сигналы в бот. Разовый платёж — без автосписаний.','Unlimited indicators, 1-year DOM history, auto analysis and icebergs, bot signals. One-time payment, no auto-renewal.']),
   c:[[pk(['Hozirgi tarif','Текущий план','Current plan']),pk(['Bepul','Бесплатный','Free']),0],[pk(['Tavsiya','Рекомендуем','Recommended']),'Pro',1,'−37%']],
@@ -909,8 +916,8 @@ function admMaybe(){try{if(MCF||document.hidden||document.getElementById('adm')|
   var gap=(typeof dw=='function'&&dw()?6:12)*3600000,l=+localStorage.getItem('tc_adm')||0;if(Date.now()-l<gap)return;localStorage.setItem('tc_adm',String(Date.now()));admShow()}catch(e){}}
 setTimeout(admMaybe,45000);setInterval(admMaybe,600000);
 function adCard(k,L,cls){if(k=='df'&&bfOn()){var bt=BF.t[L]||BF.t.uz;return'<a class="adc df bf'+(cls?' '+cls:'')+'" data-ad="df" onclick="bfGo();return false" href="'+BF.u+'"><span class="adl">'+(typeof dfLogo=='function'?dfLogo(26):'')+'</span><span><b>'+esc(bt[0])+'</b><small>'+esc(bt[1])+'</small></span><em>'+esc(bt[2])+' ›</em></a>'}
- var a=ADS[k],t=a.t[L]||a.t.uz,dp=k=='dw'&&dwPick();if(dp)t=[t[0],dp.n+(dp.usd?' — $'+dp.usd:''),t[2]];var lg=k=='df'?(typeof dfLogo=='function'?dfLogo(26):''):k=='bn'?bnLogo(24):'<span>Δ</span>';
- return'<a class="adc '+k+(cls?' '+cls:'')+'" data-ad="'+k+'" onclick="adGo(\''+k+'\');return false" href="'+a.u+'"><span class="adl">'+lg+'</span><span><b>'+esc(t[0])+'</b><small>'+esc(t[1])+'</small></span><em>'+esc(t[2])+' ›</em></a>'}
+ var a=ADS[k],t=a.t[L]||a.t.uz,dp=k=='dw'&&dwPick();if(dp)t=[t[0],dp.n+(dp.usd?' — $'+dp.usd:''),t[2]];var lg=k=='df'?(typeof dfLogo=='function'?dfLogo(26):''):(k=='bn'||k=='bn2')?bnLogo(24):'<span>Δ</span>';
+ return'<a class="adc '+(k=='bn2'?'bn':k)+(cls?' '+cls:'')+'" data-ad="'+k+'" onclick="adGo(\''+k+'\');return false" href="'+a.u+'"><span class="adl">'+lg+'</span><span><b>'+esc(t[0])+'</b><small>'+esc(t[1])+'</small></span><em>'+esc(t[2])+' ›</em></a>'}
 function adGo(k){var u=(k=='df'&&typeof S!='undefined'&&S.df)||(ADS[k]&&ADS[k].u);if(k=='dw')u+='/#catalog-browse';if(!u)return;try{if(typeof extOpen=='function'){extOpen(u);return}}catch(e){}try{if(typeof openLink=='function'){openLink(u);return}}catch(e){}window.open(u,'_blank')}
 function deskLogin(){var L=S.lang||'uz';try{var sl=localStorage.getItem('tc_lang');if(sl&&T[sl])L=sl}catch(e){}var TX={uz:[deskTau()?'Kompyuter uchun ilova':'Web versiya','Kirish uchun Telegram\'da botni oching va «Start» tugmasini bosing.','Telegram orqali kirish','Telegram\'da tasdiqlanishini kutyapmiz…','Havola ochilmadimi? Uni nusxalab Telegram\'da oching:'],
   ru:[deskTau()?'Приложение для компьютера':'Веб-версия','Чтобы войти, откройте бота в Telegram и нажмите «Start».','Войти через Telegram','Ждём подтверждения в Telegram…','Ссылка не открылась? Скопируйте её и откройте в Telegram:'],
@@ -2126,7 +2133,7 @@ var AD={k:0,tm:null};
 function adMount(){var c=document.getElementById('lwfsc');if(!c||!dw()||MCF)return;var x=0;try{x=+localStorage.getItem('tc_adx')||0}catch(e){}
  var el=document.getElementById('lwad');if(Date.now()<x){if(el)el.remove();return}
  if(!el){el=document.createElement('div');el.id='lwad';c.appendChild(el);el.addEventListener('click',function(e){if(e.target.closest('.adx')){e.preventDefault();e.stopPropagation();try{localStorage.setItem('tc_adx',String(Date.now()+864e5))}catch(_){}el.remove();clearInterval(AD.tm);AD.tm=null}})}
- var draw=function(){var L=(S&&S.lang)||'uz',k=(bfOn()?['df','df','dw','bn']:['df','dw','bn'])[AD.k%(bfOn()?4:3)];el.innerHTML=adCard(k,L)+'<span class="adx" title="✕">✕</span>';el.classList.remove('in');void el.offsetWidth;el.classList.add('in')};
+ var draw=function(){var L=(S&&S.lang)||'uz',k=(bfOn()?['df','df','dw','bn','bn2']:['df','dw','bn','bn2'])[AD.k%(bfOn()?5:4)];el.innerHTML=adCard(k,L)+'<span class="adx" title="✕">✕</span>';el.classList.remove('in');void el.offsetWidth;el.classList.add('in')};
  draw();if(!AD.tm)AD.tm=setInterval(function(){var e2=document.getElementById('lwad');if(!e2||document.hidden){if(!e2){clearInterval(AD.tm);AD.tm=null}return}AD.k++;draw()},25000)}
 function rlDraw(){var f=document.getElementById('lwfsb');if(!f)return;var r=document.getElementById('lwrail');if(!r){r=document.createElement('div');r.id='lwrail';f.appendChild(r);
   r.addEventListener('click',function(e){var x=e.target.closest('[data-rl]');if(x)rlClick(x.getAttribute('data-rl'))})}
