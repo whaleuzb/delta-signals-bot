@@ -1268,6 +1268,12 @@ _DESK_HTML = os.path.join(os.path.dirname(os.path.abspath(__file__)), "desk.html
 _DESK_PC: dict = {}
 
 
+async def web_entry(request):
+    """616: Web versiya — brauzerda to'liq ilova (kompyuter ilovasi bilan bir xil sessiya: Telegram orqali kod bilan kirish).
+    Katta ekranda /desk (tablar), telefonda mobil ko'rinish — buni sahifaning o'zi hal qiladi."""
+    raise web.HTTPFound("/app?desk=1")
+
+
 async def desk_page(request):
     """455: kompyuter ilovasi qobig'i — tablar, bosh sahifa (plitkalar), skrinner, issiqlik xaritasi, taqvim;
     grafik va ilova bo'limlari tab ichida /app?desk=1&emb=1 (iframe)."""
@@ -5051,6 +5057,7 @@ def routes() -> list:
         web.get("/robots.txt", robots_txt),
         web.get("/sitemap.xml", sitemap_xml),
         web.get("/desk", desk_page),
+        web.get("/web", web_entry),
         web.post("/api/app/screener", api_screener),
         web.post("/api/app/econ", api_econ),
         web.post("/api/app/coins", api_coins),

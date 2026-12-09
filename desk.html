@@ -149,6 +149,8 @@ var COINS=__COINS__;
 __CXL__
 var D=(function(){try{return JSON.parse(localStorage.getItem('tc_dsk')||'null')}catch(e){return null}})();
 if(!D||!D.sid){location.replace('/app?desk=1')}
+/* 616: Web versiya — telefonda tablar qobig'i emas, mobil ko'rinish */
+else if((screen.width||1e4)<900&&!(window.__TAURI_INTERNALS__||window.__TAURI__||window.__TC_DESKTOP)){location.replace('/app?desk=1&m=1')}
 var L=(function(){try{return localStorage.getItem('tc_lang')||'uz'}catch(e){return'uz'}})();if(['uz','ru','en'].indexOf(L)<0)L='uz';
 var TX={
  uz:{nt:'Yangi tab',home:'Trade Controller',srch:'Tanga qidirish',newl:'Yangi grafik',lays:'Grafik maketlari',chart:'Grafiklar',scr:'Skrinner',scr2:'Kripto',heat:'Issiqlik xaritasi',heat2:'Kripto',cal:'Iqtisodiy taqvim',sig:'Signallar',port:'Birja · Portfel',top:'Top treyderlar',tour:'Turnir',dip:'DIP',df:'Dip Funded',all:'Hammasi',gain:'O\'suvchilar',lose:'Tushuvchilar',vol1:'Hajm ≥ 1M',fut:'Faqat yirik',coin:'Tanga',price:'Narx',chg:'24s %',vol:'Hajm 24s',hi:'Yuqori',lo:'Past',rng:'Diapazon',more:'Yana ko\'rsatish',upd:'Yangilandi',time:'Vaqt',ev:'Hodisa',act:'Haqiqiy',fc:'Prognoz',pv:'Oldingi',today:'Bugun',noev:'Bu haftada muhim hodisa yo\'q',lang:'Til',out:'Chiqish',dl:'Ilovani yuklab olish',mobile:'Mobil ko\'rinish (eski)',set:'Sozlamalar',cnt:'ta tanga',err:'Ma\'lumot olinmadi',heatby:'O\'lcham — 24s hajm, rang — 24s o\'zgarish',top100:'Top 100',top200:'Top 200',top50:'Top 50',ago:'oldin',close:'Yopish'},
