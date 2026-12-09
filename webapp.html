@@ -548,6 +548,7 @@ html.dwide #lwwl{order:8}#lwrp{order:8;width:280px;flex:none;display:flex;flex-d
 #drfly .gxi:hover b.gxf{color:rgba(232,236,223,.55)}#drfly .gxi b.gxf.on{color:#ffc83d}
 #gxbar{position:absolute;z-index:9;display:flex;align-items:center;gap:1px;padding:3px;border-radius:8px;background:rgba(24,26,21,.96);border:1px solid rgba(255,255,255,.14);box-shadow:0 8px 24px rgba(0,0,0,.5);user-select:none;touch-action:none}
 #lwfsc>#gxbar{inset:auto}
+#gxbar.vt{flex-direction:column;max-width:none!important;overflow:visible!important}#gxbar.vt .gxg{width:28px;height:14px}#gxbar .gxm b{font-size:16px;line-height:1}
 /* 579: telefonda asboblar qatori ekrandan keng bo'lib sahifani yonga surardi — o'z ichida suriladi; sahifa yonga qimirlamaydi; grafik ichidagi qatlamlar chegaradan chiqmaydi */
 #gxbar:not(.dock){max-width:calc(100% - 8px);overflow-x:auto;scrollbar-width:none}#gxbar:not(.dock)::-webkit-scrollbar{display:none}#gxbar .gxk,#gxbar .gxg{flex:none}
 .page{overflow-x:hidden;overscroll-behavior-x:none}#tbox{overflow:hidden}#gxbar .gxg{width:14px;height:28px;display:grid;place-items:center;cursor:grab;color:rgba(232,236,223,.4);font-size:12px}#gxbar .gxk{width:30px;height:30px;border-radius:6px;display:grid;place-items:center;cursor:pointer;color:#e8ecdf}
@@ -622,7 +623,7 @@ html:not(.dwide) #lwfs .fsm{flex:none;display:flex;justify-content:space-between
 #lwfs .fsm .fmt{padding:0 10px;font-size:15px;font-weight:700;color:#e8ecdf;cursor:pointer;white-space:nowrap}
 #lwfs .fsm .fmb{width:44px;height:40px;display:flex;align-items:center;justify-content:center;border-radius:20px;color:#e8ecdf;cursor:pointer}#lwfs .fsm .fmb.on{color:#c2f23a;background:rgba(194,242,58,.12)}
 html.dwide #lwfs .fsm{display:none}
-html:not(.dwide) #lwfsc>#lwfso{flex-wrap:nowrap;white-space:nowrap;overflow:hidden;right:64px;font-size:11px}html:not(.dwide) #lwfsc>#ilg{top:26px!important}html:not(.dwide) #lwfs .fsl{top:76px}
+html:not(.dwide) #lwfsc>#lwfso{display:none!important}html:not(.dwide) #lwfs .fsl{top:56px}   /* 608: telefonda OHLC qatori kerak emas */
 #lwfs .fsh{display:flex;align-items:center;gap:4px;padding:6px 8px;flex:none;overflow-x:auto;scrollbar-width:none}#lwfs .fsh::-webkit-scrollbar{display:none}
 #lwfs .fsx{width:30px;height:30px;flex:none;display:flex;align-items:center;justify-content:center;border-radius:9px;color:#e8ecdf;font-size:15px;cursor:pointer}
 #lwfs .sym{font-weight:800;font-size:14px;white-space:nowrap}#lwfs .px{font-size:13px;font-weight:700;color:#c2f23a;margin-left:6px;white-space:nowrap}#lwfs .sp{flex:1;min-width:6px}
@@ -3052,11 +3053,17 @@ function gxMode(m){try{localStorage.setItem('tc_dfbar',m)}catch(e){}var b=docume
 function gxBar(){var host=gxHost();var b=document.getElementById('gxbar');var fav=gxFav(),g=LW.g;
  if(!host||!g||!gxBarOn()||!fav.length){if(b)b.remove();return}
  if(!b||b.parentNode!==host){if(b)b.remove();b=document.createElement('div');b.id='gxbar';host.appendChild(b);gxBarDrag(b);
-  b.addEventListener('click',function(e){var x=e.target.closest('[data-gk]');if(x){var k=x.getAttribute('data-gk');if(g&&LW.g)drTool(k);gxBarSync()}})}
+  b.addEventListener('click',function(e){if(e.target.closest('.gxm')){e.stopPropagation();gxMore(e.target.closest('.gxm'));return}var x=e.target.closest('[data-gk]');if(x){var k=x.getAttribute('data-gk');if(g&&LW.g)drTool(k);gxBarSync()}})}
  var pos=null;try{pos=JSON.parse(localStorage.getItem('tc_dfpos')||'null')}catch(e){}var W=host.clientWidth,H=host.clientHeight;
  b.innerHTML='<span class="gxg" title="⠿">⠿</span>'+fav.filter(function(k){return DRI[k]}).map(function(k){return'<span class="gxk'+(LW.g&&LW.g.tool==k?' on':'')+'" data-gk="'+k+'" title="'+esc(gxName(k))+'">'+DRI[k]+'</span>'}).join('');
- var x=pos?pos.x:Math.max(dw()?60:4,(W-b.offsetWidth)/2),y=pos?pos.y:8;if(gxDock()){b.className='dock';b.style.left=b.style.top='';host.onwheel=function(e){if(host.scrollWidth>host.clientWidth){host.scrollLeft+=e.deltaY||e.deltaX;e.preventDefault()}};return}b.className='';b.style.left=Math.max(0,Math.min(W-b.offsetWidth,x))+'px';b.style.top=Math.max(0,Math.min(H-b.offsetHeight,y))+'px'}
-function gxBarSync(){var b=document.getElementById('gxbar');if(!b)return;var t=LW.g&&LW.g.tool;[].forEach.call(b.querySelectorAll('[data-gk]'),function(x){x.classList.toggle('on',x.getAttribute('data-gk')==t)})}
+ /* 608: sig'masa — vertikal; vertikalga ham sig'maganlari «⋯» ichida (gxMore) */
+ if(!gxDock()){var F=fav.filter(function(k){return DRI[k]}),n=F.length,need=20+n*31;b.className='';LW.gxRest=[];
+  if(need>W-8){var cap=Math.max(2,Math.floor((H-8-20)/31));b.className='vt';if(n>cap){var sh=F.slice(0,cap-1);LW.gxRest=F.slice(cap-1);
+    b.innerHTML='<span class="gxg" title="⠿">⠿</span>'+sh.map(function(k){return'<span class="gxk'+(LW.g&&LW.g.tool==k?' on':'')+'" data-gk="'+k+'" title="'+esc(gxName(k))+'">'+DRI[k]+'</span>'}).join('')
+     +'<span class="gxk gxm'+(LW.gxRest.indexOf(LW.g&&LW.g.tool)>=0?' on':'')+'" title="…"><b>⋯</b></span>'}}}
+ var x=pos?pos.x:Math.max(dw()?60:4,(W-b.offsetWidth)/2),y=pos?pos.y:8;if(gxDock()){b.className='dock';b.style.left=b.style.top='';host.onwheel=function(e){if(host.scrollWidth>host.clientWidth){host.scrollLeft+=e.deltaY||e.deltaX;e.preventDefault()}};return}b.style.left=Math.max(0,Math.min(W-b.offsetWidth,x))+'px';b.style.top=Math.max(0,Math.min(H-b.offsetHeight,y))+'px'}
+function gxBarSync(){var b=document.getElementById('gxbar');if(!b)return;var t=LW.g&&LW.g.tool;[].forEach.call(b.querySelectorAll('[data-gk]'),function(x){x.classList.toggle('on',x.getAttribute('data-gk')==t)});var m=b.querySelector('.gxm');if(m)m.classList.toggle('on',(LW.gxRest||[]).indexOf(t)>=0)}
+function gxMore(el){var t=LW.g&&LW.g.tool;flyOpen(el,(LW.gxRest||[]).map(function(k){return'<div class="fi'+(t==k?' on':'')+'" onclick="flyClose();drTool(\''+k+'\');gxBarSync()">'+DRI[k]+'<span>'+esc(gxName(k))+'</span></div>'}).join(''),true)}
 function gxBarDrag(b){b.addEventListener('dblclick',function(e){if(e.target.closest('.gxg')&&dw()&&LW.fs)gxMode('d')});
  b.addEventListener('pointerdown',function(e){if(!e.target.closest('.gxg'))return;e.preventDefault();e.stopPropagation();
  if(b.classList.contains('dock')){var c=document.getElementById('lwfsc');if(!c)return;var cr=c.getBoundingClientRect(),br=b.getBoundingClientRect();try{localStorage.setItem('tc_dfpos',JSON.stringify({x:br.left-cr.left,y:8}))}catch(q){}gxMode('f');b=document.getElementById('gxbar');if(!b)return;
