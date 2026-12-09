@@ -12546,16 +12546,16 @@ async def _fix_whales_join(bot) -> None:
 # 211: bir martalik yangilanish e'loni — rasm + matn BARCHA foydalanuvchilarga
 # (oddiy broadcast yo'li bilan). Bayroq YUBORISHDAN OLDIN qo'yiladi: qayta
 # ishga tushishda ikkinchi marta ketgandan ko'ra yetmay qolgani yaxshi.
-ANNOUNCE_KEY = "announce_2026_12_all"
-ANNOUNCE_FILE = "2026-12-all"    # announce/<nom>.png va .txt
-ANNOUNCE_BTN = ("📈 Ilovani ochish", "?tab=signals")   # 344: tugma matni + ilova manzili qo'shimchasi
-ANNOUNCE_START = "signals"   # 442: kanaldagi tugma — t.me/<bot>?startapp=<shu>
+ANNOUNCE_KEY = "announce_2026_12_web"   # 617: web versiya, video mukofoti, g'oyalar...
+ANNOUNCE_FILE = "2026-12-web"    # announce/<nom>.png va .txt
+ANNOUNCE_BTN = ("📈 Ilovani ochish", "?tab=dip&seg=earn")   # 344: tugma matni + ilova manzili qo'shimchasi
+ANNOUNCE_START = "earn"   # 442: kanaldagi tugma — t.me/<bot>?startapp=<shu>
 _ANNOUNCE_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "announce")
 
 
-# 591: avval faqat adminga ko'rinish (preview); egasi «yubor» dedi — ochildi
-ANNOUNCE_HOLD = False
-ANNOUNCE_PREV_KEY = "announce_2026_12_all_prev"
+# 591: avval faqat adminga ko'rinish (preview); egasi tasdiqlagach False
+ANNOUNCE_HOLD = True
+ANNOUNCE_PREV_KEY = "announce_2026_12_web_prev"
 
 
 def _ann_album() -> list[str]:
@@ -12616,7 +12616,7 @@ async def announce_job(ctx: ContextTypes.DEFAULT_TYPE) -> None:
 
 # 345: o'sha e'lon "Mamurjon mt" kanaliga ham (bir marta). Kanalda web_app tugma
 # ishlamaydi — `t.me/<bot>?startapp=wallet` (ilova Birja bo'limida ochiladi).
-ANNOUNCE_CH_KEY = "announce_2026_12_all_ch"
+ANNOUNCE_CH_KEY = "announce_2026_12_web_ch"
 
 
 async def _ann_channel():
