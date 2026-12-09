@@ -2075,8 +2075,11 @@ function stkList(){if(SS.stk&&Date.now()-SS.stk.at<1800000)return Promise.resolv
    Ro'yxat /api/app/xsyms (relay, 6 soat), qurilmada tc_xs 6 soat; MEXC — tc_wlall'dan. Tanlansa grafik shu birja shamlaridan (g.ex). */
 var XEN={bn:'Binance',by:'Bybit',okx:'OKX',mx:'MEXC',bg:'Bitget',ix:'Index'},XEO=['bn','by','okx','mx','bg'];
 /* 599: bozor indekslari (server: idx.py — CMC / Yahoo); grafik ex='ix' */
-var IXL={TOTAL:['TOTAL','Crypto Total Market Cap'],BTCD:['BTC.D','Bitcoin Dominance, %'],USDTD:['USDT.D','Tether Dominance, %'],SPX:['SPX','S&P 500 Index']};
-function ixMatch(q){q=String(q||'').toUpperCase().replace(/[^A-Z0-9]/g,'');return Object.keys(IXL).filter(function(k){return!q||k.indexOf(q)>=0||IXL[k][0].replace(/[^A-Z0-9]/g,'').indexOf(q)>=0||(q.length>=3&&IXL[k][1].toUpperCase().replace(/[^A-Z0-9]/g,'').indexOf(q)>=0)})}
+var IXL={TOTAL:['TOTAL','Crypto Total Market Cap'],BTCD:['BTC.D','Bitcoin Dominance, %'],USDTD:['USDT.D','Tether Dominance, %'],SPX:['SPX','S&P 500 Index'],
+ /* 621: oltin, kumush, valyuta (Yahoo) — 3-element: belgi turi */
+ XAU:['XAUUSD','Gold / US Dollar','METAL','OLTIN ЗОЛОТО'],XAG:['XAGUSD','Silver / US Dollar','METAL','KUMUSH СЕРЕБРО'],EURUSD:['EURUSD','Euro / US Dollar','FOREX','EVRO ЕВРО EUR/USD']};
+function ixTag(k){return(IXL[k]&&IXL[k][2])||'INDEX'}
+function ixMatch(q){q=String(q||'').toUpperCase().replace(/[^A-Z0-9]/g,'');return Object.keys(IXL).filter(function(k){return!q||k.indexOf(q)>=0||IXL[k][0].replace(/[^A-Z0-9]/g,'').indexOf(q)>=0||(q.length>=3&&IXL[k][1].toUpperCase().replace(/[^A-Z0-9]/g,'').indexOf(q)>=0)||(q.length>=3&&String(IXL[k][3]||'').indexOf(q)>=0)})}
 var XEI={bn:'<svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor"><path d="M12 3l2.6 2.6L12 8.2 9.4 5.6zM6.4 8.6L9 11.2 6.4 13.8 3.8 11.2zM17.6 8.6l2.6 2.6-2.6 2.6-2.6-2.6zM12 9.4l2.6 2.6L12 14.6 9.4 12zM12 15.8l2.6 2.6L12 21l-2.6-2.6z"/></svg>',
  okx:'<svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor"><path d="M3 3h6v6H3zM15 3h6v6h-6zM9 9h6v6H9zM3 15h6v6H3zM15 15h6v6h-6z"/></svg>',by:'BY',mx:'M',bg:'BG'};
 function xsList(){var c=null;try{c=JSON.parse(localStorage.getItem('tc_xs')||'null')}catch(e){}if(c&&c.d&&Date.now()-c.at<21600000){SS.xs=c.d;return Promise.resolve(c.d)}if(SS.xsP)return SS.xsP;
@@ -2110,7 +2113,7 @@ function ssDraw(keep){var l=document.getElementById('ssl'),m=document.getElement
  R=R.slice(0,80);SS.R=R;if(SS.i>=R.length)SS.i=Math.max(0,R.length-1);
  l.innerHTML=R.length?hd+R.map(function(r,i){var s=r[0],ch=r[2],mk=ssMk(r),wk=wlKey(s,mk,r.ex),inL=WL.indexOf(wk)>=0,pr=r[1]!=null?r[1]:P[s]?P[s][0]:null;if(ch==null&&P[s])ch=P[s][1];
   var hq=function(x){var k=q?x.indexOf(q):-1;return k<0?esc(x):esc(x.slice(0,k))+'<u>'+esc(q)+'</u>'+esc(x.slice(k+q.length))};
-  if(r.ix)return'<div class="ssr x'+(i==SS.i?' on':'')+'" data-s="'+esc(s)+'" data-mk="" data-ex="ix"><span class="ssk">IDX</span><span class="ssn"><b>'+esc(IXL[s][0])+'</b><small><span>'+esc(IXL[s][1])+'</span><span class="ssb">INDEX</span></small></span>'
+  if(r.ix)return'<div class="ssr x'+(i==SS.i?' on':'')+'" data-s="'+esc(s)+'" data-mk="" data-ex="ix"><span class="ssk">'+(ixTag(s)=='INDEX'?'IDX':ixTag(s)=='FOREX'?'FX':s)+'</span><span class="ssn"><b>'+esc(IXL[s][0])+'</b><small><span>'+esc(IXL[s][1])+'</span><span class="ssb">'+ixTag(s)+'</span></small></span>'
    +'<span class="ssp">'+(P[s]?fp(P[s][0]):'')+'</span><span class="ssa'+(inL?' on':'')+'" '+(inL?'':'data-ad="'+esc(wk)+'"')+'>'+(inL?'✓':'+')+'</span></div>';   /* 599 */
   if(r.ex)return'<div class="ssr x'+(i==SS.i?' on':'')+'" data-s="'+esc(s)+'" data-mk="'+(mk=='fut'?'fut':'')+'" data-ex="'+r.ex+'">'+coinIc(s,26)+'<span class="ssn"><b>'+hq(s+'USDT')+(mk=='fut'?'<i>.P</i>':'')+'</b><small><span>'+(mk=='fut'?hq(s+'USDT')+' '+esc(T[15]):esc(s+' / Tether'))+'</span><span class="ssb">'+esc(mk=='fut'?T[16]:T[17])+'</span></small></span>'
    +'<span class="sxe">'+esc(XEN[r.ex])+'<span class="sxl">'+xeLogo(r.ex,18)+'</span></span>'
@@ -4118,7 +4121,7 @@ function wlLbl(k){var o=wlPk(k);if(o.ex=='ix'&&IXL[o.s])return IXL[o.s][0];retur
 /* 598: birja logotipi (rasm, server keshi /coinx/ex<nom>2); yuklanmasa — eski belgi */
 var XEL={bn:'binance',by:'bybit',okx:'okx',mx:'mexc',bg:'bitget'};
 function xeLogo(ex,z){z=z||14;return'<img class="xel" src="/coinx/ex'+XEL[ex]+'2" alt="" width="'+z+'" height="'+z+'" style="width:'+z+'px;height:'+z+'px;border-radius:50%;flex:none;vertical-align:-2px" onerror="this.outerHTML=XEI[\''+ex+'\']||\'\'">'}
-function wlExB(k){var o=wlPk(k);if(o.ex=='ix')return'<span class="wlxe ixb">IDX</span>';return o.ex?'<span class="wlxe" title="'+esc(XEN[o.ex])+'">'+xeLogo(o.ex,14)+'</span>':''}
+function wlExB(k){var o=wlPk(k);if(o.ex=='ix')return'<span class="wlxe ixb">'+(ixTag(o.s)=='INDEX'?'IDX':ixTag(o.s)=='FOREX'?'FX':'MTL')+'</span>';return o.ex?'<span class="wlxe" title="'+esc(XEN[o.ex])+'">'+xeLogo(o.ex,14)+'</span>':''}
 function wlBs(L){var o={};(L||[]).forEach(function(k){o[wlPk(k).s]=1});return Object.keys(o)}
 function wlCurK(){var g=LW.g;if(!g)return'';var own=termOwnSym();return g.view?wlKey(g.view,g.mk,g.ex):own}
 function wlGoK(k){var o=wlPk(k);wlGo(o.s,o.mk,o.ex)}

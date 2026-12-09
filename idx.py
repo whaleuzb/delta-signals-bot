@@ -1,10 +1,12 @@
 """599: bozor indekslari grafigi — TOTAL (kripto bozori kapitallashuvi), BTC.D (Bitcoin ulushi),
-USDT.D (Tether ulushi), SPX (S&P 500).
+USDT.D (Tether ulushi), SPX (S&P 500); 621: XAU (oltin), XAG (kumush), EURUSD.
 
 Manbalar (kalitsiz):
   TOTAL, BTC.D — CoinMarketCap sayt API'si (`data-api/v3/global-metrics/quotes/historical`);
   USDT.D       — Tether (id 825) kapitallashuvi (`data-api/v3/cryptocurrency/historical`) / TOTAL;
-  SPX          — Yahoo Finance chart API (^GSPC).
+  SPX          — Yahoo Finance chart API (^GSPC);
+  XAU, XAG     — Yahoo XAUUSD=X / XAGUSD=X (bo'lmasa GC=F / SI=F — COMEX fyuchersi);
+  EURUSD       — Yahoo EURUSD=X.
 CMC va Yahoo endpoint'lari rasmiy emas — format o'zgarsa yoki yopilsa bo'sh qaytadi (jurnalga namuna yoziladi).
 Manbalar nuqtalar (vaqt, qiymat) beradi — grafik TF bo'yicha OHLC sham qilib yig'iladi. 60 s kesh."""
 from __future__ import annotations
@@ -20,7 +22,10 @@ import exchange
 
 log = logging.getLogger(__name__)
 
-CODES = ("TOTAL", "BTCD", "USDTD", "SPX")
+CODES = ("TOTAL", "BTCD", "USDTD", "SPX", "XAU", "XAG", "EURUSD")
+# 621: Yahoo Finance belgilari (birinchisi bo'sh qaytsa — keyingisi): oltin/kumush spot, bo'lmasa COMEX fyuchersi
+_YT = {"SPX": ("^GSPC",), "XAU": ("XAUUSD=X", "GC=F"), "XAG": ("XAGUSD=X", "SI=F"), "EURUSD": ("EURUSD=X",)}
+_YOK: dict = {}      # ishlagan belgi eslab qolinadi
 _UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
                      "Chrome/124.0 Safari/537.36", "Accept": "application/json"}
 _CMC = "https://api.coinmarketcap.com/data-api/v3"
@@ -130,12 +135,28 @@ _YIV = {"1m": "1m", "5m": "5m", "15m": "15m", "30m": "30m", "1h": "60m", "4h": "
 _YMAX = {"1m": 7, "5m": 59, "15m": 59, "30m": 59, "60m": 720}
 
 
-async def _spx(start_ms: int, end_ms: int, tf: str) -> list[tuple[int, float, float, float, float, float]]:
+async def _yahoo(code: str, start_ms: int, end_ms: int, tf: str) -> list[tuple[int, float, float, float, float, float]]:
+    """599/621: Yahoo chart — SPX, XAU, XAG, EURUSD. Zaxira belgilar ketma-ket sinaladi."""
+    names = _YT[code]
+    if code in _YOK:
+        names = (_YOK[code],) + tuple(n for n in names if n != _YOK[code])
+    for n in names:
+        out = await _yq(n, start_ms, end_ms, tf)
+        if out:
+            if _YOK.get(code) != n:
+                log.info("Indeks %s: Yahoo %s", code, n)
+            _YOK[code] = n
+            return out
+    return []
+
+
+async def _yq(ticker: str, start_ms: int, end_ms: int, tf: str) -> list[tuple[int, float, float, float, float, float]]:
+    from urllib.parse import quote
     iv = _YIV.get(tf, "60m" if tf.endswith("h") else "5m" if tf.endswith("m") else "1d")
     lim = _YMAX.get(iv)
     if lim:
         start_ms = max(start_ms, end_ms - lim * 86_400_000)
-    j = await _get("https://query1.finance.yahoo.com/v8/finance/chart/%5EGSPC",
+    j = await _get("https://query1.finance.yahoo.com/v8/finance/chart/" + quote(ticker, safe=""),
                    {"interval": iv, "period1": start_ms // 1000, "period2": end_ms // 1000 + 60})
     out = []
     try:
@@ -184,8 +205,8 @@ async def klines(code: str, tf: str, tf_ms: int, start_ms: int, end_ms: int | No
     start_ms = max(start_ms, end_ms - (limit + 2) * tf_ms)
     try:
         async with _LOCK:
-            if code == "SPX":
-                pts = await _spx(start_ms, end_ms, tf)
+            if code in _YT:
+                pts = await _yahoo(code, start_ms, end_ms, tf)
             elif code in ("TOTAL", "BTCD"):
                 g = await _cmc_global(start_ms, end_ms, tf_ms)
                 pts = [(t, tot if code == "TOTAL" else btc) for t, tot, btc in g if (tot if code == "TOTAL" else btc)]
