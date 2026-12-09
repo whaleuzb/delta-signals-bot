@@ -940,6 +940,23 @@ CREATE TABLE IF NOT EXISTS idea_comments (
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS idx_idea_cmt ON idea_comments(idea_id, id);
+
+-- 615: Kontent mukofoti — Instagram/TikTok video, ko'rishlar bosqichi uchun $ (admin qo'lda tekshiradi).
+-- tier — tasdiqlangan ko'rishlar bosqichi, earned — jami hisoblangan $, paid — to'langani.
+CREATE TABLE IF NOT EXISTS ugc_videos (
+    id         BIGSERIAL PRIMARY KEY,
+    user_id    BIGINT      NOT NULL,
+    platform   TEXT        NOT NULL,
+    url        TEXT        NOT NULL UNIQUE,
+    pay_to     TEXT,
+    status     TEXT        NOT NULL DEFAULT 'pending',
+    tier       INT         NOT NULL DEFAULT 0,
+    earned     NUMERIC     NOT NULL DEFAULT 0,
+    paid       NUMERIC     NOT NULL DEFAULT 0,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    checked_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_ugc_user ON ugc_videos(user_id, id);
 """
 
 
@@ -3918,3 +3935,67 @@ async def idea_hide(idea_id: int, uid: int, admin: bool) -> bool:
         r = await c.fetchval("UPDATE ideas SET hidden=TRUE WHERE id=$1 AND (user_id=$2 OR $3) RETURNING 1",
                              idea_id, uid, admin)
     return bool(r)
+
+
+# 615: Kontent mukofoti (Instagram/TikTok video → ko'rishlar bosqichi uchun $)
+async def ugc_for(user_id: int):
+    async with pool().acquire() as c:
+        return await c.fetch("SELECT id, platform, url, status, tier, earned, paid, created_at, checked_at, "
+                             "checked_at < now() - interval '1 day' AS can_re "
+                             "FROM ugc_videos WHERE user_id=$1 ORDER BY id DESC LIMIT 50", user_id)
+
+
+async def ugc_get(vid: int):
+    async with pool().acquire() as c:
+        return await c.fetchrow("SELECT *, checked_at < now() - interval '1 day' AS can_re FROM ugc_videos WHERE id=$1", vid)
+
+
+async def ugc_by_url(url: str):
+    async with pool().acquire() as c:
+        return await c.fetchrow("SELECT * FROM ugc_videos WHERE url=$1", url)
+
+
+async def ugc_pending(user_id: int) -> int:
+    async with pool().acquire() as c:
+        return await c.fetchval("SELECT COUNT(*) FROM ugc_videos WHERE user_id=$1 AND status='pending'", user_id)
+
+
+async def ugc_add(user_id: int, platform: str, url: str, pay_to: str) -> int | None:
+    async with pool().acquire() as c:
+        return await c.fetchval(
+            "INSERT INTO ugc_videos (user_id, platform, url, pay_to) VALUES ($1,$2,$3,$4) "
+            "ON CONFLICT (url) DO NOTHING RETURNING id", user_id, platform, url, pay_to)
+
+
+async def ugc_recheck(vid: int, user_id: int, pay_to: str | None) -> bool:
+    """Ko'rishlar oshgan — qayta ko'rib chiqishga (kuniga 1 marta, faqat tasdiqlangan video)."""
+    async with pool().acquire() as c:
+        r = await c.fetchval(
+            "UPDATE ugc_videos SET status='pending', checked_at=now(), pay_to=COALESCE($3, pay_to) "
+            "WHERE id=$1 AND user_id=$2 AND status='ok' AND checked_at < now() - interval '1 day' RETURNING id",
+            vid, user_id, pay_to)
+        return bool(r)
+
+
+async def ugc_review(vid: int, status: str, tier: int | None = None, amount: float | None = None):
+    """Admin qarori. tier/amount berilsa — bosqich (faqat oshadi), qaytaradi: (eski earned, yangi earned)."""
+    async with pool().acquire() as c:
+        async with c.transaction():
+            r = await c.fetchrow("SELECT * FROM ugc_videos WHERE id=$1 FOR UPDATE", vid)
+            if not r or r["status"] != "pending":
+                return None
+            old = float(r["earned"])
+            if tier is not None and amount is not None and tier > r["tier"]:
+                await c.execute("UPDATE ugc_videos SET status='ok', tier=$2, earned=GREATEST(earned,$3), checked_at=now() "
+                                "WHERE id=$1", vid, tier, amount)
+                return old, max(old, amount)
+            await c.execute("UPDATE ugc_videos SET status=$2, checked_at=now() WHERE id=$1", vid, status)
+            return old, old
+
+
+async def ugc_mark_paid(vid: int) -> float:
+    """To'landi — qarz (earned − paid) yopiladi; qaytaradi: to'langan summa."""
+    async with pool().acquire() as c:
+        v = await c.fetchval("UPDATE ugc_videos u SET paid=earned FROM (SELECT id, earned - paid AS d FROM ugc_videos "
+                             "WHERE id=$1 FOR UPDATE) o WHERE u.id=o.id AND o.d > 0 RETURNING o.d", vid)
+        return float(v or 0)

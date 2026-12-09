@@ -1416,6 +1416,138 @@ async def on_bn_review(update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
     log.info("Binance UZ UID %s: uid=%s buid=%s", "tasdiqlandi" if ok else "rad", uid, buid)
 
 
+_UGC_RE = re.compile(r"^(?:https?://)?(?:(?:www|m|vm|vt)\.)?(tiktok\.com|instagram\.com)/\S+$", re.I)
+
+
+def _ugc_url(raw: str) -> tuple[str | None, str | None]:
+    """615: Instagram/TikTok havolasi → (platforma, toza havola) — so'rov/qism belgilarsiz."""
+    u = (raw or "").strip().split()[0] if (raw or "").strip() else ""
+    m = _UGC_RE.match(u)
+    if not m:
+        return None, None
+    if not u.lower().startswith("http"):
+        u = "https://" + u
+    u = re.sub(r"[?#].*$", "", u).rstrip("/")
+    if len(u) > 200:
+        return None, None
+    return ("tt" if "tiktok" in m.group(1).lower() else "ig"), u
+
+
+def _ugc_k(n: int) -> str:
+    return f"{n // 1_000_000}M" if n >= 1_000_000 else f"{n // 1000}K"
+
+
+async def _ugc_admin(ctx, r, who: str, re_: bool) -> None:
+    """615: adminlarga — havola, joriy bosqich va keyingi bosqich tugmalari."""
+    pl = "TikTok" if r["platform"] == "tt" else "Instagram"
+    cur = (f"{_ugc_k(r['tier'])} · ${float(r['earned']):g} (to'langan ${float(r['paid']):g})" if r["tier"] else "—")
+    text = (f"🎬 <b>Kontent mukofoti #{r['id']}</b>{' — qayta tekshirish' if re_ else ''}\n"
+            f"Kim: {who}\nPlatforma: {pl}\nVideo: {html.escape(r['url'])}\n"
+            f"Hozirgi bosqich: {cur}\nTo'lov: <code>{html.escape(r['pay_to'] or '—')}</code>\n\n"
+            "Videoni ochib ko'rishlar sonini va shartlarni (Trade Controller ko'rsatilgan, havola bor, "
+            "ko'rishlar soxta emas) tekshiring. Erishilgan bosqichni tanlang — faqat farqi hisoblanadi.")
+    bt = [InlineKeyboardButton(f"{_ugc_k(v)} · ${d}", callback_data=f"ugc:t:{r['id']}:{v}", api_kwargs={"style": "success"})
+          for v, d in config.UGC_TIERS if v > r["tier"]]
+    rows = [bt[i:i + 2] for i in range(0, len(bt), 2)]
+    rows.append([InlineKeyboardButton("↩️ Bosqich o'zgarmadi" if r["tier"] else "⏳ Hali 10K yo'q",
+                                      callback_data=f"ugc:same:{r['id']}:0"),
+                 InlineKeyboardButton("❌ Rad etish", callback_data=f"ugc:no:{r['id']}:0", api_kwargs={"style": "danger"})])
+    await _dip_admins(ctx, text, InlineKeyboardMarkup(rows))
+
+
+async def _app_ugc(ctx, uid: int, lang, a) -> tuple[bool, str]:
+    """615: Kontent mukofoti — yangi video yoki ko'rishlar oshgani uchun qayta tekshirish."""
+    try:
+        f = json.loads(a["args"] or "{}")
+    except ValueError:
+        f = {}
+    pay = re.sub(r"\s+", " ", str(f.get("pay") or "")).strip()[:120] or None
+    if pay and len(pay) < 8:
+        return False, i18n.t("ugc.need_pay", lang)
+    if pay:
+        await db.set_setting(f"ugcpay:{uid}", pay)
+    who = await _dip_who(ctx, uid)
+    vid = int(f.get("id") or 0)
+    if vid:
+        r = await db.ugc_get(vid)
+        if not r or r["user_id"] != uid:
+            return False, i18n.t("earn.gone", lang)
+        if not await db.ugc_recheck(vid, uid, pay):
+            return False, i18n.t("ugc.re_wait", lang)
+        await _ugc_admin(ctx, await db.ugc_get(vid), who, True)
+        log.info("Kontent #%s qayta tekshirishga: uid=%s", vid, uid)
+        return True, i18n.t("ugc.sent", lang)
+    pl, url = _ugc_url(str(f.get("url") or ""))
+    if not url:
+        return False, i18n.t("ugc.bad_url", lang)
+    if not pay:
+        return False, i18n.t("ugc.need_pay", lang)
+    if await db.ugc_pending(uid) >= 5:
+        return False, i18n.t("ugc.many", lang)
+    vid = await db.ugc_add(uid, pl, url, pay)
+    if not vid:
+        return False, i18n.t("ugc.dup", lang)
+    await _ugc_admin(ctx, await db.ugc_get(vid), who, False)
+    log.info("Kontent #%s yuborildi: uid=%s %s", vid, uid, url)
+    return True, i18n.t("ugc.sent", lang)
+
+
+async def on_ugc_review(update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
+    """615: admin — bosqich / o'zgarmadi / rad / to'landi."""
+    q = update.callback_query
+    if not q or not is_admin(q.from_user.id):
+        return
+    _, act, vid, val = q.data.split(":")
+    vid, val = int(vid), int(val)
+    r = await db.ugc_get(vid)
+    if not r:
+        await q.answer("Topilmadi")
+        return
+    uid, lang = r["user_id"], await user_lang(r["user_id"])
+    kb = None
+    if act == "paid":
+        n = await db.ugc_mark_paid(vid)
+        if not n:
+            await q.answer("To'lanadigan summa yo'q")
+            try:
+                await q.edit_message_reply_markup(None)
+            except Exception:
+                pass
+            return
+        st, msg = f"💸 To'landi: ${n:g}", i18n.t("ugc.paid", lang, n=f"{n:g}")
+    elif act == "t":
+        amt = dict(config.UGC_TIERS).get(val)
+        res = await db.ugc_review(vid, "ok", val, float(amt)) if amt else None
+        if not res:
+            await q.answer("Allaqachon ko'rib chiqilgan")
+            return
+        d = res[1] - res[0]
+        owe = res[1] - float(r["paid"])
+        st = f"✅ {_ugc_k(val)} · +${d:g} (to'lanishi kerak: ${owe:g})"
+        msg = i18n.t("ugc.ok", lang, tier=_ugc_k(val), n=f"{d:g}") if d > 0 else None
+        if owe > 0:
+            kb = InlineKeyboardMarkup([[InlineKeyboardButton(f"💸 To'landi (${owe:g})", callback_data=f"ugc:paid:{vid}:0")]])
+    else:
+        res = await db.ugc_review(vid, "ok" if act == "same" else "no")
+        if not res:
+            await q.answer("Allaqachon ko'rib chiqilgan")
+            return
+        st = "↩️ Bosqich o'zgarmadi" if act == "same" else "❌ Rad etildi"
+        msg = i18n.t("ugc.same" if act == "same" else "ugc.no", lang)
+    if msg:
+        try:
+            await ctx.bot.send_message(uid, msg)
+        except Exception:
+            pass
+    await q.answer(st)
+    try:
+        await q.edit_message_text(q.message.text_html + f"\n\n<b>{html.escape(st)}</b> — {html.escape(q.from_user.first_name or '')}",
+                                  parse_mode=ParseMode.HTML, reply_markup=kb, disable_web_page_preview=True)
+    except Exception:
+        pass
+    log.info("Kontent #%s: %s %s", vid, act, val)
+
+
 async def _app_diptask(ctx, uid: int, lang, a) -> tuple[bool, str]:
     """282: DIP Earn vazifasi — kanal/guruh bo'lsa obuna bot orqali tekshiriladi,
     bot/havola vazifalarida tekshirib bo'lmaydi (bosilgani yetarli)."""
@@ -1862,6 +1994,8 @@ async def _app_exec(ctx, a) -> tuple[bool, str]:
         return await _app_diptask(ctx, uid, lang, a)
     if a["action"] == "dipapply":
         return await _app_dipapply(ctx, uid, lang, a)
+    if a["action"] == "ugc":
+        return await _app_ugc(ctx, uid, lang, a)
     if a["action"] == "newsshare":
         return await _app_newsshare(ctx, uid, lang, a)
     if a["action"] == "cxshare":
@@ -12786,6 +12920,7 @@ def main() -> None:
     app.add_handler(CommandHandler("earn", cmd_dip_tasks))
     app.add_handler(CallbackQueryHandler(on_admin, pattern=r"^adm:"))
     app.add_handler(CallbackQueryHandler(on_bn_review, pattern=r"^bn(ok|no):\d+$"))
+    app.add_handler(CallbackQueryHandler(on_ugc_review, pattern=r"^ugc:(t|no|same|paid):\d+:\d+$"))
     app.add_handler(CommandHandler("start", cmd_start))
     app.add_handler(CommandHandler(["widgets", "vidjet"], cmd_widgets))
     app.add_handler(CallbackQueryHandler(on_widgets_cb, pattern=r"^wg:"))

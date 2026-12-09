@@ -296,6 +296,9 @@ DIP_USDT_FEE_PCT = float(os.getenv("DIP_USDT_FEE_PCT", "10"))
 DIP_PLACE_PRICE = float(os.getenv("DIP_PLACE_PRICE", "99"))
 # 285: joylashtirish muddati (kun).
 DIP_PLACE_DAYS = int(os.getenv("DIP_PLACE_DAYS", "30"))
+# 615: Kontent mukofoti — (ko'rishlar, $). Bitta video eng yuqori erishgan bosqich summasini oladi
+# (keyingi bosqichda faqat farqi to'lanadi).
+UGC_TIERS = ((10_000, 10), (100_000, 100), (500_000, 500), (1_000_000, 1000))
 
 # 532: Pro tariflari (foydalanuvchi narxlari, USD) — kod: (nom, kun, narx). To'lov Telegram Stars'da:
 # yulduzlar = ceil(narx / STAR_USD); STAR_USD — dasturchiga tushadigan taxminiy qiymat (≈$0.013).

@@ -5103,6 +5103,7 @@ function earnView(v,top){var h=top;
  if(!S.etask){h+='<div class="spk"><div class="sk"></div></div><div class="spk"><div class="sk"></div></div>';api('diptasks').then(function(d){S.etask=d;if(S.tab=='dip'&&S.dseg=='earn'){S.anim=true;render()}}).catch(function(){});v.innerHTML=h;return}
  var d=S.etask,L=d.tasks||[];S.eopen=S.eopen||{};
  h+='<div class="tile2 glass acc rise" style="margin-bottom:12px"><div class="k">'+esc(t('earn_title'))+'</div><div style="font-size:13px;margin-top:6px;line-height:1.45">'+esc(t('earn_sub'))+'</div></div>';
+ h+=ugcCard(d.ugc);
  h+=L.length?L.map(function(x){var b;if(x.done)b='<span class="b bl">✓ '+esc(t('earn_done'))+'</span>';
    else if(S.eopen[x.id])b='<button class="btn p" style="flex:none;width:auto;padding:9px 14px" onclick="event.stopPropagation();earnCheck('+x.id+')">'+esc(t('earn_check'))+'</button>';
    else b='<button class="btn" style="flex:none;width:auto;padding:9px 14px" onclick="event.stopPropagation();earnGo('+x.id+')">'+esc(t('earn_go'))+'</button>';
@@ -5119,6 +5120,31 @@ function earnGo(id){var x=(S.etask.tasks||[]).filter(function(y){return y.id==id
 function earnCheck(id,order,phone,buid){toast(esc(t('wait')));api('act',{action:'diptask',args:{id:id,order:order||'',phone:phone||'',buid:buid||''}}).then(function(r){if(r.pending){toast(esc(t('slow')));return}
  var m=String(r.msg||'');if(!r.ok&&m.indexOf('DWNEED:')==0){dwSheet(id,m.slice(7));return}if(!r.ok&&m.indexOf('BNNEED:')==0){bnSheet(id,m.slice(7));return}if(r.ok)sheetClose();
  toast(esc(noEmoji(String(r.msg||'').replace(/<[^>]+>/g,''))));haptic(r.ok?'success':'error');if(r.ok){S.etask=null;S.dtop=null;S.ref=null;render()}}).catch(function(){toast('Error')})}
+/* 615: Kontent mukofoti — Instagram/TikTok video, ko'rishlar bosqichi uchun $ (admin qo'lda tekshiradi) */
+var UGCI={tt:'<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M12.53.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93-.01 2.92.01 5.84-.02 8.75-.08 1.4-.54 2.79-1.35 3.94-1.31 1.92-3.58 3.17-5.91 3.21-1.43.08-2.86-.31-4.08-1.03-2.02-1.19-3.44-3.37-3.65-5.71-.02-.5-.03-1-.01-1.49.18-1.9 1.12-3.72 2.58-4.96 1.66-1.44 3.98-2.13 6.15-1.72.02 1.48-.04 2.96-.04 4.44-.99-.32-2.15-.23-3.02.37-.63.41-1.11 1.04-1.36 1.75-.21.51-.15 1.07-.14 1.61.24 1.64 1.82 3.02 3.5 2.87 1.12-.01 2.19-.66 2.77-1.61.19-.33.4-.67.41-1.06.1-1.79.06-3.57.07-5.36.01-4.03-.01-8.05.02-12.07z"/></svg>',
+ ig:'<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"/></svg>'};
+function ugcK(n){return n>=1e6?(n/1e6)+'M':(n/1e3)+'K'}
+function ugcCard(u){if(!u)return'';var T=u.tiers||[],M=u.mine||[];
+ var h='<div class="tile2 glass rise" style="margin-bottom:12px"><div style="display:flex;align-items:center;gap:8px"><span style="display:inline-flex;gap:4px;opacity:.9">'+UGCI.ig+UGCI.tt+'</span><div class="k" style="margin:0">'+esc(t('ugc_t'))+'</div></div>'
+  +'<div style="font-size:13px;margin-top:6px;line-height:1.45;opacity:.85">'+esc(t('ugc_s'))+'</div>'
+  +'<div style="display:grid;grid-template-columns:repeat('+T.length+',1fr);gap:6px;margin-top:10px">'+T.map(function(x){return'<div style="text-align:center;border:1px solid rgba(255,255,255,.1);border-radius:12px;padding:8px 2px"><div style="font-size:16px;font-weight:800" class="g">$'+x[1].toLocaleString('en-US')+'</div><div class="rs" style="margin-top:2px">'+ugcK(x[0])+' '+esc(t('ugc_views'))+'</div></div>'}).join('')+'</div>'
+  +'<div style="display:flex;gap:8px;margin-top:10px"><button class="btn" style="flex:1" onclick="ugcRules()">'+esc(t('ugc_rules'))+'</button><button class="btn p" style="flex:1.4" onclick="ugcSheet()">'+esc(t('ugc_send'))+'</button></div>';
+ if(M.length){h+='<div class="rs" style="margin:12px 2px 4px">'+esc(t('ugc_mine'))+'</div>'+M.map(function(x){
+   var st=x.st=='pending'?'<span class="b">'+esc(t('ugc_pend'))+'</span>':x.st=='no'?'<span class="b" style="opacity:.6">'+esc(t('ugc_no'))+'</span>':x.tier?'<span class="b bl">'+ugcK(x.tier)+' · $'+x.earned+'</span>':'<span class="b">'+esc(t('ugc_wait'))+'</span>';
+   var owe=x.earned-x.paid,pay=x.earned?'<div class="rs" style="margin-top:3px">$'+x.paid+' '+esc(t('ugc_paid'))+(owe>0?' · <b class="g">$'+owe+' '+esc(t('ugc_owe'))+'</b>':'')+'</div>':'';
+   var re=x.st=='ok'&&x.re&&x.tier<1e6?'<button class="btn" style="flex:none;width:auto;padding:7px 11px;font-size:12px" onclick="ugcRe('+x.id+')">'+esc(t('ugc_re'))+'</button>':'';
+   return'<div style="display:flex;align-items:center;gap:9px;padding:8px 2px;border-top:1px solid rgba(255,255,255,.06)"><span style="opacity:.8;display:inline-flex">'+(UGCI[x.pl]||'')+'</span><div style="flex:1;min-width:0"><div style="font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer" onclick="openLink(\''+esc(x.url).replace(/'/g,'%27')+'\')">'+esc(x.url.replace(/^https?:\/\/(www\.)?/,''))+'</div><div style="margin-top:4px">'+st+'</div>'+pay+'</div>'+re+'</div>'}).join('')}
+ return h+'</div>'}
+function ugcRules(){sheetOpen('<h4>'+esc(t('ugc_rules'))+'</h4><ol style="padding-left:18px;margin:6px 0 12px;line-height:1.5;font-size:13px">'+[1,2,3,4,5,6].map(function(i){return'<li style="margin-bottom:6px">'+esc(t('ugc_r'+i))+'</li>'}).join('')+'</ol><button class="btn p full" style="width:100%" onclick="ugcSheet()">'+esc(t('ugc_send'))+'</button>')}
+function ugcSheet(){var u=(S.etask&&S.etask.ugc)||{};sheetOpen('<h4 style="display:flex;align-items:center;gap:8px">'+UGCI.ig+UGCI.tt+' '+esc(t('ugc_send'))+'</h4>'
+ +'<div class="rs" style="margin:0 2px 5px">'+esc(t('ugc_link'))+'</div>'+dfIn('ugc_u','https://www.tiktok.com/@…/video/…','').replace('inputmode="decimal"','inputmode="url"')
+ +'<div class="rs" style="margin:0 2px 5px">'+esc(t('ugc_pay'))+'</div>'+dfIn('ugc_p','8600 … / 0x…',u.pay||'').replace('inputmode="decimal"','inputmode="text"')
+ +'<div class="rs" style="margin:2px 2px 10px;line-height:1.4">'+esc(t('ugc_r1'))+' · '+esc(t('ugc_r2'))+'</div>'
+ +'<div style="display:flex;gap:8px"><button class="btn" onclick="ugcRules()">'+esc(t('ugc_rules'))+'</button><button class="btn p" onclick="ugcSend()">'+esc(t('ugc_send'))+'</button></div>')}
+function ugcSend(id){var a=id?{id:id}:{url:((document.getElementById('ugc_u')||{}).value||'').trim(),pay:((document.getElementById('ugc_p')||{}).value||'').trim()};
+ toast(esc(t('wait')));api('act',{action:'ugc',args:a}).then(function(r){if(r.pending){toast(esc(t('slow')));return}
+  toast(esc(noEmoji(String(r.msg||'').replace(/<[^>]+>/g,''))));haptic(r.ok?'success':'error');if(r.ok){if(!id)sheetClose();S.etask=null;render()}}).catch(function(){toast('Error')})}
+function ugcRe(id){ugcSend(id)}
 /* 593: Binance UZ — ro'yxatdan o'tgach UID yuboriladi (admin tasdiqlaydi) */
 function bnSheet(id,msg){sheetOpen('<h4 style="display:flex;align-items:center;gap:8px">'+bnLogo(20)+' Binance Uzbekistan</h4><p style="line-height:1.5">'+esc(noEmoji(msg))+'</p>'
  +'<div class="rs" style="margin:0 2px 5px">UID</div>'+dfIn('bn_u','12345678','').replace('inputmode="decimal"','inputmode="numeric"')
