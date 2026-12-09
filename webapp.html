@@ -2819,10 +2819,10 @@ function drOne(d,P,dr){var se=LW.se,S2=drS(d),c=S2.c||DRC[d.k]||'#fff',sel=!dr&&
    var pct=function(v){return(v>=0?'+':'')+v.toFixed(2)+'%'},sg$=function(v){return(v>=0?'+':'−')+f$(Math.abs(v))},on=function(k){return S2['s_'+k]!=null?!!S2['s_'+k]:!/pl$/.test(k)},
     tick=Math.pow(10,-lwPrec(e0)),acc=+S2.acc||0,
     side=function(px,pc,amt,pre){var a=[],b=[];if(on(pre+'p'))a.push(fp(Math.abs(px-e0)));if(on(pre+'pc'))a.push('('+pct(pc)+')');if(on(pre+'tk'))a.push(Math.round(Math.abs(px-e0)/tick).toLocaleString('en-US'));
-     if(rk$>0&&on(pre+'a'))b.push(stl('amt')+': '+sg$(amt));if(rk$>0&&acc>0&&on(pre+'pl'))b.push('PL '+pct(amt/acc*100));var r=[];if(a.length)r.push((pre=='tp'?stl('tgt'):stl('stp'))+': '+a.join(' '));if(b.length)r.push(b.join(', '));return r},
+     if(rk$>0&&on(pre+'a'))b.push(sg$(amt));if(rk$>0&&acc>0&&on(pre+'pl'))b.push('PL '+pct(amt/acc*100));var r=[];if(a.length)r.push(a.join(' '));if(b.length)r.push(b.join(', '));return r},   /* 611: «Maqsad/Stop/Summa» so'zlarisiz — faqat qiymatlar */
     tpL=side(d.tp,tpc,pr$,'tp'),slL=side(d.sl,slc,-rk$,'sl'),
     lp0=LW.rlast||e0,opn=(lg?lp0-e0:e0-lp0),mL=[],m1=[];
-   if(on('opl'))mL.push(hit0=='tp'?'✓ TP'+(rk$>0?' '+sg$(pr$):''):hit0=='sl'?'✕ SL'+(rk$>0?' '+sg$(-rk$):''):stl('opl')+': '+(qty>0?sg$(opn*qty)+' · ':'')+pct(opn/e0*100));
+   if(on('opl'))mL.push(hit0=='tp'?'✓ TP'+(rk$>0?' '+sg$(pr$):''):hit0=='sl'?'✕ SL'+(rk$>0?' '+sg$(-rk$):''):(qty>0?sg$(opn*qty)+' · ':'')+pct(opn/e0*100));
    if(on('qty')&&qty>0)m1.push(stl('qty')+': '+(+qty.toPrecision(4)));if(on('rr'))m1.push('R:R '+rr.toFixed(2));if(m1.length)mL.push(m1.join(', '));
    if(cm){tpL=tpL.slice(0,1);slL=slL.slice(0,1);mL=mL.length?[mL.join(' · ')]:[]}
    var nb=S2.bx===0||S2.bx===false;   /* 609/610: ramka o'chsa — fon yo'q, raqamlar maqsad/stop rangida qoladi */
