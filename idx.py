@@ -22,9 +22,12 @@ import exchange
 
 log = logging.getLogger(__name__)
 
-CODES = ("TOTAL", "BTCD", "USDTD", "SPX", "XAU", "XAG", "EURUSD")
+# 623: barcha asosiy, kross va ekzotik forex juftliklari (Yahoo `<JUFT>=X`; USD asosli bo'lsa zaxira `<VALYUTA>=X`)
+FX = ("EURUSD", "GBPUSD", "USDJPY", "USDCHF", "AUDUSD", "USDCAD", "NZDUSD", "EURGBP", "EURJPY", "EURCHF", "EURAUD", "EURCAD", "EURNZD", "GBPJPY", "GBPCHF", "GBPAUD", "GBPCAD", "GBPNZD", "AUDJPY", "AUDCHF", "AUDCAD", "AUDNZD", "CADJPY", "CADCHF", "CHFJPY", "NZDJPY", "NZDCHF", "NZDCAD", "USDTRY", "USDZAR", "USDMXN", "USDSGD", "USDHKD", "USDNOK", "USDSEK", "USDDKK", "USDPLN", "USDCNH", "USDCZK", "USDHUF", "USDILS", "USDINR", "USDKZT", "USDUZS", "EURTRY", "EURNOK", "EURSEK", "EURPLN")
+CODES = ("TOTAL", "BTCD", "USDTD", "SPX", "XAU", "XAG") + FX
 # 621: Yahoo Finance belgilari (birinchisi bo'sh qaytsa — keyingisi): oltin/kumush spot, bo'lmasa COMEX fyuchersi
-_YT = {"SPX": ("^GSPC",), "XAU": ("XAUUSD=X", "GC=F"), "XAG": ("XAGUSD=X", "SI=F"), "EURUSD": ("EURUSD=X",)}
+_YT = {"SPX": ("^GSPC",), "XAU": ("XAUUSD=X", "GC=F"), "XAG": ("XAGUSD=X", "SI=F"),
+       **{p: (p + "=X",) + ((p[3:] + "=X",) if p.startswith("USD") else ()) for p in FX}}
 _YOK: dict = {}      # ishlagan belgi eslab qolinadi
 _UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
                      "Chrome/124.0 Safari/537.36", "Accept": "application/json"}

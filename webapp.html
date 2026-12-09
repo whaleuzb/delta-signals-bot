@@ -2059,7 +2059,7 @@ var SS={q:'',cat:'all',cmp:0,i:0,R:[]};
 function ssRec(){try{return JSON.parse(localStorage.getItem('tc_ssr')||'[]')||[]}catch(e){return[]}}
 function ssOpen(q,cmp){if(!LW.g)return;ssClose();SS.q=q||'';SS.cmp=cmp?1:0;SS.i=0;var T=SST[gxL()],m=document.createElement('div');m.id='ssm';
  m.innerHTML='<div class="ssx"><div class="ssh"><b>'+esc(T[SS.cmp?1:0])+'</b><span class="bx" data-x="1">✕</span></div><div class="ssi">'+TRS.q+'<input id="ssin" autocomplete="off" spellcheck="false" placeholder="'+esc(T[8])+'"></div>'
-  +'<div class="sst">'+[['all',T[2]],['spot',T[3]],['fut',T[4]],['stk',T[13]],['wl',T[5]]].map(function(c){return'<span data-c="'+c[0]+'">'+esc(c[1])+'</span>'}).join('')+'</div><div class="ssl" id="ssl"></div><div class="ssf">'+esc(T[10])+'</div></div>';
+  +'<div class="sst">'+[['all',T[2]],['spot',T[3]],['fut',T[4]],['stk',T[13]],['fx','Forex'],['wl',T[5]]].map(function(c){return'<span data-c="'+c[0]+'">'+esc(c[1])+'</span>'}).join('')+'</div><div class="ssl" id="ssl"></div><div class="ssf">'+esc(T[10])+'</div></div>';
  if(SS.cb)m.style.zIndex=9995;document.body.appendChild(m);var inp=m.querySelector('#ssin');inp.value=SS.q;
  m.addEventListener('mousedown',function(e){if(e.target===m)ssClose()});
  m.addEventListener('click',function(e){if(e.target.closest('[data-x]')){ssClose();return}var c=e.target.closest('[data-c]');if(c){SS.cat=c.getAttribute('data-c');SS.i=0;ssDraw();inp.focus();return}
@@ -2077,18 +2077,58 @@ var XEN={bn:'Binance',by:'Bybit',okx:'OKX',mx:'MEXC',bg:'Bitget',ix:'Index'},XEO
 /* 599: bozor indekslari (server: idx.py — CMC / Yahoo); grafik ex='ix' */
 var IXL={TOTAL:['TOTAL','Crypto Total Market Cap'],BTCD:['BTC.D','Bitcoin Dominance, %'],USDTD:['USDT.D','Tether Dominance, %'],SPX:['SPX','S&P 500 Index'],
  /* 621: oltin, kumush, valyuta (Yahoo) — 3-element: belgi turi */
- XAU:['XAUUSD','Gold / US Dollar','METAL','OLTIN ЗОЛОТО'],XAG:['XAGUSD','Silver / US Dollar','METAL','KUMUSH СЕРЕБРО'],EURUSD:['EURUSD','Euro / US Dollar','FOREX','EVRO ЕВРО EUR/USD']};
+ XAU:['XAUUSD','Gold / US Dollar','METAL','OLTIN ЗОЛОТО'],XAG:['XAGUSD','Silver / US Dollar','METAL','KUMUSH СЕРЕБРО']};
+/* 623: barcha forex juftliklari (server idx.FX bilan bir xil) */
+var FXP='EURUSD GBPUSD USDJPY USDCHF AUDUSD USDCAD NZDUSD EURGBP EURJPY EURCHF EURAUD EURCAD EURNZD GBPJPY GBPCHF GBPAUD GBPCAD GBPNZD AUDJPY AUDCHF AUDCAD AUDNZD CADJPY CADCHF CHFJPY NZDJPY NZDCHF NZDCAD USDTRY USDZAR USDMXN USDSGD USDHKD USDNOK USDSEK USDDKK USDPLN USDCNH USDCZK USDHUF USDILS USDINR USDKZT USDUZS EURTRY EURNOK EURSEK EURPLN'.split(' '),FXN={USD:'US Dollar',EUR:'Euro',GBP:'British Pound',JPY:'Japanese Yen',CHF:'Swiss Franc',AUD:'Australian Dollar',CAD:'Canadian Dollar',NZD:'New Zealand Dollar',TRY:'Turkish Lira',ZAR:'South African Rand',MXN:'Mexican Peso',SGD:'Singapore Dollar',HKD:'Hong Kong Dollar',NOK:'Norwegian Krone',SEK:'Swedish Krona',DKK:'Danish Krone',PLN:'Polish Zloty',CNH:'Chinese Yuan (offshore)',CZK:'Czech Koruna',HUF:'Hungarian Forint',ILS:'Israeli Shekel',INR:'Indian Rupee',KZT:'Kazakhstani Tenge',UZS:'Uzbekistani Som'},
+ FXU={EUR:'EVRO',GBP:'FUNT',JPY:'IYENA',CHF:'FRANK',UZS:'SOM SOʻM',KZT:'TENGE',TRY:'LIRA',CNH:'YUAN',INR:'RUPIY'};
+FXP.forEach(function(p){var a=p.slice(0,3),b=p.slice(3);IXL[p]=[p,FXN[a]+' / '+FXN[b],'FOREX',(FXU[a]||'')+' '+(FXU[b]||'')+' '+a+'/'+b]});
+var IXD=['TOTAL','BTCD','USDTD','SPX','XAU','XAG','EURUSD','GBPUSD','USDJPY'];   /* «Hammasi»da qidiruvsiz ko'rinadiganlar */
 function ixTag(k){return(IXL[k]&&IXL[k][2])||'INDEX'}
 /* 622: indeks/metall/valyuta logotiplari (SVG, viewBox 32) */
 var IXI={
  XAU:'<defs><linearGradient id="gAu" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe9a3"/><stop offset=".55" stop-color="#e2b33c"/><stop offset="1" stop-color="#a8780f"/></linearGradient></defs><circle cx="16" cy="16" r="16" fill="#2a2210"/><path d="M6.5 22.5l3-8h13l3 8z" fill="url(#gAu)"/><path d="M11 14.5l1.6-4.5h6.8l1.6 4.5z" fill="url(#gAu)" opacity=".85"/><path d="M9.5 14.5h13" stroke="#7a560a" stroke-width=".8"/>',
  XAG:'<defs><linearGradient id="gAg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".55" stop-color="#c3c8cf"/><stop offset="1" stop-color="#7c838c"/></linearGradient></defs><circle cx="16" cy="16" r="16" fill="#23262b"/><path d="M6.5 22.5l3-8h13l3 8z" fill="url(#gAg)"/><path d="M11 14.5l1.6-4.5h6.8l1.6 4.5z" fill="url(#gAg)" opacity=".85"/><path d="M9.5 14.5h13" stroke="#5d636b" stroke-width=".8"/>',
- EURUSD:'<clipPath id="cEu"><circle cx="11" cy="16" r="10"/></clipPath><clipPath id="cUs"><circle cx="21" cy="16" r="10"/></clipPath><g clip-path="url(#cUs)"><rect x="11" y="6" width="20" height="20" fill="#fff"/><g fill="#b22234"><rect x="11" y="6" width="20" height="1.6"/><rect x="11" y="9.1" width="20" height="1.6"/><rect x="11" y="12.2" width="20" height="1.6"/><rect x="11" y="15.3" width="20" height="1.6"/><rect x="11" y="18.4" width="20" height="1.6"/><rect x="11" y="21.5" width="20" height="1.6"/><rect x="11" y="24.6" width="20" height="1.6"/></g><rect x="11" y="6" width="9" height="9.3" fill="#3c3b6e"/></g><circle cx="11" cy="16" r="10.6" fill="#0b0c0a"/><g clip-path="url(#cEu)"><rect x="1" y="6" width="20" height="20" fill="#003399"/><g fill="#ffcc00">'+(function(){var o='';for(var k=0;k<12;k++){var a=k*Math.PI/6;o+='<circle cx="'+(11+5.6*Math.cos(a)).toFixed(2)+'" cy="'+(16+5.6*Math.sin(a)).toFixed(2)+'" r=".95"/>'}return o})()+'</g></g>',
  SPX:'<circle cx="16" cy="16" r="16" fill="#1f3b6e"/><text x="16" y="20.2" text-anchor="middle" font-family="Arial,sans-serif" font-weight="800" font-size="11" fill="#fff">500</text>',
  TOTAL:'<circle cx="16" cy="16" r="16" fill="#1d2a12"/><path d="M6 21l5-5 4 3 5-7 6 4" fill="none" stroke="#c2f23a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>',
  BTCD:'<circle cx="16" cy="16" r="16" fill="#f7931a"/><text x="16" y="21.5" text-anchor="middle" font-family="Arial,sans-serif" font-weight="800" font-size="15" fill="#fff">₿</text><circle cx="25" cy="25" r="6" fill="#0b0c0a"/><text x="25" y="28" text-anchor="middle" font-family="Arial,sans-serif" font-weight="800" font-size="8" fill="#fff">%</text>',
  USDTD:'<circle cx="16" cy="16" r="16" fill="#26a17b"/><text x="16" y="21.5" text-anchor="middle" font-family="Arial,sans-serif" font-weight="800" font-size="15" fill="#fff">₮</text><circle cx="25" cy="25" r="6" fill="#0b0c0a"/><text x="25" y="28" text-anchor="middle" font-family="Arial,sans-serif" font-weight="800" font-size="8" fill="#fff">%</text>'};
-function ixIc(k,z){z=z||22;var b=IXI[k];if(!b)return coinIc(k,z);return'<svg viewBox="0 0 32 32" width="'+z+'" height="'+z+'" style="flex:none;border-radius:50%">'+b.replace(/id="(g|c)(\w+)"/g,'id="$1$2'+z+'"').replace(/url\(#(g|c)(\w+)\)/g,'url(#$1$2'+z+')')+'</svg>'}
+/* 623: valyuta bayroqlari — 20×20 kvadrat (x0,6) ichida, doira bilan kesiladi */
+function fxFlag(c,x){var X=function(v){return(x+v).toFixed(2)},r=function(a,b,w,h,f){return'<rect x="'+X(a)+'" y="'+(6+b)+'" width="'+w+'" height="'+h+'" fill="'+f+'"/>'},
+  hb=function(A){var h=20/A.length;return A.map(function(f,i){return r(0,i*h,20,h+.2,f)}).join('')},vb=function(A){var w=20/A.length;return A.map(function(f,i){return r(i*w,0,w+.2,20,f)}).join('')},
+  nord=function(bg,cr,inn){return r(0,0,20,20,bg)+r(5,0,4,20,cr)+r(0,8,20,4,cr)+(inn?r(6,0,2,20,inn)+r(0,9,20,2,inn):'')},
+  st=function(cx,cy,R0,f){var p='';for(var k=0;k<10;k++){var a=-Math.PI/2+k*Math.PI/5,rr=k%2?R0*.42:R0;p+=(k?'L':'M')+(x+cx+rr*Math.cos(a)).toFixed(2)+' '+(6+cy+rr*Math.sin(a)).toFixed(2)}return'<path d="'+p+'Z" fill="'+f+'"/>'},
+  ci=function(cx,cy,R0,f){return'<circle cx="'+X(cx)+'" cy="'+(6+cy)+'" r="'+R0+'" fill="'+f+'"/>'},
+  uk=function(s){s=s||1;var o=r(0,0,20*s,20*s,'#012169');o+='<path d="M'+X(0)+' 6L'+X(20*s)+' '+(6+20*s)+'M'+X(20*s)+' 6L'+X(0)+' '+(6+20*s)+'" stroke="#fff" stroke-width="'+(4*s)+'"/>';o+='<path d="M'+X(0)+' 6L'+X(20*s)+' '+(6+20*s)+'M'+X(20*s)+' 6L'+X(0)+' '+(6+20*s)+'" stroke="#c8102e" stroke-width="'+(1.4*s)+'"/>';return o+r(8*s,0,4*s,20*s,'#fff')+r(0,8*s,20*s,4*s,'#fff')+r(8.8*s,0,2.4*s,20*s,'#c8102e')+r(0,8.8*s,20*s,2.4*s,'#c8102e')};
+ switch(c){
+  case'USD':return r(0,0,20,20,'#fff')+[0,3.1,6.2,9.3,12.4,15.5,18.6].map(function(y){return r(0,y,20,1.6,'#b22234')}).join('')+r(0,0,9,9.3,'#3c3b6e');
+  case'EUR':var o=r(0,0,20,20,'#003399');for(var k=0;k<12;k++){var a=k*Math.PI/6;o+=ci(10+5.6*Math.cos(a),10+5.6*Math.sin(a),.95,'#ffcc00')}return o;
+  case'GBP':return uk();
+  case'JPY':return r(0,0,20,20,'#fff')+ci(10,10,4.6,'#bc002d');
+  case'CHF':return r(0,0,20,20,'#d52b1e')+r(8.2,4,3.6,12,'#fff')+r(4,8.2,12,3.6,'#fff');
+  case'AUD':return r(0,0,20,20,'#012169')+'<g>'+uk(.5)+'</g>'+st(5,15,2.4,'#fff')+st(15,6,1.2,'#fff')+st(13,11,1.2,'#fff')+st(17,10,1.1,'#fff')+st(15,16,1.2,'#fff');
+  case'NZD':return r(0,0,20,20,'#012169')+'<g>'+uk(.5)+'</g>'+st(15,6,1.3,'#cc142b')+st(13,11,1.3,'#cc142b')+st(17,10,1.2,'#cc142b')+st(15,16,1.4,'#cc142b');
+  case'CAD':return vb(['#d52b1e','#fff','#fff','#d52b1e'])+'<path d="M'+X(10)+' 11L'+X(11.6)+' 13.6L'+X(13.8)+' 13L'+X(12.6)+' 15.6L'+X(14)+' 16.6L'+X(10.6)+' 17.6L'+X(10.4)+' 20.5L'+X(9.6)+' 20.5L'+X(9.4)+' 17.6L'+X(6)+' 16.6L'+X(7.4)+' 15.6L'+X(6.2)+' 13L'+X(8.4)+' 13.6Z" fill="#d52b1e"/>';
+  case'TRY':return r(0,0,20,20,'#e30a17')+ci(8.5,10,4.4,'#fff')+ci(9.6,10,3.5,'#e30a17')+st(13.6,10,2,'#fff');
+  case'ZAR':return hb(['#e03c31','#e03c31','#002395','#002395'])+'<path d="M'+X(0)+' 6L'+X(10)+' 16L'+X(0)+' 26Z" fill="#000"/><path d="M'+X(0)+' 6L'+X(10)+' 16L'+X(0)+' 26M'+X(10)+' 16H'+X(20)+'" stroke="#007a4d" stroke-width="3" fill="none"/>';
+  case'MXN':return vb(['#006847','#fff','#ce1126'])+ci(10,10,2.2,'#8c5a2b');
+  case'SGD':return hb(['#ef3340','#fff'])+ci(6,5,3,'#fff')+ci(7.2,5,2.6,'#ef3340');
+  case'HKD':return r(0,0,20,20,'#de2910')+st(10,10,5,'#fff')+ci(10,10,1,'#de2910');
+  case'NOK':return nord('#ba0c2f','#fff','#00205b');
+  case'SEK':return nord('#006aa7','#fecc02');
+  case'DKK':return nord('#c8102e','#fff');
+  case'PLN':return hb(['#fff','#dc143c']);
+  case'CNH':return r(0,0,20,20,'#de2910')+st(6,6,3.4,'#ffde00')+st(11,3,1,'#ffde00')+st(13,6,1,'#ffde00')+st(13,9.4,1,'#ffde00')+st(11,12,1,'#ffde00');
+  case'CZK':return hb(['#fff','#d7141a'])+'<path d="M'+X(0)+' 6L'+X(10)+' 16L'+X(0)+' 26Z" fill="#11457e"/>';
+  case'HUF':return hb(['#ce2939','#fff','#477050']);
+  case'ILS':return r(0,0,20,20,'#fff')+r(0,2.5,20,2.4,'#0038b8')+r(0,15.1,20,2.4,'#0038b8')+'<path d="M'+X(10)+' 12.2L'+X(12.6)+' 17.6H'+X(7.4)+'ZM'+X(10)+' 19.8L'+X(7.4)+' 14.4H'+X(12.6)+'Z" fill="none" stroke="#0038b8" stroke-width=".9"/>';
+  case'INR':return hb(['#ff9933','#fff','#138808'])+'<circle cx="'+X(10)+'" cy="16" r="2.3" fill="none" stroke="#000080" stroke-width=".8"/>';
+  case'KZT':return r(0,0,20,20,'#00afca')+ci(10,9,3.4,'#fec50c')+r(5.5,14,9,.9,'#fec50c');
+  case'UZS':return hb(['#0099b5','#fff','#1eb53a'])+r(0,6.4,20,.6,'#ce1126')+r(0,13,20,.6,'#ce1126')+ci(4.2,3.3,2.1,'#fff')+ci(5,3.3,1.8,'#0099b5');
+ }return r(0,0,20,20,'#444')+'<text x="'+X(10)+'" y="19" text-anchor="middle" font-size="7" font-weight="800" fill="#fff" font-family="Arial">'+c+'</text>'}
+function fxIc(p,z){var a=p.slice(0,3),b=p.slice(3),u='f'+p+z;
+ return'<svg viewBox="0 0 32 32" width="'+z+'" height="'+z+'" style="flex:none"><clipPath id="'+u+'a"><circle cx="11" cy="16" r="10"/></clipPath><clipPath id="'+u+'b"><circle cx="21" cy="16" r="10"/></clipPath>'
+  +'<g clip-path="url(#'+u+'b)">'+fxFlag(b,11)+'</g><circle cx="11" cy="16" r="10.7" fill="#0b0c0a"/><g clip-path="url(#'+u+'a)">'+fxFlag(a,1)+'</g></svg>'}
+function ixIc(k,z){z=z||22;if(IXL[k]&&IXL[k][2]=='FOREX')return fxIc(k,z);var b=IXI[k];if(!b)return coinIc(k,z);return'<svg viewBox="0 0 32 32" width="'+z+'" height="'+z+'" style="flex:none;border-radius:50%">'+b.replace(/id="(g|c)(\w+)"/g,'id="$1$2'+z+'"').replace(/url\(#(g|c)(\w+)\)/g,'url(#$1$2'+z+')')+'</svg>'}
 function ixMatch(q){q=String(q||'').toUpperCase().replace(/[^A-Z0-9]/g,'');return Object.keys(IXL).filter(function(k){return!q||k.indexOf(q)>=0||IXL[k][0].replace(/[^A-Z0-9]/g,'').indexOf(q)>=0||(q.length>=3&&IXL[k][1].toUpperCase().replace(/[^A-Z0-9]/g,'').indexOf(q)>=0)||(q.length>=3&&String(IXL[k][3]||'').indexOf(q)>=0)})}
 var XEI={bn:'<svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor"><path d="M12 3l2.6 2.6L12 8.2 9.4 5.6zM6.4 8.6L9 11.2 6.4 13.8 3.8 11.2zM17.6 8.6l2.6 2.6-2.6 2.6-2.6-2.6zM12 9.4l2.6 2.6L12 14.6 9.4 12zM12 15.8l2.6 2.6L12 21l-2.6-2.6z"/></svg>',
  okx:'<svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor"><path d="M3 3h6v6H3zM15 3h6v6h-6zM9 9h6v6H9zM3 15h6v6H3zM15 15h6v6h-6z"/></svg>',by:'BY',mx:'M',bg:'BG'};
@@ -2114,12 +2154,13 @@ function ssDraw(keep){var l=document.getElementById('ssl'),m=document.getElement
  if(SS.cat=='stk'){R=((SS.stk&&SS.stk.r)||[]).filter(function(x){return!q||x[0].indexOf(q)>=0||x[1].indexOf(q)>=0||String(x[2]).toUpperCase().indexOf(q)>=0})
   .map(function(x){var o=[x[0],x[4],null,x[3]=='fut'?1:0,x[3]=='fut'?1:0];o.mk=x[3]=='fut'?'fut':'spot';o.nm=x[2];o.tk=x[1];return o});hd=SS.stk?'':'<div class="ssg">…</div>'}
  if(SS.cat=='fut')R=R.filter(function(r){return r[3]||r[4]});   /* 556: futures'da bor barcha juftliklar */
- if(q&&SS.cat!='stk'&&SS.cat!='wl'){var I=xsIdx(A),seen={},bs=[],X=[];R.forEach(function(r){if(!seen[r[0]]){seen[r[0]]=1;bs.push(r[0])}});
+ if(q&&SS.cat!='stk'&&SS.cat!='wl'&&SS.cat!='fx'){var I=xsIdx(A),seen={},bs=[],X=[];R.forEach(function(r){if(!seen[r[0]]){seen[r[0]]=1;bs.push(r[0])}});
   var ex2=[];Object.keys(I).forEach(function(b){if(!seen[b]&&b.indexOf(q)>=0)ex2.push(b)});ex2.sort(function(a,b){return(a.indexOf(q)-b.indexOf(q))||(a.length-b.length)});
   bs=bs.concat(ex2);bs.sort(function(a,b){return(a==q?-1:b==q?1:0)});   /* aniq mos kelgani birinchi */
   if(SS.cat!='fut')ixMatch(SS.q).forEach(function(k){var r=[k,null,null,0];r.ix=1;r.ex='ix';r.mk='spot';X.push(r)});   /* 599 */
   for(var bi=0;bi<bs.length&&X.length<80;bi++){var xr=xsRows(bs[bi],I,SS.cat);if(!xr.length&&bi<40){var r0=R.filter(function(r){return r[0]==bs[bi]})[0];if(r0)xr=[r0]}X=X.concat(xr)}R=X}
- if(!q&&(SS.cat=='all'||!SS.cat))R=Object.keys(IXL).map(function(k){var r=[k,null,null,0];r.ix=1;r.ex='ix';r.mk='spot';return r}).concat(R);   /* 599 */
+ if(!q&&(SS.cat=='all'||!SS.cat))R=IXD.map(function(k){var r=[k,null,null,0];r.ix=1;r.ex='ix';r.mk='spot';return r}).concat(R);   /* 599; 623: asosiylari */
+ if(SS.cat=='fx'){R=['XAU','XAG'].concat(FXP).filter(function(k){return!q||ixMatch(SS.q).indexOf(k)>=0}).map(function(k){var r=[k,null,null,0];r.ix=1;r.ex='ix';r.mk='spot';return r});hd=''}   /* 623 */
  R=R.slice(0,80);SS.R=R;if(SS.i>=R.length)SS.i=Math.max(0,R.length-1);
  l.innerHTML=R.length?hd+R.map(function(r,i){var s=r[0],ch=r[2],mk=ssMk(r),wk=wlKey(s,mk,r.ex),inL=WL.indexOf(wk)>=0,pr=r[1]!=null?r[1]:P[s]?P[s][0]:null;if(ch==null&&P[s])ch=P[s][1];
   var hq=function(x){var k=q?x.indexOf(q):-1;return k<0?esc(x):esc(x.slice(0,k))+'<u>'+esc(q)+'</u>'+esc(x.slice(k+q.length))};
@@ -4170,14 +4211,14 @@ function wlGo(s,mk,ex){var g=LW.g;if(!g)return;mk=mk=='fut'?'fut':null;ex=XEN[ex
 function mcPost(){if(!MCF||!LW.g)return;var g=LW.g,s=g.view||g.ch||'',k=[s,g.tf,g.mk||'',g.ex||''].join('|');if(k===LW.mcpk)return;LW.mcpk=k;try{parent.postMessage({tc:'mc',i:MCX,s:s,tf:g.tf,mk:g.mk||null,ex:g.ex||null},location.origin)}catch(e){}}
 function lwFsHdr(){setTimeout(mcPost,0);var h=document.getElementById('lwfsh'),g=LW.g;if(!h||!g)return;var i=termItem()||{};
  var vs=g.view,vp=vs&&LW.wlp&&LW.wlp[vs]?LW.wlp[vs][0]:null;
- h.innerHTML='<span class="fsx" onclick="lwFs(false)">✕</span>'+(dw()?'':'<span class="fsx'+(LW.wl?' on':'')+'" onclick="wlTog()" title="watchlist">☰</span>')+''+(dw()?'<span class="dsy" onclick="ssOpen()" title="'+esc(SST[gxL()][0])+'">'+(g.ex=='ix'&&vs&&IXI[vs]?ixIc(vs,18):coinIc(vs||wlBase(i.symbol)||'',18))+'<b>'+esc(vs?(g.ex=='ix'&&IXL[vs]?IXL[vs][0]:vs+'USDT'):String(i.symbol||''))+(g.mk=='fut'?'.P':'')+'</b>'+(g.ex&&g.view?'<small class="dmk">'+esc(g.ex=='ix'?ixTag(vs):XEN[g.ex].toUpperCase())+'</small>':'')+TRS.q+'</span><span class="dsc" onclick="ssOpen(\'\',1)" title="'+esc(SST[gxL()][1])+'">'+TRS.p+'</span>':'<span class="sym">'+esc(vs?vs+'USDT':String(i.symbol||''))+(g.mk=='fut'?' <small class="dmk">PERP</small>':'')+(g.ex&&g.view?' <small class="dmk">'+esc(XEN[g.ex].toUpperCase())+'</small>':'')+'</span>')+'<span class="px">'+(vs?(vp!=null?fp(vp):''):(i.price!=null?fp(i.price):''))+'</span><span class="lwsep"></span><span class="lwtb fsa">'+(dw()?drActW(g):drAct(g))+'</span>'+(dw()?'<span id="gxslot"></span>':'')+'<span class="sp"></span>'+(dw()?drActR(g):'')
+ h.innerHTML='<span class="fsx" onclick="lwFs(false)">✕</span>'+(dw()?'':'<span class="fsx'+(LW.wl?' on':'')+'" onclick="wlTog()" title="watchlist">☰</span>')+''+(dw()?'<span class="dsy" onclick="ssOpen()" title="'+esc(SST[gxL()][0])+'">'+(g.ex=='ix'&&vs&&IXL[vs]?ixIc(vs,18):coinIc(vs||wlBase(i.symbol)||'',18))+'<b>'+esc(vs?(g.ex=='ix'&&IXL[vs]?IXL[vs][0]:vs+'USDT'):String(i.symbol||''))+(g.mk=='fut'?'.P':'')+'</b>'+(g.ex&&g.view?'<small class="dmk">'+esc(g.ex=='ix'?ixTag(vs):XEN[g.ex].toUpperCase())+'</small>':'')+TRS.q+'</span><span class="dsc" onclick="ssOpen(\'\',1)" title="'+esc(SST[gxL()][1])+'">'+TRS.p+'</span>':'<span class="sym">'+esc(vs?vs+'USDT':String(i.symbol||''))+(g.mk=='fut'?' <small class="dmk">PERP</small>':'')+(g.ex&&g.view?' <small class="dmk">'+esc(XEN[g.ex].toUpperCase())+'</small>':'')+'</span>')+'<span class="px">'+(vs?(vp!=null?fp(vp):''):(i.price!=null?fp(i.price):''))+'</span><span class="lwsep"></span><span class="lwtb fsa">'+(dw()?drActW(g):drAct(g))+'</span>'+(dw()?'<span id="gxslot"></span>':'')+'<span class="sp"></span>'+(dw()?drActR(g):'')
   +(dw()?'':'<span class="fsx wd" onclick="lwShot(\'dl\')" title="download">'+FSI.dl+'</span><span class="fsx wd" onclick="lwShot(\'share\')" title="share">'+FSI.sh+'</span>')+'<span class="fsx" onclick="lwFs(false)" title="exit">'+FSI.out+'</span>';
  var l=document.getElementById('lwfsl');if(l)l.innerHTML=drBar(g,true);if(dw()){rlDraw();adMount()}lwFsMob();lwFsCtl();drTb();lwLeg(null);deskPost()}
 /* 605: telefon (to'liq ekran) — TradingView mobil kabi: yuqori qator yo'q, grafik butun ekran; pastda ikki guruh:
    [tanga · juftlik · TF] va [✏ chizish · ƒx · ⋯]. Chizish asboblari ✏ bosilganda suzuvchi panelda; qolgan funksiyalar ⋯ ichida */
 function lwFsMob(){var m=document.getElementById('lwfsm'),g=LW.g;if(!m||!g||dw())return;var i=termItem()||{},vs=g.view,b=vs||wlBase(i.symbol)||'',
   lb=vs?(g.ex=='ix'&&IXL[vs]?IXL[vs][0]:vs+'USDT'+(g.mk=='fut'?'.P':'')):String(i.symbol||'')+(g.mk=='fut'?'.P':'');
- m.innerHTML='<div class="fmp fml"><span class="fms" onclick="ssOpen()">'+(g.ex=='ix'&&vs&&IXI[vs]?ixIc(vs,26):coinIc(b,26))+'<b>'+esc(lb)+'</b></span><span class="fmt" onclick="tfMenu(this)">'+esc(tfLb(g.tf||'').toUpperCase())+'</span></div>'
+ m.innerHTML='<div class="fmp fml"><span class="fms" onclick="ssOpen()">'+(g.ex=='ix'&&vs&&IXL[vs]?ixIc(vs,26):coinIc(b,26))+'<b>'+esc(lb)+'</b></span><span class="fmt" onclick="tfMenu(this)">'+esc(tfLb(g.tf||'').toUpperCase())+'</span></div>'
   +'<div class="fmp fmr"><span class="fmb'+(LW.mdr?' on':'')+'" onclick="lwMDraw()" title="draw"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l4.5-1 10-10a2.1 2.1 0 0 0-3-3l-10 10L4 20z"/><path d="M14 6l3 3"/><path d="M4 20c3 0 5 .5 7 1.5"/></svg></span>'
   +'<span class="fmb'+(indList().some(function(x){return x.on})?' on':'')+'" onclick="indSet()" title="indicators"><b style="font-style:italic;font-family:Georgia,serif;font-size:18px">ƒx</b></span>'
   +'<span class="fmb" onclick="lwMMore(this)" title="more"><b style="font-size:20px;letter-spacing:1px">⋯</b></span></div>'}
