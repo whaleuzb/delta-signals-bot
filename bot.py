@@ -1312,17 +1312,22 @@ async def ensure_dw_task(ctx) -> None:
 
 BN_REF_URL = "https://www.binanceuz.co/join?ref=MAMURJON"
 BN_TASK_REWARD = 300.0
+BN_TASK_NOTE = ("O'zbekistondagi yagona qonuniy birja: haqiqiy aksiyalar va kripto savdosi. "
+                "Havola orqali ro'yxatdan o'ting va UID raqamingizni yuboring")
 
 
 async def ensure_bn_task(ctx) -> None:
     """592: Earn'da Binance Uzbekistan (referal) vazifasi — bir marta yaratiladi, logotip bilan.
     593: foydalanuvchi UID yuboradi, admin tasdiqlaydi (Binance UZ'da referal API yo'q)."""
     try:
-        if await db.get_setting("bn_task_id"):          # bir marta (o'chirilsa ham qayta yaratilmaydi)
+        old = await db.get_setting("bn_task_id")
+        if old:                                         # bir marta (o'chirilsa ham qayta yaratilmaydi)
+            # 619: «$100 bonus» olib tashlandi — mavjud vazifa izohi bir marta yangilanadi
+            if not await db.get_setting("bn_task_note2"):
+                await db.dip_task_set_note(int(old), BN_TASK_NOTE)
+                await db.set_setting("bn_task_note2", "1")
             return
-        tid = await db.dip_task_add("bnuid", "Binance Uzbekistan", BN_REF_URL, None, BN_TASK_REWARD,
-                                    note="O'zbekistondagi yagona qonuniy birja: aksiya va kripto savdosi. "
-                                         "Havola orqali ro'yxatdan o'ting ($100 bonus) va UID raqamingizni yuboring")
+        tid = await db.dip_task_add("bnuid", "Binance Uzbekistan", BN_REF_URL, None, BN_TASK_REWARD, note=BN_TASK_NOTE)
         try:
             with open(os.path.join(_ANNOUNCE_DIR, "bn_logo.png"), "rb") as f:
                 await db.dip_task_set_logo(tid, f.read())
