@@ -1,12 +1,15 @@
-🚀 Trade Controller endi brauzerda ham
+🌐 Trade Controller endi brauzerda ham
 
-🌐 Web versiya — tradecontroller.app/web: o'rnatmasdan, kompyuter va telefon brauzerida, Telegram orqali kirasiz
-💵 Video uchun $ — Instagram yoki TikTok'da ilova haqida video qiling: 10K ko'rish → $10, 100K → $100, 500K → $500, 1M → $1 000
-💡 Savdo g'oyalari — treyderlar tahlili grafikda: joylang, like va izoh qoldiring
-📐 Long / Short — foiz, R:R va summa; telefonda barmoq bilan surib sozlanadi
-📊 Bozor indekslari — TOTAL, BTC.D, USDT.D, SPX barcha taymfreymlarda
-⭐️ Watchlist — har birja, spot va fyuchers alohida (BTCUSDT.P), birja logolari bilan
-📱 Telefonda toza grafik — tugmalar menyuga yig'ildi
-🎁 Binance Uzbekistan — ro'yxatdan o'ting, UID yuboring va 300 DIP oling (DIP → Earn)
+Ilovadagi hamma imkoniyat — grafik, birjalar, signallar, DIP, Dip Funded — endi saytda: tradecontroller.app/web
+✅ O'rnatish shart emas
+💻 Kompyuter va telefon brauzerida ishlaydi
+🔐 Telegram orqali kod bilan xavfsiz kirasiz
 
-Pastdagi tugma orqali ilovani oching 👇
+💵 Video qiling — dollar oling
+Instagram yoki TikTok'da Trade Controller haqida video joylang va ko'rishlar uchun mukofot oling:
+▫️ 10K ko'rish — $10
+▫️ 100K — $100
+▫️ 500K — $500
+▫️ 1M — $1 000
+
+Videoda ilova ko'rinsin, tavsifda bot havolasi bo'lsin. Havolani ilovada DIP → Earn bo'limidan yuboring 👇
