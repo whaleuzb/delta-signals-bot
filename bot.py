@@ -12553,24 +12553,24 @@ ANNOUNCE_START = "earn"   # 442: kanaldagi tugma — t.me/<bot>?startapp=<shu>
 _ANNOUNCE_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "announce")
 
 
-# 591: avval faqat adminga ko'rinish (preview); egasi tasdiqlagach False
-ANNOUNCE_HOLD = True
+# 591: avval faqat adminga ko'rinish (preview); egasi tasdiqlagach False (617: «ha yubor»)
+ANNOUNCE_HOLD = False
 ANNOUNCE_PREV_KEY = "announce_2026_12_web_prev2"   # 617: matn va rasmlar o'zgardi — ko'rinish qayta
 
 
-def _ann_album() -> list[str]:
+def _ann_album(name: str | None = None) -> list[str]:
     """442: `announce/<ANNOUNCE_FILE>/` papkasida rasmlar bo'lsa — albom (2–10 ta, nom tartibida)."""
-    d = os.path.join(_ANNOUNCE_DIR, ANNOUNCE_FILE)
+    d = os.path.join(_ANNOUNCE_DIR, name or ANNOUNCE_FILE)
     if not os.path.isdir(d):
         return []
     return [os.path.join(d, f) for f in sorted(os.listdir(d)) if f.lower().endswith((".jpg", ".jpeg", ".png"))][:10]
 
 
-async def _ann_send(bot, chat_id, caption: str, kb) -> tuple[list[int], int | None]:
+async def _ann_send(bot, chat_id, caption: str, kb, name: str | None = None) -> tuple[list[int], int | None]:
     """E'lonni yuborish: albom bo'lsa — rasmlar + ostida tugmali matn (albomga tugma qo'yib bo'lmaydi);
     aks holda bitta rasm + izoh + tugma. Qaytaradi: (xabar id'lari, tugmali xabar id yoki None)."""
     caption = premoji(html.escape(caption, quote=False))   # 591: premium emoji (xaritada bo'lsa)
-    album = _ann_album()
+    album = _ann_album(name)
     if len(album) >= 2:
         from telegram import InputMediaPhoto
         files = [open(p, "rb") for p in album]
@@ -12582,13 +12582,14 @@ async def _ann_send(bot, chat_id, caption: str, kb) -> tuple[list[int], int | No
         btn = await bot.send_message(chat_id, caption, reply_markup=kb, disable_web_page_preview=True,
                                      parse_mode=ParseMode.HTML)
         return [m.message_id for m in msgs], btn.message_id
-    mp4 = os.path.join(_ANNOUNCE_DIR, ANNOUNCE_FILE + ".mp4")
+    name = name or ANNOUNCE_FILE
+    mp4 = os.path.join(_ANNOUNCE_DIR, name + ".mp4")
     if os.path.exists(mp4):      # 591: harakatli (animatsiya) e'lon — ovozsiz mp4
         with open(mp4, "rb") as f:
             msg = await bot.send_animation(chat_id, f, caption=caption[:1024], reply_markup=kb, parse_mode=ParseMode.HTML,
                                            width=1080, height=1350, duration=8)
         return [msg.message_id], None
-    with open(os.path.join(_ANNOUNCE_DIR, ANNOUNCE_FILE + ".png"), "rb") as f:
+    with open(os.path.join(_ANNOUNCE_DIR, name + ".png"), "rb") as f:
         msg = await bot.send_photo(chat_id, f, caption=caption, reply_markup=kb, parse_mode=ParseMode.HTML)
     return [msg.message_id], None
 
@@ -12617,6 +12618,7 @@ async def announce_job(ctx: ContextTypes.DEFAULT_TYPE) -> None:
 # 345: o'sha e'lon "Mamurjon mt" kanaliga ham (bir marta). Kanalda web_app tugma
 # ishlamaydi — `t.me/<bot>?startapp=wallet` (ilova Birja bo'limida ochiladi).
 ANNOUNCE_CH_KEY = "announce_2026_12_web_ch"
+ANNOUNCE_CH_CHAT = "@tradecontroller"
 
 
 async def _ann_channel():
@@ -12651,21 +12653,23 @@ async def announce_preview_job(ctx: ContextTypes.DEFAULT_TYPE) -> None:
 async def announce_channel_job(ctx: ContextTypes.DEFAULT_TYPE) -> None:
     if ANNOUNCE_HOLD or await db.get_setting(ANNOUNCE_CH_KEY):
         return
+    # 617: kanal — @tradecontroller («Trade Controller | Announcements»), faqat ingliz tilida
+    # (`<ANNOUNCE_FILE>-en` albomi va matni). Bot u yerda admin bo'lishi shart.
     row = await _ann_channel()
-    if not row:
-        log.warning("E'lon: 'Trade Controller' kanali topilmadi")
-        return
-    await db.set_setting(ANNOUNCE_CH_KEY, "started")
+    chat = row["group_chat_id"] if row else ANNOUNCE_CH_CHAT
+    en = ANNOUNCE_FILE + "-en"
+    name = en if os.path.exists(os.path.join(_ANNOUNCE_DIR, en + ".txt")) else ANNOUNCE_FILE
     kb = InlineKeyboardMarkup([[InlineKeyboardButton(
-        ANNOUNCE_BTN[0], url=f"https://t.me/{BOT_USERNAME}?startapp={ANNOUNCE_START}",
+        "📈 Open the app" if name == en else ANNOUNCE_BTN[0], url=f"https://t.me/{BOT_USERNAME}?startapp={ANNOUNCE_START}",
         api_kwargs={"style": "success"})]]) if BOT_USERNAME else None
     try:
-        with open(os.path.join(_ANNOUNCE_DIR, ANNOUNCE_FILE + ".txt"), encoding="utf-8") as f:
+        with open(os.path.join(_ANNOUNCE_DIR, name + ".txt"), encoding="utf-8") as f:
             caption = f.read().strip()
-        await _ann_send(ctx.bot, row["group_chat_id"], caption, kb)
-        log.info("E'lon kanalga yuborildi (ws=%s)", row["id"])
+        await _ann_send(ctx.bot, chat, caption, kb, name)
+        await db.set_setting(ANNOUNCE_CH_KEY, "sent")      # muvaffaqiyatdan keyin — xato bo'lsa keyingi ishga tushishda qayta urinadi
+        log.info("E'lon kanalga yuborildi (%s, %s)", chat, name)
     except Exception:
-        log.exception("E'lon kanalga yuborilmadi (ws=%s)", row["id"])
+        log.exception("E'lon kanalga yuborilmadi (%s) — bot kanalda adminmi?", chat)
 
 
 # 356: rejalashtirilgan reklama posti — albom (3 rasm + izoh) va ostida tugmali xabar:
