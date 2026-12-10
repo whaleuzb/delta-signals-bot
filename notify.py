@@ -237,8 +237,12 @@ async def _cex_tick(row):
             except Exception:
                 orders = None     # orderlar o'qilmadi — bu safar order hodisalari yo'q
                 break
-    cur = cex_state(snap, orders)
     key = (uid, ex)
+    if (snap or {}).get("pos_err"):
+        # 636c: pozitsiyalar o'qilmadi (Binance IP limiti va h.k.) — holat yangilanmaydi; aks holda «yopildi» va
+        # keyin «yangi pozitsiya» degan soxta xabarlar ketardi (CCUSDT LONG, 2026-12-10)
+        return
+    cur = cex_state(snap, orders)
     prev = STATE.get(key)
     STATE[key] = cur
     if _idle(cur) and orders is not None:

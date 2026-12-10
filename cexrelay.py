@@ -137,6 +137,8 @@ _MKT_P = {"5m", "15m", "30m", "1h", "2h", "4h", "6h", "12h", "1d"}
 # daqiqalik og'irlik limitning 60% idan oshsa — keyingi daqiqagacha kutiladi (foydalanuvchi savdosi uchun zaxira qoladi).
 _BN = {"spot": {"until": 0.0, "w": 0}, "fut": {"until": 0.0, "w": 0}}
 _BN_LIM = {"spot": 6000, "fut": 2400}
+# 636c: foydalanuvchi hisobi so'rovlari (cex.py) Binance IP limitiga (-1003) urilsa — ochiq bozor so'rovlari ham 61 s to'xtaydi
+cex.RATE_HOOK = lambda k: _BN[k].update(until=max(_BN[k]["until"], _time.time() + 61))
 
 
 class BnBusy(Exception):

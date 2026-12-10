@@ -4501,6 +4501,12 @@ async def _cex_one(uid: int, row, fresh: bool) -> dict:
     else:
         try:
             res = {**base, **await _cx_call("snapshot", ex, k)}
+            if hit and not hit[1].get("err"):           # 636c: pozitsiya/fyuchers o'qilmadi — oldingisi ko'rsatiladi (bo'sh emas)
+                if res.get("pos_err"):
+                    res["pos"] = hit[1].get("pos") or []
+                if res.get("fut_err") and hit[1].get("fut"):
+                    res["fut"] = hit[1]["fut"]
+                    res["total"] = res.get("spot_usd", 0) + (res["fut"].get("eq") or 0)
         except cex.ApiErr as e:
             res = {**base, "err": e.code}
         except Exception:

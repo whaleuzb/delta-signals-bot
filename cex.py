@@ -151,12 +151,20 @@ def _ms() -> int:
 
 # ─────────────────────────── Binance ───────────────────────────
 
+RATE_HOOK = None      # 636c: cexrelay o'rnatadi — Binance IP limiti xabari
+
+
 async def _bn(k, base, path, extra=None):
     q = urlencode({**(extra or {}), "recvWindow": 10000, "timestamp": _ms()})
     q += "&signature=" + _hex(k["secret"], q)
     d = await _get(base + path, {"X-MBX-APIKEY": k["key"]}, q)
     if isinstance(d, dict) and isinstance(d.get("code"), int) and d["code"] < 0:
         code = d["code"]
+        if code in (-1003, -1015) and RATE_HOOK:      # 636c: IP limiti — relay ochiq bozor so'rovlarini ham to'xtatsin
+            try:
+                RATE_HOOK("fut" if "fapi." in base else "spot")
+            except Exception:
+                pass
         raise ApiErr("auth" if code in (-2014, -2015, -1022, -2008) else "api", d.get("msg", ""))
     return d
 
@@ -173,6 +181,8 @@ async def bn_fut(k):
 
 async def bn_pos(k):
     d = await _bn(k, "https://fapi.binance.com", "/fapi/v2/positionRisk")
+    if not isinstance(d, list):                       # 636c: noto'g'ri javob — «pozitsiya yo'q» emas, xato
+        raise ApiErr("api", "positionRisk")
     out = []
     for p in d if isinstance(d, list) else []:
         amt = _f(p.get("positionAmt"))
@@ -443,6 +453,13 @@ async def snapshot(ex: str, k: dict) -> dict:
     pos = pos_r if not isinstance(pos_r, BaseException) else []
     out = {"ex": ex, "spot_usd": spot_usd, "assets": assets[:40], "fut": fut, "pos": pos,
            "total": spot_usd + (fut["eq"] if fut else 0)}
+    # 636c: pozitsiyalar o'qilmadi (masalan Binance IP limiti -1003) — bu «pozitsiya yopildi» EMAS; belgi qo'yiladi,
+    # bildirishnoma va ilova oldingi holatni saqlaydi
+    if isinstance(pos_r, BaseException) and not (isinstance(pos_r, ApiErr) and pos_r.code in ("auth", "perm")):
+        out["pos_err"] = 1
+        log.info("%s pozitsiyalar o'qilmadi: %s", ex, pos_r)
+    if isinstance(fut_r, BaseException) and not (isinstance(fut_r, ApiErr) and fut_r.code in ("auth", "perm")):
+        out["fut_err"] = 1
     if ex in TRADE_EX:
         try:
             out["trade"] = await (TRADE_PERMS.get(ex) or bn_trade_perms)(k)
