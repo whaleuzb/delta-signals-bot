@@ -2767,7 +2767,9 @@ async def _stk_tokens(k) -> dict:
 
 
 def _stk_ok(tr: str) -> bool:
-    return tr.upper() in ("", "TRADABLE", "TRADING", "ACTIVE", "ENABLED", "NORMAL")
+    # 650: Binance holat nomlari oldindan ma'lum emas (masalan TRADABLE_24H) — faqat aniq to'xtatilganlar chiqariladi
+    t = tr.upper()
+    return not any(x in t for x in ("NON", "NOT", "HALT", "SUSPEND", "DELIST", "CLOSE", "DISABLE", "BREAK"))
 
 
 async def stk_list(k, a=None) -> dict:
