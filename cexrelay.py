@@ -347,6 +347,8 @@ async def _xk(ex: str, mk: str, pair: str, tf: str, start: int, end: int, limit:
     end = end or int(_time.time() * 1000)
     rows: list = []
     async with httpx.AsyncClient(timeout=15, headers={"User-Agent": "tc-relay"}) as c:
+        if ex == "bn" and mk != "p":                       # 636b: spot so'ralsa perpetual shamlari qaytmasin
+            return []
         if ex == "bn":                                     # faqat perpetual (spot — web servisda data-api orqali)
             r = await bn_get(c, "https://fapi.binance.com/fapi/v1/klines",
                              {"symbol": pair, "interval": tf, "startTime": start, "endTime": end, "limit": min(limit, 1000)})

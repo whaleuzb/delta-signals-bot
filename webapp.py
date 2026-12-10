@@ -4456,7 +4456,10 @@ async def self_check(_app=None):
                     cs = []
                     if b != "CC" or v:
                         try:
-                            cs = await tracker.klines_any(f"x:{ex}:{mk}", b + "USDT", now - 5 * 3_600_000, "1h", now, limit=5)
+                            # 636b: Binance spot grafigi relay emas, to'g'ridan-to'g'ri (src «binance») — shu yo'l tekshiriladi
+                            mkt = ("crypto", "binance") if (ex, mk) == ("bn", "s") else (f"x:{ex}:{mk}", None)
+                            cs = await tracker.klines_any(mkt[0], b + "USDT", now - 5 * 3_600_000, "1h", now, limit=5,
+                                                          only=mkt[1])
                         except Exception:
                             cs = []
                     d = abs(cs[-1].close / v[0] - 1) * 100 if cs and v and v[0] else None
