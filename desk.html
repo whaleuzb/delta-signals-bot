@@ -611,7 +611,7 @@ function sbDraw(){var s=document.getElementById('side');if(!s)return;var t=tget(
   +L2.map(function(x){var q=P[x],pr=q?q[0]:null,ch=q?q[1]:null,ab=pr!=null&&ch!=null?pr-pr/(1+ch/100):null;return'<div class="sbr" data-s="'+esc(x)+'">'+cic(sbB(x),16)+'<span class="sbs">'+esc(sbL(x))+'</span><span>'+(pr!=null?fp(pr):'—')+'</span><span class="'+(ch==null?'':ch>=0?'u':'d')+'">'+(ab!=null?(ab>=0?'+':'')+fp(ab):'')+'</span><span class="'+(ch==null?'':ch>=0?'u':'d')+'">'+(ch!=null?pc(ch):'')+'</span><span class="sbx" data-del="'+esc(x)+'">×</span></div>'}).join('')+'</div>'}
 /* 636: kalit bo'yicha narx (o'z birjasidan), boshqa birja narxi qo'yilmaydi */
 function sbB(x){return String(x).split('@')[0].replace(/\.P$/,'')}
-function sbL(x){var p=String(x).split('@'),b=p[0],e=p[1];return sbB(x)+'USDT'+(/\.P$/.test(b)?'.P':'')+(e&&e!='mx'?' · '+e.toUpperCase():'')}
+function sbL(x){var p=String(x).split('@'),b=p[0],e=p[1];if(e=='ix')return sbB(x);return sbB(x)+'USDT'+(/\.P$/.test(b)?'.P':'')+(e&&e!='mx'?' · '+e.toUpperCase():'')}
 function sbPoll(){clearTimeout(SB.tm);var t=tget(ACT);if(!SB.on||!t||t.k=='chart'||document.hidden){SB.tm=setTimeout(sbPoll,5000);return}var o=sbList(),L2=o.L[o.n]||[];if(!L2.length){sbDraw();SB.tm=setTimeout(sbPoll,10000);return}
  api('tickers',{syms:L2.map(sbB),keys:L2}).then(function(d){var T=d.t||{},K=d.k||{},P={};L2.forEach(function(x){if(K[x])P[x]=K[x];else if(!/@(?!mx)/.test(x)&&T[sbB(x)])P[x]=T[sbB(x)]});SB.P=P;sbDraw()}).catch(function(){});SB.tm=setTimeout(sbPoll,10000)}
 document.addEventListener('click',function(e){var r=e.target.closest('#side .sbr,#side [data-sb],#side [data-del],#rail [data-r]');if(!r)return;

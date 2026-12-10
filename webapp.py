@@ -3065,7 +3065,7 @@ async def api_candles(request):
         raise web.HTTPForbidden()
     tf = body.get("tf") if body.get("tf") in _TF_MS else (sig["chart_tf"] if sig["chart_tf"] in _TF_MS else "1h")
     before = _before(body)
-    src = _src(body) if before else None
+    src = _src(body) if before or body.get("live") else None   # 641: jonli yangilanish ham grafik manbasidan (zanjir aylanmaydi)
     key = (sig["market"], sig["symbol"], tf, before, src)
     hit = _CANDLES.get(key)
     if hit and _t.monotonic() - hit[0] < (600 if before else 30):
@@ -3104,7 +3104,7 @@ async def api_dfcandles(request):
     tf = body.get("tf") if body.get("tf") in _TF_MS else "1h"
     pair = sym if sym.endswith(config.QUOTE) else sym + config.QUOTE
     before = _before(body)
-    src = _src(body) if before else None
+    src = _src(body) if before or body.get("live") else None   # 641: jonli yangilanish ham grafik manbasidan (zanjir aylanmaydi)
     # 557: mk=fut — futures grafigi (MEXC perpetual birinchi); avval spot va futures bir xil manbadan (Binance spot) chiqardi
     mkt = "futures" if body.get("mk") == "fut" else "crypto"
     # 564: tanlangan birja (qidiruvdagi qator): mx — MEXC, bn spot — Binance data-api, qolgani relay orqali
