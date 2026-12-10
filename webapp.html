@@ -4226,7 +4226,7 @@ function wlLbl(k){var o=wlPk(k);if(o.ex=='ix'&&IXL[o.s])return IXL[o.s][0];retur
 /* 598: birja logotipi (rasm, server keshi /coinx/ex<nom>2); yuklanmasa — eski belgi */
 var XEL={bn:'binance',by:'bybit',okx:'okx',mx:'mexc',bg:'bitget'};
 function xeLogo(ex,z){z=z||14;return'<img class="xel" src="/coinx/ex'+XEL[ex]+'2" alt="" width="'+z+'" height="'+z+'" style="width:'+z+'px;height:'+z+'px;border-radius:50%;flex:none;vertical-align:-2px" onerror="this.outerHTML=XEI[\''+ex+'\']||\'\'">'}
-function wlExB(k){var o=wlPk(k);if(o.ex=='ix')return'<span class="wlxe ixb">'+(ixTag(o.s)=='INDEX'?'IDX':ixTag(o.s)=='FOREX'?'FX':'MTL')+'</span>';return o.ex?'<span class="wlxe" title="'+esc(XEN[o.ex])+'">'+xeLogo(o.ex,14)+'</span>':''}
+function wlExB(k){var o=wlPk(k);if(!o.ex&&!o.mk&&LW.wlsrc&&LW.wlsrc[k])o.ex=LW.wlsrc[k];   /* 639: eski kalit — narx qaysi birjadan (grafik bilan bir qoida) */if(o.ex=='ix')return'<span class="wlxe ixb">'+(ixTag(o.s)=='INDEX'?'IDX':ixTag(o.s)=='FOREX'?'FX':'MTL')+'</span>';return o.ex?'<span class="wlxe" title="'+esc(XEN[o.ex])+'">'+xeLogo(o.ex,14)+'</span>':''}
 function wlBs(L){var o={};(L||[]).forEach(function(k){o[wlPk(k).s]=1});return Object.keys(o)}
 function wlCurK(){var g=LW.g;if(!g)return'';var own=termOwnSym();return g.view?wlKey(g.view,g.mk,g.ex):own}
 function wlGoK(k){var o=wlPk(k);wlGo(o.s,o.mk,o.ex)}
@@ -4234,7 +4234,7 @@ function wlBase(s){return String(s||'').toUpperCase().replace(/[^A-Z0-9]/g,'').r
 function termOwnSym(){var i=termItem();return i?wlBase(i.symbol):''}
 function wlTog(){LW.wl=!LW.wl;if(LW.wl)LW.rp=null;wlRender();lwFsHdr();if(LW.wl)wlPoll();else clearTimeout(LW.wlT)}
 function wlPoll(){clearTimeout(LW.wlT);if(!LW.wl||!LW.fs)return;var L=wlGet(),own=termOwnSym();if(own&&L.indexOf(own)<0)L=[own].concat(L);
- api('tickers',{syms:wlBs(L),keys:L}).then(function(d){LW.wlp=d.t||{};LW.wlpk=d.k||{};wlRender();deskPost()}).catch(function(){});LW.wlT=setTimeout(wlPoll,document.hidden?30000:12000)}
+ api('tickers',{syms:wlBs(L),keys:L}).then(function(d){LW.wlp=d.t||{};LW.wlpk=d.k||{};LW.wlsrc=d.src||{};wlRender();deskPost()}).catch(function(){});LW.wlT=setTimeout(wlPoll,document.hidden?30000:12000)}
 /* 636: narx kalit bo'yicha (o'z birjasidan); birja ko'rsatilgan kalitga boshqa manba narxi qo'yilmaydi. Eski «BTC» kalitlari — MEXC spot */
 function wlPx(k,PB,PK){var o=wlPk(k);if(PK&&PK[k])return PK[k];if(o.ex&&o.ex!='mx'&&o.ex!='ix'||o.mk)return null;return PB&&PB[o.s]||null}
 /* grafikdagi juftlik — narx grafikning o'zidan (qaysi birjadan ochilgan bo'lsa) */
@@ -4449,7 +4449,7 @@ function wpL(i){return WPT[i][gxL()]}
 var WPI={ed:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></svg>',ls:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1.2" fill="currentColor"/><circle cx="3.5" cy="12" r="1.2" fill="currentColor"/><circle cx="3.5" cy="18" r="1.2" fill="currentColor"/></svg>',
  sr:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>'};
 function wlPage(){tick();S.page={id:'wl'};WP.q='';WP.r=null;WP.ed=0;WP.old={};var p=document.getElementById('page');p.scrollTop=0;wpDraw();pageShow();wpPoll()}
-function wpPoll(){clearTimeout(WP.T);if(!S.page||S.page.id!='wl')return;var L=wlGet();if(L.length)api('tickers',{syms:wlBs(L),keys:L,nm:1}).then(function(d){if(!S.page||S.page.id!='wl')return;WP.old=WP.P;WP.oldK={};wlGet().forEach(function(k){var t=wlPx(k,WP.P,WP.PK);if(t)WP.oldK[k]=t});WP.P=d.t||{};WP.PK=d.k||{};var n=d.n||{};for(var k in n)WP.N[k]=n[k];wpDraw(1);setTimeout(function(){document.querySelectorAll('.wpv b.fu,.wpv b.fd').forEach(function(e){e.className=''})},900)}).catch(function(){});WP.T=setTimeout(wpPoll,document.hidden?30000:8000)}
+function wpPoll(){clearTimeout(WP.T);if(!S.page||S.page.id!='wl')return;var L=wlGet();if(L.length)api('tickers',{syms:wlBs(L),keys:L,nm:1}).then(function(d){if(!S.page||S.page.id!='wl')return;WP.old=WP.P;WP.oldK={};wlGet().forEach(function(k){var t=wlPx(k,WP.P,WP.PK);if(t)WP.oldK[k]=t});WP.P=d.t||{};WP.PK=d.k||{};LW.wlsrc=Object.assign(LW.wlsrc||{},d.src||{});var n=d.n||{};for(var k in n)WP.N[k]=n[k];wpDraw(1);setTimeout(function(){document.querySelectorAll('.wpv b.fu,.wpv b.fd').forEach(function(e){e.className=''})},900)}).catch(function(){});WP.T=setTimeout(wpPoll,document.hidden?30000:8000)}
 function wpChg(px,pc){if(px==null||pc==null)return null;var o=px/(1+pc/100);return px-o}
 /* TradingView kabi: ~4 qiymatli raqam (91,416.97 · 4.577 · 0.3059 · 0.007116) */
 function wpDg(px){var a=Math.abs(+px)||0;if(!a)return 2;return Math.max(2,Math.min(10,3-Math.floor(Math.log10(a))))}

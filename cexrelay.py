@@ -29,6 +29,8 @@ os.environ.setdefault("DATABASE_URL", "")
 import cex  # noqa: E402
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+import monitor  # noqa: E402  — 639: xato hisoblagichi (/stats)
+monitor.install()
 log = logging.getLogger("cexrelay")
 # httpx har so'rov URL'ini INFO'da yozadi — imzolangan so'rovlar logga tushmasin.
 logging.getLogger("httpx").setLevel(logging.WARNING)
@@ -82,6 +84,14 @@ async def snapshot(request):
     except Exception:
         log.warning("snapshot xato (%s)", ex, exc_info=True)
         return web.json_response({"err": "api"})
+
+
+async def stats(request):
+    """639: monitoring — oxirgi so'rovdan beri log hisoblagichlari (web yig'ib admin'ga yuboradi)."""
+    if not _auth(request):
+        return web.json_response({"err": "auth"}, status=403)
+    import monitor
+    return web.json_response({"c": monitor.H.take()})
 
 
 async def ustate(request):
@@ -969,7 +979,7 @@ def build() -> web.Application:
                     web.post("/trades", trades),
                     web.post("/trade", trade),
                     web.post("/mkt", mkt),
-                    web.get("/healthz", health)])
+                    web.get("/healthz", health), web.get("/stats", stats)])
     return app
 
 

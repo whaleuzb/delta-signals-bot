@@ -998,6 +998,24 @@ async def api_tickers(request):
                     if v:
                         kout[k] = [v[0], v[1]]
                 continue
+            if ex == "mx" and mk == "s" and any("@" not in k for k, _ in lst):
+                # 639: eski «BTC» kaliti — grafik bilan bir xil qoida (tracker.klines_any: Binance spot, narxi MEXC'dan
+                # 1.5% dan ko'p farq qilsa — MEXC); qaysi manba ekani ham qaytariladi (ro'yxatda yorliq)
+                bs = await xex.tickers("bn", "s")
+                srcs = res.setdefault("src", {})
+                for k, b0 in lst:
+                    v, mv = bs.get(b0), m.get(b0)
+                    if "@" in k:                         # aniq «BTC@mx» — faqat MEXC
+                        if mv:
+                            kout[k] = [mv[0], round(mv[1], 2)]
+                        continue
+                    if v and v[0] and (not mv or not mv[0] or abs(v[0] / mv[0] - 1) <= 0.015):
+                        kout[k] = [v[0], round(v[1], 2) if v[1] is not None else None]
+                        srcs[k] = "bn"
+                    elif mv:
+                        kout[k] = [mv[0], round(mv[1], 2)]
+                        srcs[k] = "mx"
+                continue
             if ex == "mx":
                 src = m if mk == "s" else {b: [p, None] for b, p in (await _wl_fut()).items()}
             elif ex in ("bn", "by", "okx", "bg"):
