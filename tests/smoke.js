@@ -1,0 +1,96 @@
+// 640: ilova smoke testlari (brauzer, server javoblari soxta) — node tests/smoke.js <sahifa.html>
+// Tekshiradi: sahifa xatosiz ochiladi; grafik manbasi sarlavhada; birja tanlanganda so'rov o'sha birjaga;
+// kuzatuv ro'yxati narxi kalit bo'yicha (boshqa birja narxi qo'yilmaydi); pozitsiya chiziqlari faqat mos grafikda
+// va narx farqi ≤2%; keshga manbasiz shamlar yozilmaydi; order flow boshqa birjada «na»; kompyuter versiyasi ochiladi.
+const {chromium, devices} = require('playwright');
+const fs = require('fs'), path = require('path');
+const ROOT = path.join(__dirname, '..');
+const PAGE = fs.readFileSync(process.argv[2], 'utf8');
+const LWC = fs.readFileSync(path.join(ROOT, 'static/vendor/lightweight-charts/lightweight-charts-4.2.3.js'));
+const DESK = fs.readFileSync(process.argv[2] + '.desk.html', 'utf8');
+let FAIL = 0;
+const check = (n, c) => { console.log((c ? '  ok   ' : '  XATO ') + n); if (!c) FAIL++; };
+
+function candles(d) {
+  const t0 = Date.now() - 50 * 3600e3, C = [];
+  const b = d.mk ? 0.07 : d.ex == 'mx' ? 0.0702 : 0.0701;
+  for (let i = 0; i < 50; i++) C.push([Math.floor(t0 / 3600e3) * 3600e3 + i * 3600e3, b, b * 1.01, b * 0.99, b * 1.001, 1]);
+  const src = d.mk == 'fut' && d.ex == 'bn' ? 'x:bn:p' : d.ex == 'mx' ? 'exchange' : d.ex == 'by' ? 'x:by:s' : 'binance';
+  return {c: C, src};
+}
+
+async function route(ctx, R) {
+  await ctx.route('**/*', r => {
+    const u = new URL(r.request().url());
+    const J = o => r.fulfill({body: JSON.stringify(o), contentType: 'application/json'});
+    if (u.pathname == '/app') return r.fulfill({body: PAGE, contentType: 'text/html'});
+    if (u.pathname == '/desk') return r.fulfill({body: DESK, contentType: 'text/html'});
+    if (u.pathname == '/lwc.js') return r.fulfill({body: LWC, contentType: 'application/javascript'});
+    if (u.pathname.startsWith('/api/app/')) {
+      let d = {}; try { d = JSON.parse(r.request().postData() || '{}') } catch (e) {}
+      const op = u.pathname.slice(9); R.push([op, d]);
+      if (op == 'dfcandles') return J(candles(d));
+      if (op == 'tickers') { const k = {}; (d.keys || []).forEach(x => { if (x == 'CC.P@bn') k[x] = [0.0695, 1.2]; if (x == 'BTC') k[x] = [90100, 1.1] });
+        return J({t: {CC: [0.0561, -3], BTC: [90000, 1]}, k, src: {BTC: 'bn'}}) }
+      if (op == 'footprint') return J({c: [], err: 'na'});
+      if (op == 'me') return J({ws: [], pro: {on: true}, lang: 'uz', bot: 'x'});
+      return J({});
+    }
+    if (u.hostname == 'x.test') return r.fulfill({body: '', contentType: 'text/plain'});
+    return r.abort();
+  });
+}
+
+const TG = () => { window.Telegram = {WebApp: {initData: 'user=%7B%22id%22%3A5%7D&hash=x', initDataUnsafe: {user: {id: 5}}, version: '8.0',
+  isVersionAtLeast: () => true, ready() {}, expand() {}, onEvent() {}, offEvent() {}, HapticFeedback: {impactOccurred() {}, notificationOccurred() {}, selectionChanged() {}},
+  BackButton: {hide() {}, show() {}, onClick() {}, offClick() {}}, safeAreaInset: {top: 0, bottom: 0}, contentSafeAreaInset: {top: 0, bottom: 0}}} };
+
+(async () => {
+  const b = await chromium.launch();
+  // ── mobil
+  {
+    const ctx = await b.newContext({...devices['iPhone 13']}); const p = await ctx.newPage(); const errs = [], R = [];
+    p.on('pageerror', e => errs.push(e.message)); await ctx.addInitScript(TG); await route(ctx, R);
+    await p.goto('http://x.test/app'); await p.waitForTimeout(2000);
+    check('mobil: sahifa xatosiz ochildi', errs.length == 0);
+    await p.evaluate(() => chTerm('CC')); await p.waitForTimeout(1500);
+    check('grafik: shamlar va manba keldi', await p.evaluate(() => !!(S.page.c && S.page.c.length && S.page.src)));
+    check('grafik: sarlavhada manba (BINANCE · SPOT)', await p.evaluate(() => srcLbl(S.page)) == 'BINANCE · SPOT');
+    await p.evaluate(() => { BP.ex = 'binance'; window.bpOn = () => true;
+      window.cexAcc = () => ({pos: [{sym: 'CCUSDT', side: 'long', qty: 5683, entry: 0.07182, mark: 0.0699, liq: 0.0642, lev: 20}]}); wlGo('CC', 'fut', 'bn') });
+    await p.waitForTimeout(1500);
+    const last = R.filter(x => x[0] == 'dfcandles').pop()[1];
+    check('birja tanlandi: so\'rov aynan Binance perp (mk=fut, ex=bn)', last.mk == 'fut' && last.ex == 'bn');
+    check('pozitsiya chiziqlari: mos grafik va narx ≤2% — chiziladi', await p.evaluate(() => !!chCxL(S.page)));
+    await p.evaluate(() => { window.cexAcc = () => ({pos: [{sym: 'CCUSDT', side: 'long', qty: 5683, entry: 0.07182, mark: 0.08, lev: 20}]}) });
+    check('pozitsiya chiziqlari: narx 12% farq — chizilmaydi', !(await p.evaluate(() => !!chCxL(S.page))));
+    await p.evaluate(() => wlGo('CC', null, 'mx')); await p.waitForTimeout(1200);
+    check('pozitsiya chiziqlari: boshqa birja (MEXC) grafigida chizilmaydi', !(await p.evaluate(() => !!chCxL(S.page))));
+    await p.evaluate(() => { var o = wlAll(); o.L[o.n] = ['BTC', 'CC.P@bn', 'CC.P@by']; wlPut(o); LW.wl = 1; LW.fs = 1; wlPoll() });
+    await p.waitForTimeout(800);
+    const px = await p.evaluate(() => ['BTC', 'CC.P@bn', 'CC.P@by'].map(k => wlPx(k, LW.wlp, LW.wlpk)));
+    check('kuzatuv ro\'yxati: «CC.P@bn» — o\'z birjasi narxi', px[1] && px[1][0] == 0.0695);
+    check('kuzatuv ro\'yxati: «CC.P@by» narxi yo\'q — boshqa birja narxi QO\'YILMAYDI', px[2] === null);
+    check('kuzatuv ro\'yxati: eski «BTC» — grafik bilan bir manba (server qoidasi)', px[0] && px[0][0] == 90100);
+    check('kesh: manbasiz/buzilgan shamlar yaroqsiz', await p.evaluate(() => !cOk([]) && !cOk([[2, 1, 1, 1, 1], [1, 1, 1, 1, 1]]) && cOk([[1, 1, 1, 1, 1], [2, 1, 1, 1, 1]])));
+    check('order flow: boshqa birja grafigida «na» — ma\'lumot tozalanadi', await p.evaluate(() => { LW.fpD = {c: [1]}; return ofSrcNa({err: 'na'}, 'fp') && LW.fpD === null }));
+    check('mobil: amallar davomida JS xatosi yo\'q', errs.length == 0);
+    if (errs.length) console.log('   ', errs.slice(0, 3).join(' | '));
+    await ctx.close();
+  }
+  // ── kompyuter
+  {
+    const ctx = await b.newContext({viewport: {width: 1440, height: 900}}); const p = await ctx.newPage(); const errs = [], R = [];
+    p.on('pageerror', e => errs.push(e.message)); await ctx.addInitScript(TG); await route(ctx, R);
+    await ctx.addInitScript(() => { try { localStorage.setItem('tc_dsk', JSON.stringify({sid: 'test', user: {id: 5, first_name: 'T'}})) } catch (e) {} });
+    await p.goto('http://x.test/desk'); await p.waitForTimeout(2500);
+    check('kompyuter: kirgan foydalanuvchi desk qobig\'ida qoladi', new URL(p.url()).pathname == '/desk');
+    check('kompyuter: desk sahifasi xatosiz ochildi', errs.length == 0);
+    check('kompyuter: yon ro\'yxat yorlig\'i birja/bozor bilan', await p.evaluate(() => sbL('CC.P@by') == 'CCUSDT.P · BY' && sbL('BTC') == 'BTCUSDT'));
+    if (errs.length) console.log('   ', errs.slice(0, 3).join(' | '));
+    await ctx.close();
+  }
+  await b.close();
+  console.log('brauzer:', FAIL ? 'XATO ' + FAIL : 'OK');
+  process.exit(FAIL ? 1 : 0);
+})();
