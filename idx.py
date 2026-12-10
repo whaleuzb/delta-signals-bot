@@ -89,11 +89,12 @@ def _cmc_rng(start_ms: int, end_ms: int, tf_ms: int) -> int:
     return max(start_ms, end_ms - 2000 * _IV_MS[_cmc_iv(tf_ms)])
 
 
-async def _cmc_global(start_ms: int, end_ms: int, tf_ms: int) -> list[tuple[int, float, float]]:
+async def _cmc_global(start_ms: int, end_ms: int, tf_ms: int, iv: str | None = None) -> list[tuple[int, float, float]]:
     """[(ms, total_mcap, btc_dominance%)]"""
-    start_ms = _cmc_rng(start_ms, end_ms, tf_ms)
+    iv = iv or _cmc_iv(tf_ms)
+    start_ms = max(start_ms, end_ms - 2000 * _IV_MS[iv])
     j = await _get(f"{_CMC}/global-metrics/quotes/historical",
-                   {"format": "chart_crypto_details", "interval": _cmc_iv(tf_ms),
+                   {"format": "chart_crypto_details", "interval": iv,
                     "timeStart": start_ms // 1000, "timeEnd": end_ms // 1000})
     out = []
     qs = ((j or {}).get("data") or {}).get("quotes") if isinstance(j, dict) else None
@@ -112,11 +113,12 @@ async def _cmc_global(start_ms: int, end_ms: int, tf_ms: int) -> list[tuple[int,
     return out
 
 
-async def _cmc_usdt(start_ms: int, end_ms: int, tf_ms: int) -> list[tuple[int, float]]:
+async def _cmc_usdt(start_ms: int, end_ms: int, tf_ms: int, iv: str | None = None) -> list[tuple[int, float]]:
     """[(ms, usdt_mcap)]"""
-    start_ms = _cmc_rng(start_ms, end_ms, tf_ms)
+    iv = iv or _cmc_iv(tf_ms)
+    start_ms = max(start_ms, end_ms - 2000 * _IV_MS[iv])
     j = await _get(f"{_CMC}/cryptocurrency/historical",
-                   {"id": 825, "convertId": 2781, "interval": _cmc_iv(tf_ms),
+                   {"id": 825, "convertId": 2781, "interval": iv,
                     "timeStart": start_ms // 1000, "timeEnd": end_ms // 1000})
     out = []
     qs = ((j or {}).get("data") or {}).get("quotes") if isinstance(j, dict) else None
@@ -203,6 +205,33 @@ def _bucket(points, tf_ms: int, tf: str):
     return out
 
 
+_CMC_FINE = {"1h": "5m", "2h": "5m", "4h": "1h", "1d": "1h", "1w": "1d", "1M": "1d"}
+
+
+async def _cmc_pts(code: str, start_ms: int, end_ms: int, tf_ms: int, iv: str) -> list:
+    """(ms, qiymat) nuqtalari — TOTAL, BTC.D yoki USDT.D (Tether kapitali / TOTAL)."""
+    if code in ("TOTAL", "BTCD"):
+        g = await _cmc_global(start_ms, end_ms, tf_ms, iv)
+        return sorted((t, tot if code == "TOTAL" else btc) for t, tot, btc in g if (tot if code == "TOTAL" else btc))
+    g, u = await asyncio.gather(_cmc_global(start_ms, end_ms, tf_ms, iv), _cmc_usdt(start_ms, end_ms, tf_ms, iv))
+    # eng yaqin vaqtdagi Tether qiymati (yarim qadam ichida) — CMC kunlik nuqtalari 00:00 va 23:59 bo'lishi
+    # mumkin, aniq kalit bo'yicha moslashtirish bo'shliqlar qoldirardi
+    import bisect
+    step = _IV_MS[iv]
+    u.sort()
+    ut = [t for t, _v in u]
+    pts = []
+    for t, tot, _b in g:
+        j = bisect.bisect_left(ut, t)
+        best = None
+        for k in (j - 1, j):
+            if 0 <= k < len(u) and abs(ut[k] - t) <= step * 0.6 and (best is None or abs(ut[k] - t) < abs(ut[best] - t)):
+                best = k
+        if best is not None and tot:
+            pts.append((t, u[best][1] / tot * 100))
+    return sorted(pts)
+
+
 async def klines(code: str, tf: str, tf_ms: int, start_ms: int, end_ms: int | None, limit: int = 300) -> list:
     end_ms = end_ms or int(time.time() * 1000)
     start_ms = max(start_ms, end_ms - (limit + 2) * tf_ms)
@@ -210,26 +239,20 @@ async def klines(code: str, tf: str, tf_ms: int, start_ms: int, end_ms: int | No
         async with _LOCK:
             if code in _YT:
                 pts = await _yahoo(code, start_ms, end_ms, tf)
-            elif code in ("TOTAL", "BTCD"):
-                g = await _cmc_global(start_ms, end_ms, tf_ms)
-                pts = [(t, tot if code == "TOTAL" else btc) for t, tot, btc in g if (tot if code == "TOTAL" else btc)]
-            elif code == "USDTD":
-                g, u = await asyncio.gather(_cmc_global(start_ms, end_ms, tf_ms), _cmc_usdt(start_ms, end_ms, tf_ms))
-                # eng yaqin vaqtdagi Tether qiymati (yarim qadam ichida) — CMC kunlik nuqtalari 00:00 va 23:59 bo'lishi
-                # mumkin, aniq kalit bo'yicha moslashtirish bo'shliqlar qoldirardi
-                import bisect
-                step = _IV_MS[_cmc_iv(tf_ms)]
-                u.sort()
-                ut = [t for t, _v in u]
-                pts = []
-                for t, tot, _b in g:
-                    j = bisect.bisect_left(ut, t)
-                    best = None
-                    for k in (j - 1, j):
-                        if 0 <= k < len(u) and abs(ut[k] - t) <= step * 0.6 and (best is None or abs(ut[k] - t) < abs(ut[best] - t)):
-                            best = k
-                    if best is not None and tot:
-                        pts.append((t, u[best][1] / tot * 100))
+            elif code in ("TOTAL", "BTCD", "USDTD"):
+                # 653: har sham ichida bir nechta nuqta (soyalar — haqiqiy yuqori/past): yaqin davr mayda oraliqdan
+                # (CMC ≤2000 nuqta), qolgani avvalgidek TF oralig'idan. Avval 1h grafikda soatiga 1 nuqta — «zinapoya».
+                cv = _cmc_iv(tf_ms)
+                fv = _CMC_FINE.get(tf, cv)
+                ivs = [fv] if fv == cv else [fv, cv]
+                pts, fine0 = [], None
+                for iv in ivs:
+                    part = await _cmc_pts(code, start_ms, end_ms, tf_ms, iv)
+                    if fine0 is not None:
+                        part = [p for p in part if p[0] < fine0]
+                    elif part:
+                        fine0 = part[0][0]
+                    pts += part
             else:
                 return []
     except Exception as e:
