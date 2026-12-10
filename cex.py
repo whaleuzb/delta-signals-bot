@@ -2746,7 +2746,8 @@ async def _stk_rules(k) -> dict:
             "ext": bool(x.get("extendedSession")), "on": bool(x.get("overnightSupported")),
             "step": _f(x.get("stepSize")) or 1e-9, "min_qty": _f(x.get("minQty")),
             "max_qty": _f(x.get("maxQty")), "min_notional": _f(x.get("minNotional")),
-            "max_notional": _f(x.get("maxNotional"))}
+            "max_notional": _f(x.get("maxNotional")),
+            "name": str(x.get("name") or x.get("companyName") or x.get("securityName") or x.get("description") or "")[:60]}
     _STK["list"] = (time.time(), rules)
     return rules
 
@@ -2775,8 +2776,14 @@ async def stk_list(k, a=None) -> dict:
     if isinstance(rules, BaseException):
         raise rules
     tok = tok if isinstance(tok, dict) else {}
-    out = [[s, 1 if r["fr"] else 0, 1 if s in tok else 0] for s, r in rules.items() if _stk_ok(r["tr"])]
+    ok = {s: r for s, r in rules.items() if _stk_ok(r["tr"])}
+    if rules and not ok:                 # 650: holat nomlari kutilganidan boshqa — hammasi ko'rsatiladi (bo'sh ro'yxat emas)
+        ok = rules
+    out = [[s, 1 if r["fr"] else 0, 1 if s in tok else 0, r.get("name") or (tok.get(s) or {}).get("name") or ""]
+           for s, r in ok.items()]
     out.sort(key=lambda x: (-x[2], x[0]))
+    log.info("Aksiyalar ro'yxati: exchangeInfo %s ta, savdoda %s ta, tokenlar %s ta, holatlar: %s", len(rules), len(ok), len(tok),
+             sorted({r["tr"] for r in rules.values()})[:6])
     return {"s": out, "n": len(out)}
 
 
