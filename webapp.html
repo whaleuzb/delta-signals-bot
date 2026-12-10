@@ -1781,13 +1781,18 @@ function idbGet(k){return idb().then(function(d){return new Promise(function(ok)
 function idbPut(k,v){idb().then(function(d){try{d.transaction('c','readwrite').objectStore('c').put(v,k)}catch(e){}}).catch(function(){})}
 /* 620: birja terminali (cx) — shamlar pozitsiya birjasi va bozoridan (avval mk/ex yuborilmasdi: Binance futures CC o'rniga MEXC spot'dagi boshqa «CC» chiqardi) */
 function cxReq(g){if(!g||!g.cx||g.view||g.ch)return null;var m={binance:'bn',bybit:'by',okx:'okx',mexc:'mx',bitget:'bg'};return{mk:g.cx.mkt=='fut'?'fut':'',ex:m[g.cx.ex]||''}}
-function cKey(g){var b=g.view||g.ch||(g.cx&&g.cx.sym.replace(/(USDT|USDC|FDUSD)$/,''))||(g.df&&g.df.sym),q=cxReq(g);if(q)return'p:'+String(b).toUpperCase()+'|'+g.tf+'|cx2'+(q.mk?'|f':'')+(q.ex?'|'+q.ex:'');return(b?'p:'+String(b).toUpperCase():'s:'+g.sig)+'|'+g.tf+(g.mk=='fut'?'|f':'')+(g.ex?'|'+g.ex+(g.ex=='ix'?'3':''):'')}   /* 601: indeks keshi — eski (tanasiz) shamlar qolmasin */
+/* 631: kompyuterda oddiy grafik (g.ch) + pastki paneldagi birja pozitsiyasi (chCx) — shamlar ham o'sha birja fyuchersidan
+   (avval «CC» grafigi MEXC'dan, pozitsiya chiziqlari Binance futures CCUSDT'dan — boshqa tanga, chiziqlar mos kelmasdi) */
+function chCxReq(g){if(!g||!g.ch||g.cx||g.view||g.ex)return null;var bc=chCx(g);if(!bc)return null;var m={binance:'bn',bybit:'by',okx:'okx',mexc:'mx',bitget:'bg'},e=m[BP.ex];if(!e)return null;
+ var it=null;try{it=cxItem(bc)}catch(_){}if(!it||(it.status!='ACTIVE'&&!(it.orders||[]).length))return null;return{mk:'fut',ex:e}}
+function chCxChk(){var g=LW.g;if(!g||!g.ch||g.pend||g.drag)return;var k=JSON.stringify(chCxReq(g));if(g.cxqK===undefined||g.cxqK===k)return;g.c=null;g.cEnd=0;g.src=null;try{termLoad()}catch(e){}}
+function cKey(g){var b=g.view||g.ch||(g.cx&&g.cx.sym.replace(/(USDT|USDC|FDUSD)$/,''))||(g.df&&g.df.sym),q=cxReq(g)||chCxReq(g);if(q)return'p:'+String(b).toUpperCase()+'|'+g.tf+'|cx2'+(q.mk?'|f':'')+(q.ex?'|'+q.ex:'');return(b?'p:'+String(b).toUpperCase():'s:'+g.sig)+'|'+g.tf+(g.mk=='fut'?'|f':'')+(g.ex?'|'+g.ex+(g.ex=='ix'?'3':''):'')}   /* 601: indeks keshi — eski (tanasiz) shamlar qolmasin */
 function cSave(g){if(!g.c||!g.c.length||g.rp)return;var k=cKey(g);clearTimeout(g.cST);g.cST=setTimeout(function(){idbPut(k,{c:g.c.slice(-1500),src:g.src||null,at:Date.now()})},800)}
 function termReq(g,before,since){var a={tf:g.tf};if(before){a.before=before;if(g.src)a.src=g.src}else if(since)a.since=since;
  if(g.mk=='fut')a.mk='fut';   /* 557: futures grafigi */
  if(g.lvOn){a.live=1;if(g.src)a.src=g.src}   /* 576: jonli — oxirgi shamlar, o'sha manbadan */
  if(g.ex&&(g.view||g.ch))a.ex=g.ex;   /* 564: tanlangan birja */
- var cq=cxReq(g);if(cq){if(cq.mk)a.mk='fut';if(cq.ex)a.ex=cq.ex}   /* 620 */
+ var cq=cxReq(g)||chCxReq(g);if(g.ch&&!g.cx)g.cxqK=JSON.stringify(chCxReq(g));if(cq){if(cq.mk)a.mk='fut';if(cq.ex)a.ex=cq.ex}   /* 620; 631 */
  if(g.view){a.sym=g.view;return api('dfcandles',a)}
  if(g.ch){a.sym=g.ch;return api('dfcandles',a)}   /* 404: watchlist'dan boshqa tanga — faqat ko'rish */
  if(g.cx){a.sym=g.cx.sym.replace(/(USDT|USDC|FDUSD)$/,'');return api('dfcandles',a)}if(g.df){a.sym=g.df.sym;return api('dfcandles',a)}a.sig=g.sig;return api('candles',a)}
@@ -4137,8 +4142,8 @@ function bpClick(e){var ga=e.target.closest('[data-ga]');if(ga){var gi=+ga.getAt
  var cn=e.target.closest('[data-cn]');if(cn){var sp=cn.getAttribute('data-cm')=='spot';api('cextrade',{ex:BP.ex,op:sp?'spot_cancel':'fut_cancel',a:{sym:cn.getAttribute('data-cs'),id:cn.getAttribute('data-cn'),algo:cn.getAttribute('data-ca')=='1'}}).then(function(r){toast((r.ok?PI.ok:PI.err)+' '+esc(r.ok?bt('ok'):bt('err')+': '+(r.msg||r.err||'')));setTimeout(bpLoad,600)}).catch(function(){toast('Error')});return}
  var r=e.target.closest('tr[data-sym]');if(r&&!e.target.closest('button')){var s=wlBase(r.getAttribute('data-sym'));if(r.getAttribute('data-gid'))BP.gsel=+r.getAttribute('data-gid');if(s)wlGo(s);setTimeout(function(){try{lwLines(true)}catch(e2){}},80)}}
 function bpLoad(fresh){clearTimeout(BP.tm);if(!bpOn()||!BP.open||!BP.ex||BP.ex=='dipfunded')return;if(BP.ex=='paper'){var gw=saWs();var lw=function(){try{if(LW.g&&LW.g.ch&&!LW.g.pend&&!LW.drag)lwLines(true)}catch(e){}};if(gw)api('open',{ws:gw.id}).then(function(d){if(saWs()===gw){BP.gp=d.items||[];bpDraw();lw()}}).catch(function(){});else api('paper',{op:'state'}).then(function(d){BP.pp=d;bpDraw();lw()}).catch(function(){});BP.tm=setTimeout(function(){if(!document.hidden)bpLoad();else BP.tm=setTimeout(bpLoad,10000)},10000);return}var ex=BP.ex,acc=cexAcc(ex)||{},tr=acc.trade||{};
- api('cex',{fresh:!!fresh}).then(function(d){S.cex={acc:d.acc||[],at:Date.now()};BP.acc=cexAcc(ex);bpDraw();try{if(LW.g&&LW.g.ch&&!LW.g.pend)lwLines(true)}catch(e){}}).catch(function(){});
- var Q=[];if(tr.fut!==false)Q.push(api('cextrade',{ex:ex,op:'fut_open',a:{}}).then(function(r){if(r.ok){S.cxo=S.cxo||{};S.cxo[ex]=(r.r||[]).slice();try{if(LW.g&&LW.g.ch)lwLines(true)}catch(e){}}return(r.ok&&r.r||[]).map(function(x){x.mk='fut';return x})}).catch(function(){return[]}));
+ api('cex',{fresh:!!fresh}).then(function(d){S.cex={acc:d.acc||[],at:Date.now()};BP.acc=cexAcc(ex);bpDraw();try{if(LW.g&&LW.g.ch&&!LW.g.pend)lwLines(true)}catch(e){}chCxChk()}).catch(function(){});
+ var Q=[];if(tr.fut!==false)Q.push(api('cextrade',{ex:ex,op:'fut_open',a:{}}).then(function(r){if(r.ok){S.cxo=S.cxo||{};S.cxo[ex]=(r.r||[]).slice();try{if(LW.g&&LW.g.ch)lwLines(true)}catch(e){}chCxChk()}return(r.ok&&r.r||[]).map(function(x){x.mk='fut';return x})}).catch(function(){return[]}));
  if(tr.spot!==false)Q.push(api('cextrade',{ex:ex,op:'spot_open',a:{}}).then(function(r){return(r.ok&&r.r||[]).map(function(x){x.mk='spot';return x})}).catch(function(){return[]}));
  Promise.all(Q).then(function(L2){BP.ord=[].concat.apply([],L2);bpDraw()});if(BP.tab=='his')bpHist();
  BP.tm=setTimeout(function(){if(!document.hidden)bpLoad();else BP.tm=setTimeout(bpLoad,15000)},15000)}
