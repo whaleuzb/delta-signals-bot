@@ -1783,9 +1783,12 @@ function idbPut(k,v){idb().then(function(d){try{d.transaction('c','readwrite').o
 function cxReq(g){if(!g||!g.cx||g.view||g.ch)return null;var m={binance:'bn',bybit:'by',okx:'okx',mexc:'mx',bitget:'bg'};return{mk:g.cx.mkt=='fut'?'fut':'',ex:m[g.cx.ex]||''}}
 /* 631: kompyuterda oddiy grafik (g.ch) + pastki paneldagi birja pozitsiyasi (chCx) — shamlar ham o'sha birja fyuchersidan
    (avval «CC» grafigi MEXC'dan, pozitsiya chiziqlari Binance futures CCUSDT'dan — boshqa tanga, chiziqlar mos kelmasdi) */
-function chCxReq(g){if(!g||!g.ch||g.cx||g.view||g.ex)return null;var bc=chCx(g);if(!bc)return null;var m={binance:'bn',bybit:'by',okx:'okx',mexc:'mx',bitget:'bg'},e=m[BP.ex];if(!e)return null;
+function chCxReq(g){if(!g||!g.ch||g.cx||g.view||g.ex||g.cxNo)return null;var bc=chCx(g);if(!bc)return null;var m={binance:'bn',bybit:'by',okx:'okx',mexc:'mx',bitget:'bg'},e=m[BP.ex];if(!e)return null;
  var it=null;try{it=cxItem(bc)}catch(_){}if(!it||(it.status!='ACTIVE'&&!(it.orders||[]).length))return null;return{mk:'fut',ex:e}}
-function chCxChk(){var g=LW.g;if(!g||!g.ch||g.pend||g.drag)return;var k=JSON.stringify(chCxReq(g));if(g.cxqK===undefined||g.cxqK===k)return;g.c=null;g.cEnd=0;g.src=null;try{termLoad()}catch(e){}}
+function chCxChk(){var g=S.page;if(!g||g.id!='term'||!g.ch||g.pend||g.drag||g.cxBusy)return;var k=JSON.stringify(chCxReq(g));if(g.cxqK===undefined||g.cxqK===k)return;
+ /* 632: eski shamlar o'chirilmaydi — yangi manbadan to'liq yuklanib kelgandagina almashadi; bo'sh/xato bo'lsa avvalgi manbada qoladi */
+ var tf=g.tf;g.cxBusy=1;termReq(g,0,0).then(function(d){g.cxBusy=0;if(S.page!==g||g.tf!==tf)return;var c=d.c||[];
+  if(!c.length){g.cxNo=1;g.cxqK=JSON.stringify(null);return}g.c=c;g.src=d.src||null;g.ctf=tf;g.cEnd=0;if(g.c.length)g.chi.price=+g.c[g.c.length-1][4];cSave(g);termRender()}).catch(function(){g.cxBusy=0;g.cxNo=1;g.cxqK=JSON.stringify(null)})}
 function cKey(g){var b=g.view||g.ch||(g.cx&&g.cx.sym.replace(/(USDT|USDC|FDUSD)$/,''))||(g.df&&g.df.sym),q=cxReq(g)||chCxReq(g);if(q)return'p:'+String(b).toUpperCase()+'|'+g.tf+'|cx2'+(q.mk?'|f':'')+(q.ex?'|'+q.ex:'');return(b?'p:'+String(b).toUpperCase():'s:'+g.sig)+'|'+g.tf+(g.mk=='fut'?'|f':'')+(g.ex?'|'+g.ex+(g.ex=='ix'?'3':''):'')}   /* 601: indeks keshi — eski (tanasiz) shamlar qolmasin */
 function cSave(g){if(!g.c||!g.c.length||g.rp)return;var k=cKey(g);clearTimeout(g.cST);g.cST=setTimeout(function(){idbPut(k,{c:g.c.slice(-1500),src:g.src||null,at:Date.now()})},800)}
 function termReq(g,before,since){var a={tf:g.tf};if(before){a.before=before;if(g.src)a.src=g.src}else if(since)a.since=since;
@@ -1802,9 +1805,14 @@ function termLoad(){var g=S.page;if(!g||g.id!='term')return;var tf=g.tf;alLoad(g
  if(!g.c&&g.cTried!==tf){g.cTried=tf;var ck=cKey(g);idbGet(ck).then(function(v){if(S.page===g&&g.tf===tf&&!g.c&&v&&v.c&&v.c.length&&Date.now()-v.at<7*86400000){g.c=v.c;g.src=v.src;g.ctf=tf;g.cEnd=0;termRender()}if(S.page===g&&g.tf===tf)termLoad()});return}
  var since=g.c&&g.ctf===tf&&g.c.length?g.c[g.c.length-1][0]:0;
  termReq(g,0,since).then(function(d){if(S.page!==g||g.tf!==tf)return;
-  if(d.inc){if((d.src||null)!==(g.src||null)||!g.c||!g.c.length){g.c=null;g.cTried=tf;termLoad();return}var lo=(d.c[0]||[since])[0],lb=g.c[g.c.length-1],nc=(d.c||[]).slice();if(g.lvOk&&Date.now()-g.lvOk<6000&&lb)nc=nc.map(function(x){return x[0]===lb[0]?lb:x});   /* 576: jonli yangilangan oxirgi sham keshdagi eskisi bilan almashtirilmasin */
+  g.cErr=0;if(d.inc){if(!g.c||!g.c.length){g.c=null;g.cTried=tf;termLoad();return}if((d.src||null)!==(g.src||null)){termFull(g,tf);return}   /* 632: manba almashdi — eski shamlar yangisi kelguncha turadi */var lo=(d.c[0]||[since])[0],lb=g.c[g.c.length-1],nc=(d.c||[]).slice();if(g.lvOk&&Date.now()-g.lvOk<6000&&lb)nc=nc.map(function(x){return x[0]===lb[0]?lb:x});   /* 576: jonli yangilangan oxirgi sham keshdagi eskisi bilan almashtirilmasin */
   g.c=g.c.filter(function(x){return x[0]<lo}).concat(nc);if(g.ch&&g.c.length&&!g.view)g.chi.price=+g.c[g.c.length-1][4];if(!g.cx&&!g.df)g.adds=d.adds||g.adds||[];cSave(g);termRender();return}
-  g.c=termMerge(g,d.c||[],d.src);if(g.ch&&g.c.length&&!g.view)g.chi.price=+g.c[g.c.length-1][4];g.src=d.src||null;g.ctf=tf;if(!g.cx&&!g.df)g.adds=d.adds||[];cSave(g);termRender()}).catch(function(){})}
+  if(!(d.c||[]).length){   /* 632: bo'sh javob — mavjud shamlar saqlanadi, 3 martagacha qayta urinish; birja fyuchersi (chCx) bo'sh bo'lsa — oddiy manbaga */
+   g.cEmp=(g.cEmp||0)+1;if(g.cEmp<=3){setTimeout(function(){if(S.page===g&&g.tf===tf)termLoad()},1200*g.cEmp);return}
+   if(chCxReq(g)){g.cxNo=1;g.cEmp=0;g.c=null;g.cTried=tf;termLoad();return}if(g.c&&g.c.length)return}else g.cEmp=0;
+  g.c=termMerge(g,d.c||[],d.src);if(g.ch&&g.c.length&&!g.view)g.chi.price=+g.c[g.c.length-1][4];g.src=d.src||null;g.ctf=tf;if(!g.cx&&!g.df)g.adds=d.adds||[];cSave(g);termRender()}).catch(function(){g.cErr=(g.cErr||0)+1;if(g.cErr<=3)setTimeout(function(){if(S.page===g&&g.tf===tf)termLoad()},1500*g.cErr)})}
+function termFull(g,tf){if(g.cFull)return;g.cFull=1;termReq(g,0,0).then(function(d){g.cFull=0;if(S.page!==g||g.tf!==tf)return;var c=d.c||[];if(!c.length)return;
+ g.c=c;g.src=d.src||null;g.ctf=tf;g.cEnd=0;if(g.ch&&!g.view)g.chi.price=+c[c.length-1][4];if(!g.cx&&!g.df)g.adds=d.adds||g.adds||[];cSave(g);termRender()}).catch(function(){g.cFull=0})}
 /* 397: chap chetga yaqinlashganda — eski shamlar (TradingView kabi cheksiz tarix; 20 000 tagacha) */
 function termHist(g){if(!g||g.cMore||g.cEnd||!g.c||!g.c.length||g.c.length>=20000)return;g.cMore=1;var tf=g.tf,b=g.c[0][0];
  termReq(g,b).then(function(d){g.cMore=0;if(S.page!==g||g.tf!==tf||!g.c||!g.c.length||g.c[0][0]!==b)return;
