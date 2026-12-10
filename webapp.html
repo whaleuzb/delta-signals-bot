@@ -1362,7 +1362,11 @@ function tvView(v,w){var a=w.acc,ex=w.ex,DF=ex=='dipfunded',T;if(!a){if(DF)dfxLo
  /* pastki yorliqlar */
  var P=DF?((S.dfs||{}).positions||[]):(a.pos||[]),O=tvOrders(),A=DF?[]:(a.assets||[]).filter(function(x){return['USDT','USDC','FDUSD'].indexOf(x.a)<0});
  var tb=function(k,l){return'<a onclick="tvSet(\'tab\',\''+k+'\')" style="padding:10px 2px;margin-right:14px;font-weight:800;font-size:13px;white-space:nowrap;'+(T.tab==k?'color:var(--ink);border-bottom:2px solid #f0b90b':'color:var(--mut)')+'">'+esc(l)+'</a>'};
- h+='<div class="rise" style="display:flex;margin:18px 2px 10px;border-bottom:1px solid rgba(255,255,255,.08)">'+tb('orders',t('tv_orders')+' ('+O.length+')')+tb('pos',t('tv_pos')+' ('+P.length+')')+(DF?'':tb('hold',t('tv_hold')+' ('+A.length+')'))+'</div>';
+ /* 648: yorliqlar bozorga qarab — Spot: ochiq orderlar + aktivlar; Futures: pozitsiyalar + ochiq orderlar (spotda futures pozitsiyasi ko'rinmaydi);
+    bozor almashganda o'sha bozorning asosiy yorlig'i (Futures — pozitsiyalar) */
+ var TBS=DF?['pos','orders']:fut?['pos','orders']:['orders','hold'],tk=(DF?'df':fut?'fut':'spot');if(T.tabK!==tk||TBS.indexOf(T.tab)<0){T.tabK=tk;T.tab=TBS[0]}
+ var TBL={orders:t('tv_orders')+' ('+O.length+')',pos:t('tv_pos')+' ('+P.length+')',hold:t('tv_hold')+' ('+A.length+')'};
+ h+='<div class="rise" style="display:flex;margin:18px 2px 10px;border-bottom:1px solid rgba(255,255,255,.08)">'+TBS.map(function(k){return tb(k,TBL[k])}).join('')+'</div>';
  if(T.tab=='pos')h+=P.length?P.map(function(p){return DF?dfPosCard(p):cxPosCard(ex,p,tr)}).join(''):'<div class="empty glass rise">'+ic('orbit',40)+'<div>'+esc(t('cx_no_pos'))+'</div></div>';
  else if(T.tab=='hold')h+=A.length?A.map(function(x){return'<div class="row glass rise" onclick="tvSellAsset(\''+esc(x.a)+'\','+x.q+')">'+coinIc(x.a,28)+'<div class="rm"><div class="rn">'+esc(x.a)+'</div><div class="rs">'+(+x.q.toPrecision(8))+'</div></div><div class="rv">'+(x.usd!=null?'$'+mn(x.usd):'—')+(tr.spot?'<small style="color:#f6465d">Sell ›</small>':'')+'</div></div>'}).join(''):'<div class="empty glass rise">'+esc(t('cx_empty'))+'</div>';
  else h+=O.length?O.map(function(o){return'<div class="sig glass rise" style="padding:12px 14px"><div style="display:flex;align-items:center;gap:9px">'+coinIc(o.sym,26)

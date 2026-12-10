@@ -78,6 +78,14 @@ const TG = () => { window.Telegram = {WebApp: {initData: 'user=%7B%22id%22%3A5%7
     await p.evaluate(() => { var o = wlAll(); o.L[o.n] = ['USDTD@ix', 'BTC']; wlPut(o); lwFs && LW.fs && lwFs(false); S.page = null; wlPage() });
     await p.waitForTimeout(400); await p.evaluate(() => wpGo('USDTD@ix')); await p.waitForTimeout(2000);
     check('Watchlist → USDT.D: indeks sifatida ochiladi (ex=ix)', await p.evaluate(() => S.page && S.page.view == 'USDTD' && S.page.ex == 'ix'));
+    // 648: savdo sahifasi — Spot: orderlar+aktivlar (futures pozitsiyasi yo'q); Futures: pozitsiyalar birinchi
+    const tvr = await p.evaluate(() => { var out = {}; var w = {ex: 'binance', type: 'cex', acc: {ex: 'binance', pos: [{sym: 'CCUSDT', side: 'long', qty: 5683, entry: 0.07182, mark: 0.069, upnl: -16, lev: 20}], assets: [], trade: {spot: 1, fut: 1}}};
+      var cur0 = window.cur; window.cur = () => w; S.tv = {ex: 'binance', sym: 'BTCUSDT', mkt: 'spot', side: 'buy', type: 'limit', tab: 'pos', price: '', amt: '', total: ''};
+      ['spot', 'fut'].forEach(function (m) { S.tv.mkt = m; var d = document.createElement('div'); tvView(d, w);
+        out[m] = [...d.querySelectorAll('a')].filter(a => (a.getAttribute('onclick') || '').indexOf("tvSet('tab'") == 0).map(a => a.textContent.replace(/ \(.*/, '')).join('|') + '/' + S.tv.tab });
+      window.cur = cur0; S.tv = null; return out });
+    check('savdo: Spot — futures pozitsiyasi ko\'rinmaydi', tvr.spot == 'Ochiq orderlar|Aktivlar/orders');
+    check('savdo: Futures — pozitsiyalar birinchi ochiladi', tvr.fut == 'Pozitsiyalar|Ochiq orderlar/pos');
     check('mobil: amallar davomida JS xatosi yo\'q', errs.length == 0);
     if (errs.length) console.log('   ', errs.slice(0, 3).join(' | '));
     await ctx.close();
