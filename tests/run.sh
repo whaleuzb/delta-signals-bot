@@ -17,6 +17,8 @@ print('ok' if not e else 'XATO'); sys.exit(e)
 " || fail=1
 echo "== 2. JS sintaksis (webapp.html, desk.html)"
 python3 tests/jscheck.py webapp.html desk.html || fail=1
+echo "== 2b. Boshqa platformalar nomi (foydalanuvchiga ko'rinadigan matnlarda yo'q)"
+python3 tests/brand_check.py || fail=1
 echo "== 3. Backend: Binance oqimi va bildirishnomalar"
 python3 tests/test_backend.py || fail=1
 echo "== 4. Ilova (brauzer): grafik, manba, kuzatuv ro'yxati, pozitsiya chiziqlari, kompyuter versiyasi"
