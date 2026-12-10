@@ -419,6 +419,14 @@ html.tcol .top,html.tcol .nav,html.tcol #page .ghd .bk{display:none!important}ht
 html.dwide #lwwl{position:relative;width:260px;flex:none;box-shadow:none;background:#0d0e0b}
 html.dwide #page #lwtb,html.dwide #page #tbox,html.dwide #page .thint,html.dwide #page .lwat{display:none}
 .ghd{display:flex;align-items:center;gap:12px;margin:8px 0 14px}
+/* 626: qo'llanma */
+.gdc{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -14px 12px;padding:0 14px}.gdc::-webkit-scrollbar{display:none}
+.gdc span{flex:none;font-size:12px;font-weight:700;padding:7px 12px;border-radius:20px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);white-space:nowrap;cursor:pointer}
+.gds{border-radius:22px;padding:14px 14px 6px;margin-bottom:12px}
+.gdh{display:flex;align-items:center;gap:10px;margin-bottom:10px}.gdh b{width:26px;height:26px;border-radius:50%;background:var(--g);color:#0b0c0a;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:900;flex:none}.gdh h3{font-size:16px;font-weight:800;margin:0}
+.gdi{display:flex;justify-content:center;margin:2px 0 12px}.gdi img{width:min(62%,250px);border-radius:22px;border:1px solid rgba(255,255,255,.12);box-shadow:0 10px 30px rgba(0,0,0,.5);display:block}
+.gds ol{padding-left:20px;font-size:13.5px;line-height:1.5}.gds li{margin-bottom:8px}
+.gdcard{position:relative}.gdx{position:absolute;right:12px;top:10px;font-size:13px;opacity:.55;padding:4px 6px;cursor:pointer;z-index:2}
 .ghd .av{width:54px;height:54px;border-radius:18px;font-size:20px}
 .ghd h2{font-size:19px;font-weight:800;letter-spacing:-.02em;line-height:1.15}
 .bk{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;cursor:pointer;flex:none}
@@ -1054,6 +1062,7 @@ function render(){var ae=document.activeElement;if(ae&&ae.id&&ae.id.indexOf('tv_
  if(S.tab=='wallet')walletView(v);else if(S.tab=='top')topView(v);else if(S.tab=='dip')dipView(v);else if(S.tab=='tour')tourView(v);else if(S.tab=='profile')profile(v,w);
  else if(!w)noWs(v);else if(w.type=='cex'){if(S.tab=='signals')tvView(v,w);else if(w.ex=='dipfunded')dfHome(v);else cxHome(v,w)}else if(S.tab=='signals')signals(v,w);else home(v,w);
  if(S.tab=='home'&&bfOn()&&!v.querySelector('.bfb')){var hh=v.querySelector('h3');if(hh)hh.insertAdjacentHTML('afterend',bfBan());else v.insertAdjacentHTML('afterbegin',bfBan())}   /* 553 */
+ if(S.tab=='home'&&!S.pub&&!MCF&&!dw()&&!gdSeen()&&!v.querySelector('.gdcard')){var c0=v.querySelector('.card');if(c0)c0.insertAdjacentHTML('beforebegin',gdCard())}   /* 626 */
  var k=0;v.querySelectorAll('.rise').forEach(function(e){e.style.animationDelay=(k++*60)+'ms'});
  if(S.anim){setTimeout(countUp,80)}
  v.insertAdjacentHTML('beforeend','<div class="endsp"></div>');
@@ -4233,7 +4242,7 @@ function lwMDraw(){LW.mdr=LW.mdr?0:1;document.documentElement.classList.toggle('
 function lwMMore(el){var g=LW.g;if(!g)return;var it=function(ic,n,f,on){return'<div class="fi'+(on?' on':'')+'" onclick="flyClose();'+f+'">'+ic+'<span>'+esc(n)+'</span></div>'},L=gxL();
  flyOpen(el,it(CTI[ctS().t],stl('ct'),'ctMenu()')+it(ALI,'Alert','drTool(\'al\')',g.tool=='al')+(sgWs().length?it(PI.mega,gaT('sig'),'sgChart()'):'')+it(IDI,idT(0),'idMenu(document.querySelector(\'#lwfsm .fmr\'))',idMode()!='off')
   +it('<b style="width:17px;text-align:center">☰</b>','Watchlist','wlTog()',LW.wl)+it(RPI.rp,'Replay','rpTog()',!!g.rp)+it(RPI.mc,stl('mc'),'mcOpen()')+it(MTI.set,stl('cs'),'chSet()')
-  +(g.sig?it('<b style="width:17px;text-align:center">'+PI.clip+'</b>',stl('sa'),'sigAttach()'):'')+it(FSI.dl,stl('dl'),'lwShot(\'dl\')')+it(FSI.sh,stl('shr'),'lwShot(\'share\')')
+  +(g.sig?it('<b style="width:17px;text-align:center">'+PI.clip+'</b>',stl('sa'),'sigAttach()'):'')+it(FSI.dl,stl('dl'),'lwShot(\'dl\')')+it(FSI.sh,stl('shr'),'lwShot(\'share\')')+it(ic('book',17),gdT().t,'lwFs(false);guideOpen(\'full\')')
   +it('<b style="width:17px;text-align:center;font-size:10px;letter-spacing:.04em">PRO</b>','Pro','proWall(\'pro\')')+it(FSI.out,['Yopish','Закрыть','Close'][L],'lwFs(false)'),false)}
 /* 455: qobiqqa (tab nomi) — joriy tanga, narx, 24s % */
 function deskPost(){if(!EMB||!DESK||!LW.g)return;var g=LW.g,i=termItem()||{},vs=g.view,sym=vs||wlBase(i.symbol),P=LW.wlp&&LW.wlp[sym],px=vs?(P?P[0]:null):(i.price!=null?i.price:P?P[0]:null);var k=sym+'|'+px;if(k===LW.dpk)return;LW.dpk=k;try{parent.postMessage({tc:'sym',sym:sym,px:px,ch:P?P[1]:null},location.origin)}catch(e){}}
@@ -4638,6 +4647,7 @@ function profile(v,w){var u=(tg&&tg.initDataUnsafe&&tg.initDataUnsafe.user)||{};
  var av=u.photo_url?'<img src="'+esc(u.photo_url)+'" style="width:100%;height:100%;object-fit:cover;border-radius:inherit">':'<span style="font-size:26px;font-weight:800">'+esc(nm.charAt(0).toUpperCase())+'</span>';
  var h='<div class="rise" style="text-align:center;margin:26px 0 18px"><div class="logo glass" style="margin:0 auto 12px;width:84px;height:84px;border-radius:50%;color:var(--ink)">'+av+'</div>'
   +'<div style="font-size:18px;font-weight:800;letter-spacing:-.02em">'+esc(nm)+'</div>'+(u.username?'<div class="m" style="font-size:12px;margin-top:2px">@'+esc(u.username)+'</div>':'')+(DESK?'<button class="btn glass" style="margin-top:10px;padding:6px 14px;font-size:12px" onclick="deskOut()">⎋ '+esc(S.lang=='ru'?'Выйти':S.lang=='en'?'Sign out':'Chiqish')+'</button>':'<button class="btn glass" style="margin-top:10px;padding:6px 14px;font-size:12px" onclick="deskGet2()">'+PI.pc+' '+esc(S.lang=='ru'?'Приложение для компьютера':S.lang=='en'?'Desktop app':'Kompyuter uchun ilova')+'</button>')
+  +'<div><button class="btn glass" style="margin-top:8px;padding:6px 14px;font-size:12px;width:auto;display:inline-flex;align-items:center;gap:6px" onclick="guideOpen()">'+ic('book',14)+' '+esc(gdT().t)+'</button></div>'
   +(hsShow()?'<div><button class="btn p" style="margin-top:8px;padding:8px 16px;font-size:13px;width:auto;display:inline-flex;align-items:center;gap:6px" onclick="hsAdd()">'+ic('plus',14)+' '+esc(hsTg()?hsTx('btn'):hsTx('inst'))+'</button></div>':'')+'</div>';
  h+='<h3 class="rise" style="font-size:15px">'+esc(t('journals'))+'</h3>';
  h+=S.ws.map(function(x){var on=x.id==S.cur;return'<div class="card glass rise'+(on?' acc':'')+'" style="min-height:0;display:flex;align-items:center;gap:12px" onclick="pickWs('+x.id+')">'
@@ -5223,6 +5233,60 @@ function earnGo(id){var x=(S.etask.tasks||[]).filter(function(y){return y.id==id
 function earnCheck(id,order,phone,buid){toast(esc(t('wait')));api('act',{action:'diptask',args:{id:id,order:order||'',phone:phone||'',buid:buid||''}}).then(function(r){if(r.pending){toast(esc(t('slow')));return}
  var m=String(r.msg||'');if(!r.ok&&m.indexOf('DWNEED:')==0){dwSheet(id,m.slice(7));return}if(!r.ok&&m.indexOf('BNNEED:')==0){bnSheet(id,m.slice(7));return}if(r.ok)sheetClose();
  toast(esc(noEmoji(String(r.msg||'').replace(/<[^>]+>/g,''))));haptic(r.ok?'success':'error');if(r.ok){S.etask=null;S.dtop=null;S.ref=null;render()}}).catch(function(){toast('Error')})}
+
+/* 626: ilovadan foydalanish qo'llanmasi (telefon) — bo'limlar: rasm (/l/gd_<k>.webp) + qadamlar; profil, grafik ⋯ menyusi, bosh sahifa kartasi, startapp=guide */
+var GD={uz:{t:"Qo'llanma",s:"Telefonda ilovadan foydalanish — qisqa va rasmlar bilan",card:["Ilovadan foydalanish qo'llanmasi","Grafik, chizmalar, Long/Short, birja va DIP — rasmlar bilan"],open:"Ochish",
+ S:[["home","Asosiy ekran",["Pastki menyu: Bosh — jurnalingiz va ochiq signallar, Birja — ulangan birjalar, Dip Funded va simulyator, Signallar, DIP, Top va Profil.","Tepada chapda — jurnal yoki birjani tanlash, ko'z — summalarni yashirish, «Bot» — botga qaytish.","«+ Yangi signal» — signal yaratish: juftlik, kirish, TP va SL."]],
+ ["chart","Grafikni ochish",["Tangani watchlist yoki qidiruvdan oching — sarlavhada nomi va joriy narx.","«1h ▾» — taymfreym, shamlar belgisi — grafik turi, ƒx — indikatorlar, qo'ng'iroqcha — narx alerti, chiroq — g'oyalar.","Grafik pastidagi ⛶ tugmasi — to'liq ekran."]],
+ ["full","To'liq ekran grafik",["Bir barmoq bilan suring — vaqt bo'yicha siljiydi; ikki barmoq bilan — kattalashtirish.","O'ngdagi narx shkalasini yuqori-pastga torting — vertikal masshtab; ikki marta bosish — asl holiga.","Pastda tanga nomi — boshqa tangani qidirish, «1H» — taymfreym; ✏️, ƒx va ⋯ — asboblar."]],
+ ["draw","Chizmalar",["✏️ tugmasini bosing — chapda asboblar paneli chiqadi: chiziq, gorizontal daraja, Fibonachchi, Long/Short, matn va boshqalar.","Asbobni tanlab, grafikka bosing (chiziq uchun — ikki nuqta).","Chizmani bosib tanlang: tepada panel — sozlamalar, qulflash, nusxa olish va o'chirish. Oq kvadratlarni barmoq bilan surib o'zgartiring."]],
+ ["long","Long / Short asbobi",["Chizmalar panelidan Long yoki Short asbobini tanlab, kirish narxiga bosing.","Oq kvadratlarni surib TP, SL va kirishni o'zgartiring — TP va SL kirishning o'z tomonida qoladi.","Yashil — foyda zonasi, qizil — zarar zonasi; foizlar ramkalarda. Sozlamada hisob summasi va risk — natija $ da ham ko'rinadi."]],
+ ["ind","Indikatorlar",["ƒx tugmasi — indikatorlar oynasi: qidiruv, Sevimlilar, Grafikda (yoqilganlar) va Shablonlar.","Nomni bosing — grafikka qo'shiladi; yulduzcha — sevimlilarga.","Grafikda indikator nomi yonida: ko'z — yashirish, ⚙️ — sozlamalar, ✕ — olib tashlash."]],
+ ["more","⋯ menyu",["Grafik turi — oddiy shamlar, Heikin Ashi, Footprint va boshqalar.","Alert, G'oyalar, Watchlist, Replay (tarixni qayta o'ynatish), Ko'p grafik (2–9 ta yonma-yon).","Grafik sozlamalari, rasmni yuklab olish va ulashish."]],
+ ["search","Qidiruv",["Tanga nomini yozing: BTC, PEPE, XAU, EURUSD…","Bo'limlar: Hammasi, Spot, Futures, Aksiyalar, Forex. Har birja alohida qator — logotipi bilan; «.P» — fyuchers.","Qatorni bosing — grafik ochiladi; «+» — watchlist'ga qo'shish."]],
+ ["wl","Watchlist",["Grafikda ⋯ → Watchlist yoki yon panel — saqlangan juftliklar narxi va kunlik foizi bilan.","Qatorni bosing — grafik ochiladi.","Qalam — tartibni o'zgartirish va o'chirish, lupa — yangi juftlik qo'shish."]],
+ ["trade","Birja va savdo",["Birja bo'limida API kalitni ulang (Binance, Bybit, OKX, Bitget, MEXC…). Binance'da kalitga ilovada ko'rsatilgan IP manzillarni qo'shing.","Pozitsiya sahifasida «+ TP», «+ SL», «+ Limit» — chiziq grafikda paydo bo'ladi; chiziqni surib narxni o'zgartiring.","× ni ikki marta bosish — buyurtmani bekor qilish; «Yopish» — pozitsiyani yopish."]],
+ ["earn","DIP va Earn",["DIP — do'st taklif qilish va vazifalar uchun beriladigan token; 1000 DIP dan chiqarish mumkin.","Earn — vazifalar: kanalga obuna, Binance Uzbekistan va boshqalar.","Video uchun $ — Instagram yoki TikTok'da ilova haqida video: 10K ko'rish → $10 … 1M → $1 000."]],
+ ["profile","Profil",["Jurnallaringiz, do'st taklif qilish va ilova tili.","«Bosh ekranga qo'shish» — ilova telefon ekranida alohida belgi bilan ochiladi.","Kompyuterda — «Kompyuter uchun ilova» yoki tradecontroller.app/web."]]]},
+ ru:{t:'Руководство',s:'Как пользоваться приложением на телефоне — коротко и с картинками',card:['Руководство по приложению','График, рисование, Long/Short, биржа и DIP — с картинками'],open:'Открыть',
+ S:[["home","Главный экран",["Нижнее меню: Главная — журнал и открытые сигналы, Биржа — подключённые биржи, Dip Funded и симулятор, Сигналы, DIP, Топ и Профиль.","Слева вверху — выбор журнала или биржи, глаз — скрыть суммы, «Бот» — вернуться в бота.","«+ Новый сигнал» — создать сигнал: пара, вход, TP и SL."]],
+ ["chart","Открыть график",["Откройте монету из вотчлиста или поиска — в заголовке название и цена.","«1h ▾» — таймфрейм, свечи — тип графика, ƒx — индикаторы, колокольчик — алерт, лампочка — идеи.","Кнопка ⛶ внизу графика — на весь экран."]],
+ ["full","График на весь экран",["Ведите одним пальцем — сдвиг по времени; двумя — масштаб.","Тяните шкалу цен справа вверх-вниз — вертикальный масштаб; двойное касание — сброс.","Внизу название монеты — поиск другой, «1H» — таймфрейм; ✏️, ƒx и ⋯ — инструменты."]],
+ ["draw","Рисование",["Нажмите ✏️ — слева панель инструментов: линия, горизонтальный уровень, Фибоначчи, Long/Short, текст и др.","Выберите инструмент и коснитесь графика (для линии — две точки).","Коснитесь рисунка, чтобы выделить: сверху панель — настройки, замок, копия, удалить. Белые квадраты тяните пальцем."]],
+ ["long","Инструмент Long / Short",["Выберите Long или Short на панели рисования и коснитесь цены входа.","Тяните белые квадраты, чтобы менять TP, SL и вход — TP и SL остаются по свою сторону от входа.","Зелёный — зона прибыли, красный — убытка; проценты в рамках. В настройках — сумма счёта и риск, результат и в $."]],
+ ["ind","Индикаторы",["ƒx — окно индикаторов: поиск, Избранное, На графике и Шаблоны.","Нажмите название — индикатор добавится; звёздочка — в избранное.","Рядом с названием на графике: глаз — скрыть, ⚙️ — настройки, ✕ — удалить."]],
+ ["more","Меню ⋯",["Тип графика — свечи, Heikin Ashi, Footprint и др.","Алерт, Идеи, Вотчлист, Replay (воспроизведение истории), Мультиграфик (2–9 рядом).","Настройки графика, скачать картинку и поделиться."]],
+ ["search","Поиск",["Введите название: BTC, PEPE, XAU, EURUSD…","Разделы: Все, Спот, Фьючерсы, Акции, Forex. Каждая биржа — отдельная строка с логотипом; «.P» — фьючерс.","Нажмите строку — откроется график; «+» — добавить в вотчлист."]],
+ ["wl","Вотчлист",["На графике ⋯ → Вотчлист или боковая панель — пары с ценой и изменением за сутки.","Нажмите строку — откроется график.","Карандаш — порядок и удаление, лупа — добавить пару."]],
+ ["trade","Биржа и торговля",["В разделе Биржа подключите API-ключ (Binance, Bybit, OKX, Bitget, MEXC…). Для Binance добавьте в ключ IP-адреса из приложения.","На странице позиции «+ TP», «+ SL», «+ Limit» — линия появится на графике; тяните её, чтобы менять цену.","Двойное нажатие × — отменить ордер; «Закрыть» — закрыть позицию."]],
+ ["earn","DIP и Earn",["DIP — токены за приглашения и задания; вывод от 1000 DIP.","Earn — задания: подписка на канал, Binance Uzbekistan и др.","$ за видео — ролик о приложении в Instagram или TikTok: 10K просмотров → $10 … 1M → $1 000."]],
+ ["profile","Профиль",["Ваши журналы, приглашение друзей и язык приложения.","«Добавить на главный экран» — приложение откроется со своего значка.","На компьютере — «Приложение для компьютера» или tradecontroller.app/web."]]]},
+ en:{t:'Guide',s:'How to use the app on your phone — short, with pictures',card:['App guide','Chart, drawings, Long/Short, exchange and DIP — with pictures'],open:'Open',
+ S:[["home","Home screen",["Bottom menu: Home — your journal and open signals, Exchange — connected exchanges, Dip Funded and simulator, Signals, DIP, Top and Profile.","Top left — choose a journal or exchange, eye — hide amounts, «Bot» — back to the bot.","«+ New signal» — create a signal: pair, entry, TP and SL."]],
+ ["chart","Open a chart",["Open a coin from the watchlist or search — the header shows its name and price.","«1h ▾» — timeframe, candles — chart type, ƒx — indicators, bell — price alert, bulb — ideas.","The ⛶ button under the chart — full screen."]],
+ ["full","Full-screen chart",["Drag with one finger to scroll time; pinch with two to zoom.","Drag the price scale on the right up or down for vertical scale; double-tap to reset.","Bottom: coin name — search another, «1H» — timeframe; ✏️, ƒx and ⋯ — tools."]],
+ ["draw","Drawings",["Tap ✏️ — the tool panel appears on the left: line, horizontal level, Fibonacci, Long/Short, text and more.","Pick a tool and tap the chart (two points for a line).","Tap a drawing to select it: the top bar has settings, lock, copy and delete. Drag the white squares with your finger."]],
+ ["long","Long / Short tool",["Pick Long or Short in the drawing panel and tap the entry price.","Drag the white squares to change TP, SL and entry — TP and SL stay on their side of the entry.","Green is the profit zone, red the loss zone; percentages in the boxes. Set account size and risk in settings to see $ too."]],
+ ["ind","Indicators",["ƒx opens indicators: search, Favorites, On chart and Templates.","Tap a name to add it; the star adds it to favorites.","Next to its name on the chart: eye — hide, ⚙️ — settings, ✕ — remove."]],
+ ["more","⋯ menu",["Chart type — candles, Heikin Ashi, Footprint and more.","Alert, Ideas, Watchlist, Replay (play history back), Multi-chart (2–9 side by side).","Chart settings, download image and share."]],
+ ["search","Search",["Type a name: BTC, PEPE, XAU, EURUSD…","Tabs: All, Spot, Futures, Stocks, Forex. Each exchange is its own row with a logo; «.P» — futures.","Tap a row to open the chart; «+» adds it to the watchlist."]],
+ ["wl","Watchlist",["On the chart ⋯ → Watchlist or the side panel — pairs with price and daily change.","Tap a row to open its chart.","Pencil — reorder and delete, magnifier — add a pair."]],
+ ["trade","Exchange and trading",["Connect an API key in Exchange (Binance, Bybit, OKX, Bitget, MEXC…). For Binance, add the IP addresses shown in the app to the key.","On the position page «+ TP», «+ SL», «+ Limit» put a line on the chart; drag it to change the price.","Double-tap × to cancel an order; «Close» closes the position."]],
+ ["earn","DIP and Earn",["DIP — tokens for invites and tasks; withdraw from 1000 DIP.","Earn — tasks: subscribe to a channel, Binance Uzbekistan and more.","$ for videos — a video about the app on Instagram or TikTok: 10K views → $10 … 1M → $1,000."]],
+ ["profile","Profile",["Your journals, invite friends and app language.","«Add to Home Screen» — the app opens from its own icon.","On a computer — «Desktop app» or tradecontroller.app/web."]]]}};
+function gdT(){return GD[S.lang]||GD.uz}
+function gdSeen(){try{return localStorage.getItem('tc_gd')=='1'}catch(e){return true}}
+function gdMark(){try{localStorage.setItem('tc_gd','1')}catch(e){}}
+function guideOpen(k){tick();gdMark();S.page={id:'gd'};var p=document.getElementById('page'),G=gdT(),img={trade:'chart'};
+ var h='<div class="ghd"><div class="bk glass" onclick="closeGroup()">'+ic('back',18)+'</div><div style="flex:1;min-width:0"><h2>'+esc(G.t)+'</h2><div class="rs">'+esc(G.s)+'</div></div></div>';
+ h+='<div class="gdc">'+G.S.map(function(x,i){return'<span onclick="gdGo(\''+x[0]+'\')">'+(i+1)+'. '+esc(x[1])+'</span>'}).join('')+'</div>';
+ h+=G.S.map(function(x,i){var im=img[x[0]]||x[0];return'<div class="gds glass rise" id="gd_'+x[0]+'"><div class="gdh"><b>'+(i+1)+'</b><h3>'+esc(x[1])+'</h3></div>'
+  +(x[0]=='trade'?'':'<div class="gdi"><img src="/l/gd_'+im+'.webp?v=1" alt="" loading="lazy"></div>')
+  +'<ol>'+x[2].map(function(s2){return'<li>'+esc(s2)+'</li>'}).join('')+'</ol></div>'}).join('');
+ p.innerHTML=h+'<div style="height:40px"></div>';pageShow();if(k)setTimeout(function(){gdGo(k)},250)}
+function gdGo(k){var e=document.getElementById('gd_'+k),p=document.getElementById('page');if(e&&p)p.scrollTo({top:e.offsetTop-70,behavior:'smooth'})}
+function gdCard(){var G=gdT();return'<div class="card glass acc rise gdcard" onclick="guideOpen()" style="min-height:0"><span class="gdx" onclick="event.stopPropagation();gdMark();this.parentNode.remove()">✕</span><h2>'+esc(G.card[0])+'</h2><div class="s">'+esc(G.card[1])+'</div><div class="deco">'+ic('book',40)+'</div></div>'}
+
 /* 615: Kontent mukofoti — Instagram/TikTok video, ko'rishlar bosqichi uchun $ (admin qo'lda tekshiradi) */
 var UGCI={tt:'<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M12.53.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93-.01 2.92.01 5.84-.02 8.75-.08 1.4-.54 2.79-1.35 3.94-1.31 1.92-3.58 3.17-5.91 3.21-1.43.08-2.86-.31-4.08-1.03-2.02-1.19-3.44-3.37-3.65-5.71-.02-.5-.03-1-.01-1.49.18-1.9 1.12-3.72 2.58-4.96 1.66-1.44 3.98-2.13 6.15-1.72.02 1.48-.04 2.96-.04 4.44-.99-.32-2.15-.23-3.02.37-.63.41-1.11 1.04-1.36 1.75-.21.51-.15 1.07-.14 1.61.24 1.64 1.82 3.02 3.5 2.87 1.12-.01 2.19-.66 2.77-1.61.19-.33.4-.67.41-1.06.1-1.79.06-3.57.07-5.36.01-4.03-.01-8.05.02-12.07z"/></svg>',
  ig:'<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"/></svg>'};
@@ -5438,7 +5502,7 @@ navWrap(['openGroup','cxTerm','cxStats','openTerm','dfTrades','dfTerm','newSig',
  var q0=new URLSearchParams(location.search);
  try{var nv=performance.getEntriesByType('navigation')[0];var sv=sessionStorage.getItem('tc_nav');if(nv&&nv.type=='reload'&&sv)q0=new URLSearchParams(sv)}catch(e){}
  var sp=(tg&&tg.initDataUnsafe&&tg.initDataUnsafe.start_param)||'';
- if(/^g\d+$/.test(sp)&&!q0.get('g'))q0.set('g',sp.slice(1));if(/^sg_\d+$/.test(sp))setTimeout(function(){sgOpen(+sp.slice(3))},700);if(/^(ch|tp)_[A-Za-z0-9_-]{4,40}$/.test(sp))setTimeout(function(){chOpenKey(sp.slice(3))},900);if(TABS.indexOf(sp)>=0&&!q0.get('tab'))q0.set('tab',sp);
+ if(/^g\d+$/.test(sp)&&!q0.get('g'))q0.set('g',sp.slice(1));if(/^sg_\d+$/.test(sp))setTimeout(function(){sgOpen(+sp.slice(3))},700);if(/^(ch|tp)_[A-Za-z0-9_-]{4,40}$/.test(sp))setTimeout(function(){chOpenKey(sp.slice(3))},900);if(TABS.indexOf(sp)>=0&&!q0.get('tab'))q0.set('tab',sp);if(sp=='guide'||q0.get('guide'))setTimeout(function(){guideOpen()},900);   /* 626 */
  /* 617: e'lon tugmasi — DIP → Earn (video mukofoti, vazifalar) */if(sp=='earn'&&!q0.get('tab'))q0.set('tab','dip');if(sp=='earn'||q0.get('seg')=='earn')S.dseg='earn';
  if(DESK&&!tg.initData){deskLogin();return}
  if(!tg||!tg.initData){S.pub=true;S.bot=BOT;var nl=q0.get('lang');S.lang=T[nl]?nl:'uz';try{var sl0=localStorage.getItem('tc_lang');if(sl0&&T[sl0])S.lang=sl0}catch(e){}
