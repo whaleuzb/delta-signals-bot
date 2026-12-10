@@ -12,10 +12,11 @@ let FAIL = 0;
 const check = (n, c) => { console.log((c ? '  ok   ' : '  XATO ') + n); if (!c) FAIL++; };
 
 function candles(d) {
+  if (d.sym == 'USDTD' && d.ex != 'ix') return {c: [], src: null};   // 652: bunday kripto juftlik yo'q — sham kelmaydi (prod'dagidek)
   const t0 = Date.now() - 50 * 3600e3, C = [];
   const b = d.mk ? 0.07 : d.ex == 'mx' ? 0.0702 : 0.0701;
   for (let i = 0; i < 50; i++) C.push([Math.floor(t0 / 3600e3) * 3600e3 + i * 3600e3, b, b * 1.01, b * 0.99, b * 1.001, 1]);
-  const src = d.mk == 'fut' && d.ex == 'bn' ? 'x:bn:p' : d.ex == 'mx' ? 'exchange' : d.ex == 'by' ? 'x:by:s' : 'binance';
+  const src = d.ex == 'ix' ? 'idx' : d.mk == 'fut' && d.ex == 'bn' ? 'x:bn:p' : d.ex == 'mx' ? 'exchange' : d.ex == 'by' ? 'x:by:s' : 'binance';
   return {c: C, src};
 }
 
@@ -76,8 +77,9 @@ const TG = () => { window.Telegram = {WebApp: {initData: 'user=%7B%22id%22%3A5%7
     check('order flow: boshqa birja grafigida «na» — ma\'lumot tozalanadi', await p.evaluate(() => { LW.fpD = {c: [1]}; return ofSrcNa({err: 'na'}, 'fp') && LW.fpD === null }));
     // 647: Watchlist sahifasidan indeks (USDTD@ix) bosilganda — indeks grafigi (kripto «USDTDUSDT» emas)
     await p.evaluate(() => { var o = wlAll(); o.L[o.n] = ['USDTD@ix', 'BTC']; wlPut(o); lwFs && LW.fs && lwFs(false); S.page = null; wlPage() });
-    await p.waitForTimeout(400); await p.evaluate(() => wpGo('USDTD@ix')); await p.waitForTimeout(2000);
-    check('Watchlist → USDT.D: indeks sifatida ochiladi (ex=ix)', await p.evaluate(() => S.page && S.page.view == 'USDTD' && S.page.ex == 'ix'));
+    await p.waitForTimeout(400); const n0 = R.length; await p.evaluate(() => { LW.g = null; wpGo('USDTD@ix') }); await p.waitForTimeout(2500);
+    check('Watchlist → USDT.D: indeks sifatida ochiladi (ex=ix), grafik chizilmagan holatda ham', await p.evaluate(() => S.page && S.page.view == 'USDTD' && S.page.ex == 'ix' && S.page.src == 'idx' && S.page.c && S.page.c.length > 0));
+    check('Watchlist → USDT.D: oxirgi so\'rovlar indeks uchun (kripto USDTD emas)', R.slice(n0).filter(x => x[0] == 'dfcandles').slice(-2).every(x => x[1].ex == 'ix'));
     // 648: savdo sahifasi — Spot: orderlar+aktivlar (futures pozitsiyasi yo'q); Futures: pozitsiyalar birinchi
     const tvr = await p.evaluate(() => { var out = {}; var w = {ex: 'binance', type: 'cex', acc: {ex: 'binance', pos: [{sym: 'CCUSDT', side: 'long', qty: 5683, entry: 0.07182, mark: 0.069, upnl: -16, lev: 20}], assets: [], trade: {spot: 1, fut: 1}}};
       var cur0 = window.cur; window.cur = () => w; S.tv = {ex: 'binance', sym: 'BTCUSDT', mkt: 'spot', side: 'buy', type: 'limit', tab: 'pos', price: '', amt: '', total: ''};
