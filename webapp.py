@@ -960,7 +960,8 @@ async def api_tickers(request):
     import idx as _idx
     for b0 in [x for x in miss if _idx.is_idx(x)]:    # 599: indekslar
         try:
-            v = await _idx.last(b0)
+            v = await _ix_last_of(b0) if b0 in _OFX else None    # 625: grafik bilan bir manbadan
+            v = v or await _idx.last(b0)
         except Exception:
             v = None
         if v:
@@ -1715,13 +1716,64 @@ _FP_SUB = {"3m": "1m", "5m": "1m", "10m": "1m", "15m": "1m", "30m": "1m", "1h": 
 _FP_C: dict = {}
 
 
-async def _sub_klines(sym: str, sub: str, start: int, end: int) -> list:
-    """Binance spot kichik TF shamlari (taker buy `tb` bilan), sahifalab, ≤4200 ta."""
+# 625: oltin/kumush order flow — Binance USDⓈ-M perpetual (relay orqali; taker buy faqat Binance shamlarida bor).
+# Juftlik Binance'da bo'lsagina (relay xsyms — perpetual asoslari) ishlatiladi, aks holda grafik Yahoo'dan va order flow yo'q.
+_OFX = {"XAU": "XAUUSDT", "XAG": "XAGUSDT"}
+_OFX_MK = "x:bn:p"
+_OFX_LOG: dict = {}
+
+
+async def _ix_last_of(code: str):
+    """625: XAU/XAG Binance perpetual'dan — oxirgi narx va 24 soatlik % (watchlist grafik bilan bir xil manba)."""
+    pair = await _ix_of(code)
+    if not pair:
+        return None
+    import tracker
+    now = int(time.time() * 1000)
+    try:
+        cs = await tracker.klines_any(_OFX_MK, pair, now - 25 * 3_600_000, "1h", now, limit=26, only=_OFX_MK)
+    except Exception:
+        return None
+    if not cs:
+        return None
+    c = float(cs[-1].close)
+    ref = next((float(x.close) for x in cs if x.open_ms >= now - 24 * 3_600_000), None)
+    return c, (round((c / ref - 1) * 100, 2) if ref else None)
+
+
+async def _ix_of(code: str) -> str | None:
+    pair = _OFX.get(re.sub(r"USDT$", "", str(code or "").upper()))
+    if not pair:
+        return None
+    import xex
+    try:
+        d = await xex.syms()
+    except Exception:
+        return None
+    bn = (d or {}).get("bn") or []
+    ok = len(bn) > 1 and pair[:-4] in set(bn[1] or [])
+    if bn and _OFX_LOG.get(pair) != ok:
+        _OFX_LOG[pair] = ok
+        log.info("Order flow: Binance perpetual %s — %s", pair, "bor (grafik va footprint shundan)" if ok else "yo'q (Yahoo grafigi)")
+    return pair if ok else None
+
+
+async def _of_mk(body: dict, sym: str) -> str | None:
+    """footprint/deltabars/bubbles: ilova `ix=1` yuborsa va juftlik Binance perpetual'da bo'lsa — relay manbasi."""
+    return _OFX_MK if body.get("ix") and await _ix_of(sym) else None
+
+
+async def _sub_klines(sym: str, sub: str, start: int, end: int, mk: str | None = None) -> list:
+    """Binance spot kichik TF shamlari (taker buy `tb` bilan), sahifalab, ≤4200 ta. 625: mk — relay (Binance perpetual)."""
     import exchange as _ex
+    fn = _ex.bn_klines
+    if mk:
+        import xex
+        fn = xex.kfn(mk)
     sms = _TF_MS[sub]
     subs, t = [], start
     while t <= end and len(subs) < 4200:
-        part = await _ex.bn_klines(sym, t, limit=1000, tf=sub, end_ms=end)
+        part = await fn(sym, t, limit=1000, tf=sub, end_ms=end)
         if not part:
             break
         subs += part
@@ -1754,11 +1806,12 @@ async def api_deltabars(request):
     off = 4 * 86_400_000 if tf == "1w" else 0
     last_open = now - (now - off) % tms
     start = last_open - (n - 1) * tms
-    key = (sym, tf, n, last_open)
+    mk = await _of_mk(body, sym)
+    key = (sym, tf, n, last_open, mk)
     hit = _DB_C.get(key)
     if hit and time.monotonic() - hit[0] < 20:
         return web.json_response(hit[1], headers=NO_CACHE)
-    subs = await _sub_klines(sym, sub, start, now)
+    subs = await _sub_klines(sym, sub, start, now, mk)
     if not subs or getattr(subs[0], "tb", None) is None:
         return web.json_response({"d": [], "err": "src"}, headers=NO_CACHE)
     out, cur = [], None
@@ -1796,11 +1849,12 @@ async def api_footprint(request):
     end = min(end, now)
     last_open = end - end % tms if tf != "1w" else end - (end - 4 * 86_400_000) % tms
     start = last_open - (n - 1) * tms
-    key = (sym, tf, start, n)
+    mk = await _of_mk(body, sym)
+    key = (sym, tf, start, n, mk)
     hit = _FP_C.get(key)
     if hit and time.monotonic() - hit[0] < (20 if last_open + tms > now else 3600):
         return web.json_response(hit[1], headers=NO_CACHE)
-    subs = await _sub_klines(sym, sub, start, last_open + tms - 1)
+    subs = await _sub_klines(sym, sub, start, last_open + tms - 1, mk)
     if not subs or getattr(subs[0], "tb", None) is None:
         return web.json_response({"c": [], "err": "src"}, headers=NO_CACHE)
     groups: dict = {}
@@ -2283,11 +2337,12 @@ async def api_bubbles(request):
     n = max(10, min(int(body.get("n") or 120), 500, 4000 // ratio))
     now = int(time.time() * 1000)
     start = now - now % tms - (n - 1) * tms
-    key = (sym, tf, n, thr, now // 20000)
+    mk = await _of_mk(body, sym)
+    key = (sym, tf, n, thr, now // 20000, mk)
     hit = _BB_C.get(key)
     if hit:
         return web.json_response(hit, headers=NO_CACHE)
-    subs = await _sub_klines(sym, sub, start, now)
+    subs = await _sub_klines(sym, sub, start, now, mk)
     if not subs or getattr(subs[0], "tb", None) is None:
         return web.json_response({"b": [], "err": "src"}, headers=NO_CACHE)
     vols = sorted(c.volume for c in subs if c.volume > 0)
@@ -2985,6 +3040,10 @@ async def api_dfcandles(request):
     mkt = "futures" if body.get("mk") == "fut" else "crypto"
     # 564: tanlangan birja (qidiruvdagi qator): mx — MEXC, bn spot — Binance data-api, qolgani relay orqali
     ex = body.get("ex")
+    ofp = await _ix_of(sym) if ex == "ix" else None
+    if ofp:
+        # 625: oltin/kumush — Binance perpetual (hajm va taker buy bilan: footprint va delta shu shamlarga mos tushadi)
+        ex, pair, mkt, src = None, ofp, _OFX_MK, None
     if ex == "ix":
         # 599: bozor indekslari (TOTAL, BTC.D, USDT.D, SPX) — idx moduli (CMC / Yahoo), 60 s kesh o'zida
         import idx
@@ -3005,6 +3064,8 @@ async def api_dfcandles(request):
         src = "binance"
     elif ex in ("bn", "by", "okx", "bg"):
         mkt, src = "x:%s:%s" % (ex, "p" if mkt == "futures" else "s"), None
+    elif ofp:
+        src = None
     if body.get("live") and not before:
         # 576: jonli yangilanish — faqat oxirgi 3 sham, o'sha manbadan; 1.5 s kesh (barcha foydalanuvchilar uchun umumiy).
         # Avval grafik 15 s da bir to'liq so'rov (+30 s kesh) bilan yangilanardi — narx 15–45 s kechikardi

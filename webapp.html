@@ -2317,15 +2317,18 @@ function obwSvg(P){var x=indList().filter(function(z){return z.on&&z.t=='obw'})[
 function ofVis(t,pad){var R=LW.rt,n=R&&R.length;if(!n||!LW.ch)return false;var vr=LW.ch.timeScale().getVisibleLogicalRange();if(!vr)return false;var s=drSec(),p=(pad||1)*s;
  var fa=Math.floor(vr.from),tb=Math.ceil(vr.to),a=fa<0?R[0]+fa*s:R[Math.min(n-1,fa)],b=tb>n-1?R[n-1]+(tb-n+1)*s:R[Math.max(0,tb)];return t>=a-p&&t<=b+p}
 /* 624: footprint va order flow faqat kripto savdolaridan (Binance) — indeks, metall va forexda ma'lumot yo'q */
-function ofNa(k){if(!k||k.m!='ix')return false;['fp','hm','tp','bb','lq','db'].forEach(function(p){LW[p+'D']=null;LW[p+'K']=null});   /* oldingi kripto ma'lumoti bu grafikda chizilmasin */
+/* 625: oltin/kumush — grafik Binance perpetual'dan kelsa (g.src 'x:bn:p'), footprint/delta/bubbles shu savdolardan ishlaydi */
+function ixOF(){var g=LW.g;return!!(g&&g.ex=='ix'&&g.src&&String(g.src).indexOf('x:bn:p')==0)}
+function ofNa(k,sup,pf){if(!k||k.m!='ix')return false;if(sup&&ixOF())return false;if(pf){LW[pf+'D']=null;LW[pf+'K']=null}   /* oldingi kripto ma'lumoti bu grafikda chizilmasin */
+ if(!LW.g||!LW.g.c||!LW.g.c.length)return true;   /* shamlar (va manba) hali kelmagan — xabar keyin */
  if(LW.naK!==k.s){LW.naK=k.s;var L=gxL(),n=(IXL[k.s]||[k.s])[0];
- toast(esc([n+': footprint va order flow faqat kripto juftliklarda ishlaydi — bu bozorda xarid/sotuv savdolari ochiq emas',n+': футпринт и ордер-флоу работают только на крипто-парах — по этому рынку нет открытых данных о сделках',n+': footprint and order flow work on crypto pairs only — no public trade data for this market'][L]||''))}return true}
+ toast(esc((ixOF()?[n+': footprint, delta va bubbles — Binance '+n.slice(0,3)+'USDT perpetual savdolaridan; heatmap, T&S va aysberglar bu bozorda yo\'q',n+': футпринт, дельта и bubbles — по сделкам Binance '+n.slice(0,3)+'USDT perpetual; heatmap, T&S и айсберги здесь недоступны',n+': footprint, delta and bubbles use Binance '+n.slice(0,3)+'USDT perpetual trades; heatmap, T&S and icebergs are not available here']:[n+': footprint va order flow faqat kripto juftliklarda ishlaydi — bu bozorda xarid/sotuv savdolari ochiq emas',n+': футпринт и ордер-флоу работают только на крипто-парах — по этому рынку нет открытых данных о сделках',n+': footprint and order flow work on crypto pairs only — no public trade data for this market'])[L]||''))}return true}
 function ofOn(t){if(t=='fp')return ctS().t=='fp'?{p:{up:'#22c55e',dn:'#ef4444'}}:null;   /* 501: footprint — grafik turi (ctS) */
  return indList().filter(function(z){return z.on&&z.t==t})[0]||null}
 function ofKey(){var g=LW.g;if(!g)return null;var k=alKey(g);return k?k.s+'|'+g.tf:null}
-function fpNeed(){var g=LW.g,k=alKey(g||{});if(!g||!k||ofNa(k))return;var key=k.s+'|'+g.tf;if(LW.fpK===key&&LW.fpT&&Date.now()-LW.fpT<30000)return;if(LW.fpK!==key)LW.fpD=null;LW.fpK=key;LW.fpT=Date.now();
- api('footprint',{sym:k.s,tf:g.tf,n:dw()?90:50}).then(function(d){if(LW.fpK!==key)return;LW.fpD=d;LW.dv=(LW.dv||0)+1;drDraw()}).catch(function(){LW.fpT=Date.now()-20000})}
-function hmNeed(){var g=LW.g,k=alKey(g||{});if(!g||!k||ofNa(k))return;var key=k.s+'|'+g.tf;if(LW.hmK===key&&LW.hmT&&Date.now()-LW.hmT<45000)return;if(LW.hmK!==key)LW.hmD=null;LW.hmK=key;LW.hmT=Date.now();
+function fpNeed(){var g=LW.g,k=alKey(g||{});if(!g||!k||ofNa(k,1,'fp'))return;var key=k.s+'|'+g.tf;if(LW.fpK===key&&LW.fpT&&Date.now()-LW.fpT<30000)return;if(LW.fpK!==key)LW.fpD=null;LW.fpK=key;LW.fpT=Date.now();
+ api('footprint',{sym:k.s,tf:g.tf,n:dw()?90:50,ix:k.m=='ix'?1:0}).then(function(d){if(LW.fpK!==key)return;LW.fpD=d;LW.dv=(LW.dv||0)+1;drDraw()}).catch(function(){LW.fpT=Date.now()-20000})}
+function hmNeed(){var g=LW.g,k=alKey(g||{});if(!g||!k||ofNa(k,0,'hm'))return;var key=k.s+'|'+g.tf;if(LW.hmK===key&&LW.hmT&&Date.now()-LW.hmT<45000)return;if(LW.hmK!==key)LW.hmD=null;LW.hmK=key;LW.hmT=Date.now();
  api('heatmap',{sym:k.s,tf:g.tf,sp:1}).then(function(d){if(LW.hmK!==key)return;LW.hmD=d;LW.dv=(LW.dv||0)+1;drDraw()}).catch(function(){LW.hmT=Date.now()-35000})}
 /* heatmap — «screen» qatlamida (shamlar ustidan yorqin ko'rinadi, ularni to'smaydi); footprint — oddiy qatlam */
 function ofCtx(k,on,P,bl){var cv=LW[k];if(!on){if(cv)cv.style.display='none';return null}
@@ -2335,7 +2338,7 @@ function ofCtx(k,on,P,bl){var cv=LW[k];if(!on){if(cv)cv.style.display='none';ret
 /* ===== 495: TPO (Market Profile) — har kun (UTC yoki tanlangan soat) uchun 30 daqiqalik davrlar harflar bilan; POC, VAH/VAL, Initial Balance ===== */
 var TPOL='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
 var TPOC=['#4da3ff','#5fb0ff','#2ed3b7','#3fe08f','#a6e22e','#c2f23a','#ffd23f','#ffb13d','#ff8a3d','#ff6b6b','#ff5ca8','#b48cff'];
-function tpoNeed(){var g=LW.g,k=alKey(g||{});if(!g||!k||ofNa(k))return;var key=k.s;if(LW.tpK===key&&LW.tpT&&Date.now()-LW.tpT<60000)return;if(LW.tpK!==key)LW.tpD=null;LW.tpK=key;LW.tpT=Date.now();
+function tpoNeed(){var g=LW.g,k=alKey(g||{});if(!g||!k||ofNa(k,0,'tp'))return;var key=k.s;if(LW.tpK===key&&LW.tpT&&Date.now()-LW.tpT<60000)return;if(LW.tpK!==key)LW.tpD=null;LW.tpK=key;LW.tpT=Date.now();
  api('tpo',{sym:k.s,days:dw()?14:8}).then(function(d){if(LW.tpK!==key)return;LW.tpD=d;LW.dv=(LW.dv||0)+1;drDraw()}).catch(function(){LW.tpT=Date.now()-45000})}
 function tpoPaint(x,P,p){var D=LW.tpD,se=LW.se;if(!D||!se)return;var L=gxL();if(D.err||!(D.c||[]).length){x.font='600 11px sans-serif';x.fillStyle='rgba(232,236,223,.6)';x.fillText(['TPO: ma\'lumot yo\'q (Binance spot juftligi kerak)','TPO: нет данных (нужна пара Binance spot)','TPO: no data (Binance spot pair needed)'][L],10,30);return}
  var off=(+p.sh||0)*3600000,va=Math.max(.5,Math.min(.95,(+p.va||70)/100)),lt=p.lt!==0&&p.lt!=='0',ib=+p.ib!==0,bg=p.bg==null||+p.bg!==0;
@@ -2364,8 +2367,8 @@ function tpoPaint(x,P,p){var D=LW.tpD,se=LW.se;if(!D||!se)return;var L=gxL();if(
   x.textBaseline='alphabetic';x.textAlign='left'})}
 function tpoNice(v){if(!(v>0))return 1;var e=Math.pow(10,Math.floor(Math.log10(v))),m=[1,2,2.5,5,10];for(var i=0;i<m.length;i++)if(v<=m[i]*e)return m[i]*e;return 10*e}
 /* ===== 502: Bubbles — katta hajmli daqiqalar (kichik TF shamlari) doira bo'lib: o'lcham ∝ √hajm, rang — xarid/sotuv ustunligi ===== */
-function bubNeed(p){var g=LW.g,k=alKey(g||{});if(!g||!k||ofNa(k))return;var thr=Math.max(1.5,+p.thr||3),key=k.s+'|'+g.tf+'|'+thr;if(LW.bbK===key&&LW.bbT&&Date.now()-LW.bbT<30000)return;if(LW.bbK!==key)LW.bbD=null;LW.bbK=key;LW.bbT=Date.now();
- api('bubbles',{sym:k.s,tf:g.tf,thr:thr,n:dw()?200:120}).then(function(d){if(LW.bbK!==key)return;LW.bbD=d;if(d&&d.pro===false&&!LW.bbW&&!MCF){LW.bbW=1;proWall('bub')}LW.dv=(LW.dv||0)+1;drDraw()}).catch(function(){LW.bbT=Date.now()-20000})}
+function bubNeed(p){var g=LW.g,k=alKey(g||{});if(!g||!k||ofNa(k,1,'bb'))return;var thr=Math.max(1.5,+p.thr||3),key=k.s+'|'+g.tf+'|'+thr;if(LW.bbK===key&&LW.bbT&&Date.now()-LW.bbT<30000)return;if(LW.bbK!==key)LW.bbD=null;LW.bbK=key;LW.bbT=Date.now();
+ api('bubbles',{sym:k.s,tf:g.tf,thr:thr,n:dw()?200:120,ix:k.m=='ix'?1:0}).then(function(d){if(LW.bbK!==key)return;LW.bbD=d;if(d&&d.pro===false&&!LW.bbW&&!MCF){LW.bbW=1;proWall('bub')}LW.dv=(LW.dv||0)+1;drDraw()}).catch(function(){LW.bbT=Date.now()-20000})}
 function bubPaint(x,P,p){var D=LW.bbD,se=LW.se;if(!D||!se)return;var L=gxL();
  if(D.pro===false){x.font='600 10.5px sans-serif';x.textAlign='left';x.fillStyle='rgba(232,236,223,.6)';x.fillText(['Bubbles — Pro','Bubbles — Pro','Bubbles — Pro'][L],10,P.h-38);return}   /* 575 */
  if(D.err){x.font='600 10.5px sans-serif';x.textAlign='left';x.fillStyle='rgba(232,236,223,.6)';x.fillText(D.err=='tf'?['Bubbles: bu TF uchun yo\'q','Bubbles: недоступно на этом ТФ','Bubbles: not available on this TF'][L]:['Bubbles: ma\'lumot yo\'q (Binance spot juftligi kerak)','Bubbles: нет данных','Bubbles: no data'][L],10,P.h-38);return}
@@ -2456,7 +2459,7 @@ function ofTip(pr){var el=document.getElementById('oftip'),box=document.getEleme
    narx o'tsa yuviladi; Viridis palitrasi (binafsha → havorang → yashil → sariq) ===== */
 var VIR=[[0,[68,1,84]],[.25,[59,82,139]],[.5,[33,145,140]],[.75,[94,201,98]],[1,[253,231,37]]];
 function virCol(n){for(var i=1;i<VIR.length;i++)if(n<=VIR[i][0]){var a=VIR[i-1],b=VIR[i],f=(n-a[0])/(b[0]-a[0]);return[0,1,2].map(function(k){return Math.round(a[1][k]+(b[1][k]-a[1][k])*f)})}return VIR[VIR.length-1][1]}
-function lqNeed(p){p=p||{};var g=LW.g,k=alKey(g||{});if(!g||!k||ofNa(k))return;var lv=[10,25,50,100].filter(function(l){return p['l'+l]!==0&&+p['l'+l]!==0}),key=k.s+'|'+g.tf+'|'+lv.join(',');if(LW.lqK===key&&LW.lqT&&Date.now()-LW.lqT<90000)return;if(LW.lqK!==key)LW.lqD=null;LW.lqK=key;LW.lqT=Date.now();
+function lqNeed(p){p=p||{};var g=LW.g,k=alKey(g||{});if(!g||!k||ofNa(k,0,'lq'))return;var lv=[10,25,50,100].filter(function(l){return p['l'+l]!==0&&+p['l'+l]!==0}),key=k.s+'|'+g.tf+'|'+lv.join(',');if(LW.lqK===key&&LW.lqT&&Date.now()-LW.lqT<90000)return;if(LW.lqK!==key)LW.lqD=null;LW.lqK=key;LW.lqT=Date.now();
  api('liqmap',{sym:k.s,tf:g.tf,levs:lv.length?lv:[10,25,50,100]}).then(function(d){if(LW.lqK!==key)return;LW.lqD=d;LW.dv=(LW.dv||0)+1;drDraw()}).catch(function(){LW.lqT=Date.now()-60000})}
 var LQL=[[['Likvidatsiya xaritasi: yuklanmoqda…','Карта ликвидаций: загрузка…','Liquidation map: loading…'],['Likvidatsiya xaritasi: bu juftlik Binance futures\'da yo\'q','Карта ликвидаций: нет фьючерса Binance','Liquidation map: no Binance futures for this pair']]][0];
 /* 514: sozlamalar — palitra, tomon (long/short), leverage'lar, minimal kuch; fon rangi o'zgarmaydi (binafsha fon olib tashlandi) */
@@ -3509,8 +3512,8 @@ function cmpNeed(p){var g=LW.g;if(!g)return;var s0=cmpSym(p);if(!s0)return;var k
  LW.cmpK[key]=0;clearTimeout(LW.cmpTm);LW.cmpTm=setTimeout(function(){if(LW.cmpK[key]||!indList().some(function(x){return x.on&&x.t=='cmp'&&cmpSym(x.p)==s0}))return;LW.cmpK[key]=1;
   api('dfcandles',{sym:s0,tf:g.tf}).then(function(d){LW.cmpD[key]=d.c||[];if(!(d.c||[]).length)toast(esc(s0+': '+stl('cmp_na')));indApply(true)}).catch(function(){LW.cmpK[key]=0})},500)}
 /* 494: delta shamlari uchun bar ichidagi maks/min delta (server, kichik TF); kelmagan barlar — shamning o'z taker buy ulushidan */
-function dcNeed(){var g=LW.g,k=alKey(g||{});if(!g||!k||ofNa(k))return;var key=k.s+'|'+g.tf;if(LW.dbK===key&&LW.dbT&&Date.now()-LW.dbT<30000)return;if(LW.dbK!==key)LW.dbD=null;LW.dbK=key;LW.dbT=Date.now();
- api('deltabars',{sym:k.s,tf:g.tf}).then(function(d){if(LW.dbK!==key)return;var M={};(d.d||[]).forEach(function(r){M[Math.floor(r[0]/1000)]=[r[1],r[2],r[3]]});LW.dbD=M;indApply(true)}).catch(function(){LW.dbT=Date.now()-20000})}
+function dcNeed(){var g=LW.g,k=alKey(g||{});if(!g||!k||ofNa(k,1,'db'))return;var key=k.s+'|'+g.tf;if(LW.dbK===key&&LW.dbT&&Date.now()-LW.dbT<30000)return;if(LW.dbK!==key)LW.dbD=null;LW.dbK=key;LW.dbT=Date.now();
+ api('deltabars',{sym:k.s,tf:g.tf,ix:k.m=='ix'?1:0}).then(function(d){if(LW.dbK!==key)return;var M={};(d.d||[]).forEach(function(r){M[Math.floor(r[0]/1000)]=[r[1],r[2],r[3]]});LW.dbD=M;indApply(true)}).catch(function(){LW.dbT=Date.now()-20000})}
 function ofNeed(t){var g=LW.g;if(!g)return;var k=alKey(g);if(!k||k.m!='crypto'){LW.of=LW.of||{};LW.of[t]=[];return}var key=k.s+'|'+g.tf;LW.ofK=LW.ofK||{};if(LW.ofK[t]===key)return;LW.ofK[t]=key;
  api('orderflow',{kind:t,sym:k.s,tf:g.tf}).then(function(d){if(LW.ofK[t]!==key)return;LW.of=LW.of||{};LW.of[t]=d.d||[];if(d.err)LW.ofK[t]=null;indApply(true)}).catch(function(){LW.ofK[t]=null})}
 /* seriyalar va panellar joylashuvi */
