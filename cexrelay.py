@@ -390,11 +390,81 @@ async def _xk(ex: str, mk: str, pair: str, tf: str, start: int, end: int, limit:
     return rows[-limit:]
 
 
+# 636: birja bo'yicha narxlar (watchlist har juftlik o'z birjasidan): {asos: [oxirgi narx, 24s %]}, 15 s kesh.
+_XT: dict = {}
+
+
+async def _xt(ex: str, mk: str) -> dict:
+    import httpx
+    hit = _XT.get((ex, mk))
+    if hit and _time.time() - hit[0] < (30 if ex == "bn" else 15):   # Binance og'irligini tejash
+        return hit[1]
+    out: dict = {}
+
+    def f(v):
+        try:
+            return float(v)
+        except (TypeError, ValueError):
+            return None
+    async with httpx.AsyncClient(timeout=15, headers={"User-Agent": "tc-relay"}) as c:
+        try:
+            if ex == "bn":
+                u = "https://fapi.binance.com/fapi/v1/ticker/24hr" if mk == "p" else "https://api.binance.com/api/v3/ticker/24hr"
+                r = await bn_get(c, u, None if mk == "p" else {"type": "MINI"})
+                for x in (r.json() if r.status_code == 200 else []) or []:
+                    sy = x.get("symbol") or ""
+                    if sy.endswith("USDT"):
+                        lp, op = f(x.get("lastPrice")), f(x.get("openPrice"))
+                        pc = f(x.get("priceChangePercent"))
+                        if pc is None and lp and op:
+                            pc = (lp / op - 1) * 100
+                        if lp:
+                            out[sy[:-4]] = [lp, round(pc, 2) if pc is not None else None]
+            elif ex == "by":
+                r = await c.get("https://api.bybit.com/v5/market/tickers", params={"category": "linear" if mk == "p" else "spot"})
+                for x in ((r.json() or {}).get("result") or {}).get("list") or []:
+                    sy = x.get("symbol") or ""
+                    lp, pc = f(x.get("lastPrice")), f(x.get("price24hPcnt"))
+                    if sy.endswith("USDT") and lp:
+                        out[sy[:-4]] = [lp, round(pc * 100, 2) if pc is not None else None]
+            elif ex == "okx":
+                r = await c.get("https://www.okx.com/api/v5/market/tickers", params={"instType": "SWAP" if mk == "p" else "SPOT"})
+                suf = "-USDT-SWAP" if mk == "p" else "-USDT"
+                for x in (r.json() or {}).get("data") or []:
+                    iid = x.get("instId") or ""
+                    lp, op = f(x.get("last")), f(x.get("sodUtc0") or x.get("open24h"))
+                    if iid.endswith(suf) and iid.count("-") == suf.count("-") and lp:
+                        o24 = f(x.get("open24h"))
+                        out[iid[:-len(suf)]] = [lp, round((lp / o24 - 1) * 100, 2) if o24 else None]
+            elif ex == "bg":
+                if mk == "p":
+                    r = await c.get("https://api.bitget.com/api/v2/mix/market/tickers", params={"productType": "USDT-FUTURES"})
+                else:
+                    r = await c.get("https://api.bitget.com/api/v2/spot/market/tickers")
+                for x in (r.json() or {}).get("data") or []:
+                    sy = x.get("symbol") or ""
+                    lp, pc = f(x.get("lastPr")), f(x.get("change24h"))
+                    if sy.endswith("USDT") and lp:
+                        out[sy[:-4]] = [lp, round(pc * 100, 2) if pc is not None else None]
+        except Exception as e:
+            log.info("Narxlar (%s %s) olinmadi: %s", ex, mk, type(e).__name__)
+    if out:                                        # 4-qoida: bo'sh natija keshlanmaydi
+        _XT[(ex, mk)] = (_time.time(), out)
+    elif hit:
+        return hit[1]
+    return out
+
+
 async def mkt_fetch(kind: str, sym: str, period: str) -> list:
     import re
     import httpx
     if kind == "xsyms":
         return await _xsyms()
+    if kind == "xt":
+        m_ = re.fullmatch(r"(bn|by|okx|bg):([sp])", sym)
+        if not m_:
+            raise ValueError("bad")
+        return await _xt(m_.group(1), m_.group(2))
     if kind == "xk":
         m_ = re.fullmatch(r"(bn|by|okx|bg):([sp]):([A-Z0-9]{1,20}USDT)", sym)
         try:

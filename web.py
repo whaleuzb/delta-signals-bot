@@ -522,16 +522,21 @@ def build_app() -> web.Application:
     app.add_routes(webapp.routes())
     app.on_startup.append(on_start)
     app.on_startup.append(webapp.cex_relay_check)
-    app.on_startup.append(webapp.cex_hist_loop)
+    app.on_startup.append(webapp.self_check)        # 636: ishga tushgach birjalar bo'yicha o'z-o'zini tekshirish (log)
     app.on_startup.append(webapp.cg_map_warm)
-    app.on_startup.append(webapp.dom_bg_loop)
-    app.on_startup.append(webapp.wall_loop)
-    app.on_startup.append(webapp.oai_loop)
-    app.on_startup.append(webapp.oai_track_loop)
-    app.on_startup.append(webapp.cex_reseal)
-    app.on_startup.append(webapp.usdt_scan_loop)
-    app.on_startup.append(notify.loop)
-    app.on_startup.append(notify.alerts_loop)
+    if os.getenv("STAGING") == "1":
+        # 636: staging — Telegramga xabar yuboradigan, to'lov/birja hisoblarini o'zgartiradigan fon ishlari o'chiq
+        log.warning("STAGING rejimi: xabar/to'lov/birja fon ishlari ishga tushirilmadi")
+    else:
+        app.on_startup.append(webapp.dom_bg_loop)
+        app.on_startup.append(webapp.oai_loop)
+        app.on_startup.append(webapp.cex_hist_loop)
+        app.on_startup.append(webapp.wall_loop)
+        app.on_startup.append(webapp.oai_track_loop)
+        app.on_startup.append(webapp.cex_reseal)
+        app.on_startup.append(webapp.usdt_scan_loop)
+        app.on_startup.append(notify.loop)
+        app.on_startup.append(notify.alerts_loop)
     app.on_cleanup.append(on_stop)
     return app
 

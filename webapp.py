@@ -973,6 +973,42 @@ async def api_tickers(request):
             if b0 in fm:
                 out[b0] = [fm[b0], None]
     res = {"t": out}
+    # 636: juftlik kalitlari (watchlist: «CC.P@bn», «BTC@by», «XAU@ix», eski «BTC» — MEXC) — har biri o'z birjasidan;
+    # birja aniq bo'lsa boshqa manba narxi qo'yilmaydi (yo'q bo'lsa — kalit javobda bo'lmaydi)
+    keys = body.get("keys") if isinstance(body.get("keys"), list) else []
+    if keys:
+        import xex
+        kout, groups = {}, {}
+        for k in keys[:80]:
+            m_ = re.fullmatch(r"([A-Z0-9]{1,20})(\.P)?(?:@([a-z]{2,3}))?", str(k))
+            if not m_:
+                continue
+            b0, fut, ex = m_.group(1), bool(m_.group(2)), m_.group(3)
+            groups.setdefault((ex or "mx", "p" if fut else "s"), []).append((str(k), b0))
+        for (ex, mk), lst in groups.items():
+            if ex == "ix":
+                for k, b0 in lst:
+                    v = out.get(b0)
+                    if v is None and _idx.is_idx(b0):
+                        try:
+                            v = await _ix_last_of(b0) if b0 in _OFX else None
+                            v = v or await _idx.last(b0)
+                        except Exception:
+                            v = None
+                    if v:
+                        kout[k] = [v[0], v[1]]
+                continue
+            if ex == "mx":
+                src = m if mk == "s" else {b: [p, None] for b, p in (await _wl_fut()).items()}
+            elif ex in ("bn", "by", "okx", "bg"):
+                src = await xex.tickers(ex, mk)
+            else:
+                src = {}
+            for k, b0 in lst:
+                v = src.get(b0)
+                if v:
+                    kout[k] = [v[0], round(v[1], 2) if v[1] is not None else None]
+        res["k"] = kout
     if body.get("nm"):                          # 492: Watchlist sahifasi — tangalarning to'liq nomlari
         nmap = {}
         for r in _CGM["r"] or []:
@@ -1760,6 +1796,13 @@ async def _ix_of(code: str) -> str | None:
 
 async def _of_mk(body: dict, sym: str) -> str | None:
     """footprint/deltabars/bubbles: ilova `ix=1` yuborsa va juftlik Binance perpetual'da bo'lsa — relay manbasi."""
+    src = str(body.get("src") or "")
+    # 636: grafik qaysi manbadan chizilgan bo'lsa order flow ham o'shandan; boshqa birja (MEXC, Bybit, OKX, Bitget) —
+    # taker xarid hajmi yo'q, Binance ma'lumoti boshqa birja grafigiga qo'yilmaydi → "na"
+    if src == "x:bn:p":
+        return "x:bn:p"
+    if src and src not in ("binance", "ofp", "idx"):
+        return "na"
     return _OFX_MK if body.get("ix") and await _ix_of(sym) else None
 
 
@@ -1807,6 +1850,8 @@ async def api_deltabars(request):
     last_open = now - (now - off) % tms
     start = last_open - (n - 1) * tms
     mk = await _of_mk(body, sym)
+    if mk == "na":
+        return web.json_response({"d": [], "err": "na"}, headers=NO_CACHE)
     key = (sym, tf, n, last_open, mk)
     hit = _DB_C.get(key)
     if hit and time.monotonic() - hit[0] < 20:
@@ -1828,7 +1873,8 @@ async def api_deltabars(request):
     res = {"d": [[x[0], f(x[1]), f(x[2]), f(x[3])] for x in out]}
     if len(_DB_C) > 200:
         _DB_C.clear()
-    _DB_C[key] = (time.monotonic(), res)
+    if out:                                      # 636: bo'sh natija keshlanmaydi
+        _DB_C[key] = (time.monotonic(), res)
     return web.json_response(res, headers=NO_CACHE)
 
 
@@ -1850,6 +1896,8 @@ async def api_footprint(request):
     last_open = end - end % tms if tf != "1w" else end - (end - 4 * 86_400_000) % tms
     start = last_open - (n - 1) * tms
     mk = await _of_mk(body, sym)
+    if mk == "na":
+        return web.json_response({"c": [], "err": "na"}, headers=NO_CACHE)
     key = (sym, tf, start, n, mk)
     hit = _FP_C.get(key)
     if hit and time.monotonic() - hit[0] < (20 if last_open + tms > now else 3600):
@@ -1886,7 +1934,8 @@ async def api_footprint(request):
     res = {"step": step, "sub": sub, "c": out}
     if len(_FP_C) > 200:
         _FP_C.clear()
-    _FP_C[key] = (time.monotonic(), res)
+    if out:
+        _FP_C[key] = (time.monotonic(), res)
     return web.json_response(res, headers=NO_CACHE)
 
 
@@ -2338,6 +2387,8 @@ async def api_bubbles(request):
     now = int(time.time() * 1000)
     start = now - now % tms - (n - 1) * tms
     mk = await _of_mk(body, sym)
+    if mk == "na":
+        return web.json_response({"b": [], "err": "na"}, headers=NO_CACHE)
     key = (sym, tf, n, thr, now // 20000, mk)
     hit = _BB_C.get(key)
     if hit:
@@ -3080,7 +3131,8 @@ async def api_dfcandles(request):
             rows = [[c.open_ms, float(c.open), float(c.high), float(c.low), float(c.close), float(getattr(c, "volume", 0) or 0)]
                     + ([float(c.tb)] if getattr(c, "tb", None) is not None else []) for c in cs][-3:]
             used = inf.get("src")
-            _CANDLES[lk] = (_t.monotonic(), rows, used)
+            if rows:                                # 636: bo'sh javob keshlanmaydi
+                _CANDLES[lk] = (_t.monotonic(), rows, used)
         return web.json_response({"tf": tf, "c": rows, "src": used, "inc": True, "live": 1}, headers=NO_CACHE)
     key = (mkt, pair, tf, before, src)
     hit = _CANDLES.get(key)
@@ -4371,6 +4423,56 @@ async def cex_relay_check(_app=None):
                 last = type(e).__name__
             await asyncio.sleep(15)
         log.warning("cex servisiga ulanib bo'lmadi (%s) — birja hisoblari ishlamaydi", last)
+    _CEX_BG.add(asyncio.get_running_loop().create_task(run()))
+
+
+async def self_check(_app=None):
+    """636: deploydan keyin o'z-o'zini tekshirish — har bir birja/bozor uchun BTC, ETH, CC: narx (relay «xt»),
+    1h shamlar (manba aynan o'sha birja), juftliklar ro'yxati (Binance perpetual bo'sh emas). Natija logga
+    «SELFCHECK …» qatorlari bilan; oxirida «SELFCHECK YAKUN: ok/xato N». Staging'da ishga tushirib tekshiriladi."""
+    async def run():
+        import xex
+        import tracker
+        import exchange as _ex
+        await asyncio.sleep(40)
+        bad = 0
+        try:
+            X = await xex.syms()
+        except Exception as e:
+            X = {}
+            log.warning("SELFCHECK juftliklar ro'yxati olinmadi: %s", type(e).__name__)
+        bn = (X or {}).get("bn") or [[], []]
+        ok_l = len(bn) > 1 and len(bn[1] or []) > 100 and "CC" in (bn[1] or [])
+        bad += 0 if ok_l else 1
+        log.info("SELFCHECK ro'yxat: Binance spot %s, perpetual %s, CC.P %s — %s", len(bn[0] or []),
+                 len(bn[1] or []) if len(bn) > 1 else 0, "bor" if ok_l else "YO'Q", "ok" if ok_l else "XATO")
+        now = int(time.time() * 1000)
+        for ex in ("bn", "by", "okx", "bg"):
+            for mk in ("p", "s"):
+                t = await xex.tickers(ex, mk)
+                parts = []
+                for b in ("BTC", "ETH", "CC"):
+                    v = t.get(b)
+                    cs = []
+                    if b != "CC" or v:
+                        try:
+                            cs = await tracker.klines_any(f"x:{ex}:{mk}", b + "USDT", now - 5 * 3_600_000, "1h", now, limit=5)
+                        except Exception:
+                            cs = []
+                    d = abs(cs[-1].close / v[0] - 1) * 100 if cs and v and v[0] else None
+                    good = bool(v) and (b == "CC" or (bool(cs) and d is not None and d < 1.5))
+                    if b != "CC" and not good:
+                        bad += 1
+                    parts.append(f"{b}: narx {v[0] if v else '—'}, sham {len(cs)}" + (f", farq {d:.2f}%" if d is not None else ""))
+                log.info("SELFCHECK %s %s — %s", ex, "perp" if mk == "p" else "spot", "; ".join(parts))
+        try:
+            m = await _ex.ticker_map()
+            ok_m = bool(m.get("BTC")) and bool(m.get("ETH"))
+        except Exception:
+            ok_m = False
+        bad += 0 if ok_m else 1
+        log.info("SELFCHECK mexc spot — BTC/ETH %s", "ok" if ok_m else "XATO")
+        (log.info if not bad else log.warning)("SELFCHECK YAKUN: %s", "ok" if not bad else f"xato {bad}")
     _CEX_BG.add(asyncio.get_running_loop().create_task(run()))
 
 

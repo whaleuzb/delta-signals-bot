@@ -850,7 +850,7 @@ if(DESK){window.addEventListener('resize',function(){clearTimeout(window.__dwT);
 /* keng oynada grafik doim ochiq: sahifa yopilsa yoki hech narsa ochiq bo'lmasa — oxirgi tanga grafigi (tc_dsym) */
 function dwFs(n){n=n||0;if(!dw()||LW.fs&&LW.g===S.page)return;if(LW.el&&LW.g&&LW.g===S.page){lwFs(true);if(!LW.wl&&!MCF)wlTog();return}if(n<60)setTimeout(function(){dwFs(n+1)},150)}
 function deskChart(){if(!dw()||window.__dsig)return;if(S.page&&S.page.id=='term'){dwFs();return}if(S.page)return;
- var b='BTC';try{b=localStorage.getItem('tc_dsym')||'BTC'}catch(e){}var qs=(location.search.match(/[?&]sym=([A-Za-z0-9]{1,20})/)||[])[1];if(qs&&!window.__dsq){window.__dsq=1;b=qs.toUpperCase()}if(MCF){var tf0=MCQ.get('tf');chTerm(b,null,tf0);if(S.page){S.page.mk=MCQ.get('mk')=='fut'?'fut':null;S.page.ex=XEN[MCQ.get('ex')]?MCQ.get('ex'):null}}else chTerm(b);dwFs()}
+ var b='BTC';try{b=localStorage.getItem('tc_dsym')||'BTC'}catch(e){}var qs=(location.search.match(/[?&]sym=([A-Za-z0-9]{1,20})/)||[])[1],qk=null;try{qk=decodeURIComponent((location.search.match(/[?&]sym=([^&]{1,40})/)||[])[1]||'')}catch(e){}if(qs&&!window.__dsq){window.__dsq=1;b=qs.toUpperCase();var qo=qk&&/[@.]/.test(qk)?wlPk(qk):null;if(qo&&(qo.ex||qo.mk)){var qn=0,qg=function(){if(LW.g)wlGo(qo.s,qo.mk,qo.ex);else if(++qn<25)setTimeout(qg,200)};setTimeout(qg,300)}}   /* 636: yon ro'yxatdan kalit (BTC.P@by) — o'sha birja/bozor */if(MCF){var tf0=MCQ.get('tf');chTerm(b,null,tf0);if(S.page){S.page.mk=MCQ.get('mk')=='fut'?'fut':null;S.page.ex=XEN[MCQ.get('ex')]?MCQ.get('ex'):null}}else chTerm(b);dwFs()}
 function pgOn(){return!!S.page&&!(dw()&&S.page.ch)}
 function dwPage(){var p=document.getElementById('page');if(p)p.classList.toggle('dhid',dw()&&!!(S.page&&S.page.ch))}
 function deskOut(){try{localStorage.removeItem('tc_dsk')}catch(e){}location.reload()}
@@ -1433,6 +1433,12 @@ function cxTerm(ex,sym,mkt){tick();S.page={id:'term',cx:{ex:ex,sym:sym,mkt:mkt==
 function cxSpotOpen(){var g=S.page;if(!g||!g.cx||g.cx.mkt!='spot')return;api('cextrade',{ex:g.cx.ex,op:'spot_open',a:{}}).then(function(d){if(S.page!==g||!d.ok)return;g.so=d.r||[];if(S.tv)S.tv.sopen=g.so;if(!g.drag&&!g.pend)termRender()}).catch(function(){})}
 /* 596: kompyuterdagi oddiy grafik (g.ch) — pastki paneldagi birja (BP.ex) pozitsiyasi shu juftlikda bo'lsa: kirish, TP, SL, LIQ, limitlar
    grafikda va surib boshqariladi. Birja terminali (g.cx) bilan bir xil funksiyalar — g.bxc «virtual cx» konteksti orqali */
+/* 636: pozitsiya chiziqlari faqat grafik shamlari o'sha birjadan bo'lsa (g.src) va oxirgi narx pozitsiya mark narxidan ≤2% farq qilsa —
+   aks holda chiziqlar chizilmaydi va bir marta ogohlantiriladi (boshqa birja grafigiga pozitsiya qo'yilib qolmasin) */
+function srcEx(s){var m=String(s||'').match(/^x:([a-z]+):[sp]$/);if(m)return m[1];return{binance:'bn',ofp:'bn',exchange:'mx',futures:'mx'}[s]||null}
+function pxOk(g,ex,sym,spot){if(spot||!g||!g.c||!g.c.length)return!!(g&&g.c&&g.c.length);var a=cexAcc(ex)||{},p=(a.pos||[]).filter(function(x){return x.sym==sym})[0];if(!p||!+p.mark)return true;
+ var l=+g.c[g.c.length-1][4],d=Math.abs(l/(+p.mark)-1);if(d<=.02)return true;var q=ex+'|'+sym+'|'+(g.src||'');if(LW.pxW!==q){LW.pxW=q;toast(esc([(XEN[srcEx(g.src)]||'')+' grafigi narxi pozitsiya narxidan '+(d*100).toFixed(1)+'% farq qiladi — chiziqlar ko\'rsatilmadi','Цена графика отличается от цены позиции на '+(d*100).toFixed(1)+'% — линии не показаны','Chart price differs from the position mark price by '+(d*100).toFixed(1)+'% — lines hidden'][gxL()]))}return false}
+function chCxL(g){var c=chCx(g);if(!c)return null;var code=({binance:'bn',bybit:'by',okx:'okx',mexc:'mx',bitget:'bg'})[c.cx.ex];if(!g.c||!g.c.length||srcEx(g.src)!==code)return null;return pxOk(g,c.cx.ex,c.cx.sym)?c:null}
 function chCx(g){if(!g||!g.ch||g.cx||typeof bpOn!='function'||!bpOn())return null;var ex=BP.ex;if(!ex||ex=='paper'||ex=='dipfunded')return null;if(!cexAcc(ex))return null;
  if(g.view&&!(g.mk=='fut'&&g.ex==({binance:'bn',bybit:'by',okx:'okx',mexc:'mx',bitget:'bg'})[ex]))return null;   /* 635: ko'rinishda pozitsiya chiziqlari faqat o'sha birja fyuchersi grafigida */
  var sym=g.view?wlBase(g.view)+'USDT':g.chi.symbol;if(!g.bxc||g.bxc.cx.ex!==ex||g.bxc.cx.sym!==sym)g.bxc={id:'term',cx:{ex:ex,sym:sym,mkt:'fut'}};var c=g.bxc;c.c=g.c;c.pend=g.pend;c.drag=g.drag;c.xarm=g.xarm;return c}
@@ -1795,7 +1801,9 @@ function chCxChk(){var g=S.page;if(!g||g.id!='term'||!g.ch||g.pend||g.drag||g.cx
  var tf=g.tf;g.cxBusy=1;termReq(g,0,0).then(function(d){g.cxBusy=0;if(S.page!==g||g.tf!==tf)return;var c=d.c||[];
   if(!c.length){g.cxNo=1;g.cxqK=JSON.stringify(null);return}g.c=c;g.src=d.src||null;g.ctf=tf;g.cEnd=0;if(g.c.length)g.chi.price=+g.c[g.c.length-1][4];cSave(g);termRender()}).catch(function(){g.cxBusy=0;g.cxNo=1;g.cxqK=JSON.stringify(null)})}
 function cKey(g){var b=g.view||g.ch||(g.cx&&g.cx.sym.replace(/(USDT|USDC|FDUSD)$/,''))||(g.df&&g.df.sym),q=cxReq(g)||chCxReq(g);if(q)return'p:'+String(b).toUpperCase()+'|'+g.tf+'|cx2'+(q.mk?'|f':'')+(q.ex?'|'+q.ex:'');return(b?'p:'+String(b).toUpperCase():'s:'+g.sig)+'|'+g.tf+(g.mk=='fut'?'|f':'')+(g.ex?'|'+g.ex+(g.ex=='ix'?'3':''):'')}   /* 601: indeks keshi — eski (tanasiz) shamlar qolmasin */
-function cSave(g){if(!g.c||!g.c.length||g.rp)return;var k=cKey(g);clearTimeout(g.cST);g.cST=setTimeout(function(){idbPut(k,{c:g.c.slice(-1500),src:g.src||null,at:Date.now()})},800)}
+/* 636: keshga faqat manbasi ma'lum va to'g'ri tartiblangan shamlar (bo'sh/qisman/aralash ma'lumot saqlanmaydi) */
+function cOk(c){if(!c||!c.length)return false;for(var i=Math.max(1,c.length-300);i<c.length;i++){if(!(c[i][0]>c[i-1][0])||!(+c[i][4]>0))return false}return+c[0][4]>0}
+function cSave(g){if(!g.c||!g.c.length||g.rp||!g.src||!cOk(g.c))return;var k=cKey(g);clearTimeout(g.cST);g.cST=setTimeout(function(){idbPut(k,{c:g.c.slice(-1500),src:g.src||null,at:Date.now()})},800)}
 function termReq(g,before,since){var a={tf:g.tf};if(before){a.before=before;if(g.src)a.src=g.src}else if(since)a.since=since;
  if(g.mk=='fut')a.mk='fut';   /* 557: futures grafigi */
  if(g.lvOn){a.live=1;if(g.src)a.src=g.src}   /* 576: jonli — oxirgi shamlar, o'sha manbadan */
@@ -1807,14 +1815,14 @@ function termReq(g,before,since){var a={tf:g.tf};if(before){a.before=before;if(g
 /* yangilanishda yuklangan tarix yo'qolmasin: eski qism + yangi oxirgi 500 */
 function termMerge(g,nc,src){var o=g.c;if(!o||!o.length||!nc.length||g.ctf!==g.tf||(src||'')!==(g.src||'')){g.cEnd=0;return nc}var f=nc[0][0],k=0;while(k<o.length&&o[k][0]<f)k++;return k?o.slice(0,k).concat(nc):nc}
 function termLoad(){var g=S.page;if(!g||g.id!='term')return;var tf=g.tf;alLoad(g);csLoad();
- if(!g.c&&g.cTried!==tf){g.cTried=tf;var ck=cKey(g);idbGet(ck).then(function(v){if(S.page===g&&g.tf===tf&&!g.c&&v&&v.c&&v.c.length&&Date.now()-v.at<7*86400000){g.c=v.c;g.src=v.src;g.ctf=tf;g.cEnd=0;termRender()}if(S.page===g&&g.tf===tf)termLoad()});return}
+ if(!g.c&&g.cTried!==tf){g.cTried=tf;var ck=cKey(g);idbGet(ck).then(function(v){if(S.page===g&&g.tf===tf&&!g.c&&v&&v.c&&v.src&&cOk(v.c)&&Date.now()-v.at<7*86400000){g.c=v.c;g.src=v.src;g.ctf=tf;g.cEnd=0;termRender()}if(S.page===g&&g.tf===tf)termLoad()});return}
  var since=g.c&&g.ctf===tf&&g.c.length?g.c[g.c.length-1][0]:0;
  termReq(g,0,since).then(function(d){if(S.page!==g||g.tf!==tf)return;
   g.cErr=0;if(d.inc){if(!g.c||!g.c.length){g.c=null;g.cTried=tf;termLoad();return}if((d.src||null)!==(g.src||null)){termFull(g,tf);return}   /* 632: manba almashdi — eski shamlar yangisi kelguncha turadi */var lo=(d.c[0]||[since])[0],lb=g.c[g.c.length-1],nc=(d.c||[]).slice();if(g.lvOk&&Date.now()-g.lvOk<6000&&lb)nc=nc.map(function(x){return x[0]===lb[0]?lb:x});   /* 576: jonli yangilangan oxirgi sham keshdagi eskisi bilan almashtirilmasin */
   g.c=g.c.filter(function(x){return x[0]<lo}).concat(nc);if(g.ch&&g.c.length&&!g.view)g.chi.price=+g.c[g.c.length-1][4];if(!g.cx&&!g.df)g.adds=d.adds||g.adds||[];cSave(g);termRender();return}
   if(!(d.c||[]).length){   /* 632: bo'sh javob — mavjud shamlar saqlanadi, 3 martagacha qayta urinish; birja fyuchersi (chCx) bo'sh bo'lsa — oddiy manbaga */
    g.cEmp=(g.cEmp||0)+1;if(g.cEmp<=3){setTimeout(function(){if(S.page===g&&g.tf===tf)termLoad()},1200*g.cEmp);return}
-   if(chCxReq(g)){g.cxNo=1;g.cEmp=0;g.c=null;g.cTried=tf;termLoad();return}setTimeout(function(){if(S.page===g&&g.tf===tf&&(!g.c||!g.c.length))termLoad()},10000);if(g.c&&g.c.length)return}else g.cEmp=0;
+   var cq0=chCxReq(g);if(cq0){toast(esc([XEN[cq0.ex]+' shamlari hozir olinmadi — grafik boshqa manbadan (sarlavhada ko\'rsatilgan), pozitsiya chiziqlari yashirildi',XEN[cq0.ex]+': свечи сейчас недоступны — график из другого источника (указан в заголовке), линии позиции скрыты',XEN[cq0.ex]+' candles unavailable right now — chart from another source (shown in the header), position lines hidden'][gxL()]));g.cxNo=1;g.cEmp=0;g.c=null;g.cTried=tf;termLoad();return}   /* 636: jim emas */setTimeout(function(){if(S.page===g&&g.tf===tf&&(!g.c||!g.c.length))termLoad()},10000);if(g.c&&g.c.length)return}else g.cEmp=0;
   g.c=termMerge(g,d.c||[],d.src);if(g.ch&&g.c.length&&!g.view)g.chi.price=+g.c[g.c.length-1][4];g.src=d.src||null;g.ctf=tf;if(!g.cx&&!g.df)g.adds=d.adds||[];cSave(g);termRender()}).catch(function(){g.cErr=(g.cErr||0)+1;setTimeout(function(){if(S.page===g&&g.tf===tf)termLoad()},g.cErr<=3?1500*g.cErr:10000)})}
 function termFull(g,tf){if(g.cFull)return;g.cFull=1;termReq(g,0,0).then(function(d){g.cFull=0;if(S.page!==g||g.tf!==tf)return;var c=d.c||[];if(!c.length)return;
  g.c=c;g.src=d.src||null;g.ctf=tf;g.cEnd=0;if(g.ch&&!g.view)g.chi.price=+c[c.length-1][4];if(!g.cx&&!g.df)g.adds=d.adds||g.adds||[];cSave(g);termRender()}).catch(function(){g.cFull=0})}
@@ -1842,7 +1850,7 @@ function termMarks(i){var M=[];if(i.ch)return M;
  if(i.opened&&i.status!='PENDING')M.push({t:Date.parse(i.opened),p:+(i.entry_first||i.entry),buy:i.side=='LONG'});
  /* 320: qo'shimcha limitlar (kirish tomoni) va qisman sotishlar (chiqish tomoni) */
  (i.marks||[]).forEach(function(m){if(m.t)M.push({t:Date.parse(m.t),p:+m.p,buy:(m.k=='add')==(i.side=='LONG')})});return M}
-function termLines(i,g){if(i.ch){var bc=chCx(g);if(bc)return cxLines(cxItem(bc),bc);var pq=chPp(g);return pq?ppLines(pq,g):[]}if(i.cx)return cxLines(i,g);if(i.df)return dfLines(i,g);var L=[],pend=i.status=='PENDING';
+function termLines(i,g){if(i.ch){var bc=chCxL(g);if(bc)return cxLines(cxItem(bc),bc);if(chCx(g))return[];var pq=chPp(g);return pq?ppLines(pq,g):[]}if(i.cx)return pxOk(g,g.cx.ex,g.cx.sym,g.cx.mkt=='spot')?cxLines(i,g):[];if(i.df)return dfLines(i,g);var L=[],pend=i.status=='PENDING';
  /* 316: TP/SL da kutilayotgan natija ($, summa yo'q bo'lsa %), kirishda — unrealized */
  var e=+i.entry,dir=i.side=='LONG'?1:-1,lv=i.lev||1,al=i.alloc,rest=Math.max(0,1-(i.filled||0)),
   at=function(p){var pc=(p/e-1)*100*dir*lv*rest;return al?fm(pc/100*al):fpc(pc)},un=i.unreal;
@@ -2179,7 +2187,7 @@ function ssClose(){fadeRm(document.getElementById('ssm'),260);setTimeout(functio
 function ssDraw(keep){var l=document.getElementById('ssl'),m=document.getElementById('ssm');if(!l||!m)return;var T=SST[gxL()],q=wlBase(SS.q||'')||String(SS.q||'').toUpperCase().replace(/[^A-Z0-9]/g,''),P=LW.wlp||{},WL=wlGet();
  [].forEach.call(m.querySelectorAll('[data-c]'),function(x){x.classList.toggle('on',x.getAttribute('data-c')==SS.cat)});
  var c=null;try{c=JSON.parse(localStorage.getItem('tc_wlall')||'null')}catch(e){}var A=(c&&c.r)||[],ix={};A.forEach(function(r){ix[r[0]]=r});
- var R,hd='',kr=function(x){var o=wlPk(x),r=(ix[o.s]||[o.s,P[o.s]?P[o.s][0]:null,P[o.s]?P[o.s][1]:null,0]).slice();if(o.ex){r.ex=o.ex;r.mk=o.mk||'spot';if(o.ex=='ix')r.ix=1}else if(o.mk)r.mk='fut';return r};
+ var R,hd='',kr=function(x){var o=wlPk(x),tq=wlPx(x,P,LW.wlpk),r=(ix[o.s]||[o.s,tq?tq[0]:null,tq?tq[1]:null,0]).slice();if(o.ex){r.ex=o.ex;r.mk=o.mk||'spot';if(o.ex=='ix')r.ix=1}else if(o.mk)r.mk='fut';return r};
  if(SS.cat=='wl')R=WL.map(kr).filter(function(r){return!q||r[0].indexOf(q)>=0});
  else if(!q){var rc=ssRec();hd=rc.length?'<div class="ssg">'+esc(T[6])+'</div>':'';R=rc.map(kr).concat(A.filter(function(r){return rc.indexOf(r[0])<0}).slice(0,60))}
  else{var pre=[],mid=[];A.forEach(function(r){var i=r[0].indexOf(q);if(i==0)pre.push(r);else if(i>0)mid.push(r)});pre.sort(function(a,b){return(a[0]==q?-1:b[0]==q?1:a[0].length-b[0].length)});R=pre.concat(mid)}
@@ -2194,10 +2202,10 @@ function ssDraw(keep){var l=document.getElementById('ssl'),m=document.getElement
  if(!q&&(SS.cat=='all'||!SS.cat))R=IXD.map(function(k){var r=[k,null,null,0];r.ix=1;r.ex='ix';r.mk='spot';return r}).concat(R);   /* 599; 623: asosiylari */
  if(SS.cat=='fx'){R=['XAU','XAG'].concat(FXP).filter(function(k){return!q||ixMatch(SS.q).indexOf(k)>=0}).map(function(k){var r=[k,null,null,0];r.ix=1;r.ex='ix';r.mk='spot';return r});hd=''}   /* 623 */
  R=R.slice(0,80);SS.R=R;if(SS.i>=R.length)SS.i=Math.max(0,R.length-1);
- l.innerHTML=R.length?hd+R.map(function(r,i){var s=r[0],ch=r[2],mk=ssMk(r),wk=wlKey(s,mk,r.ex),inL=WL.indexOf(wk)>=0,pr=r[1]!=null?r[1]:P[s]?P[s][0]:null;if(ch==null&&P[s])ch=P[s][1];
+ l.innerHTML=R.length?hd+R.map(function(r,i){var s=r[0],ch=r[2],mk=ssMk(r),wk=wlKey(s,mk,r.ex),inL=WL.indexOf(wk)>=0,tk=wlPx(wk,P,LW.wlpk),pr=r[1]!=null?r[1]:tk?tk[0]:null;if(ch==null&&tk)ch=tk[1];
   var hq=function(x){var k=q?x.indexOf(q):-1;return k<0?esc(x):esc(x.slice(0,k))+'<u>'+esc(q)+'</u>'+esc(x.slice(k+q.length))};
   if(r.ix)return'<div class="ssr x'+(i==SS.i?' on':'')+'" data-s="'+esc(s)+'" data-mk="" data-ex="ix">'+ixIc(s,24)+'<span class="ssn"><b>'+esc(IXL[s][0])+'</b><small><span>'+esc(IXL[s][1])+'</span><span class="ssb">'+ixTag(s)+'</span></small></span>'
-   +'<span class="ssp">'+(P[s]?fp(P[s][0]):'')+'</span><span class="ssa'+(inL?' on':'')+'" '+(inL?'':'data-ad="'+esc(wk)+'"')+'>'+(inL?'✓':'+')+'</span></div>';   /* 599 */
+   +'<span class="ssp">'+(tk?fp(tk[0]):'')+'</span><span class="ssa'+(inL?' on':'')+'" '+(inL?'':'data-ad="'+esc(wk)+'"')+'>'+(inL?'✓':'+')+'</span></div>';   /* 599 */
   if(r.ex)return'<div class="ssr x'+(i==SS.i?' on':'')+'" data-s="'+esc(s)+'" data-mk="'+(mk=='fut'?'fut':'')+'" data-ex="'+r.ex+'">'+coinIc(s,26)+'<span class="ssn"><b>'+hq(s+'USDT')+(mk=='fut'?'<i>.P</i>':'')+'</b><small><span>'+(mk=='fut'?hq(s+'USDT')+' '+esc(T[15]):esc(s+' / Tether'))+'</span><span class="ssb">'+esc(mk=='fut'?T[16]:T[17])+'</span></small></span>'
    +'<span class="sxe">'+esc(XEN[r.ex])+'<span class="sxl">'+xeLogo(r.ex,18)+'</span></span>'
    +(SS.cmp?'<span class="ssa" data-cm="'+esc(s)+'" title="'+esc(T[9])+'">⇄</span>':'')+'<span class="ssa'+(inL?' on':'')+'" '+(inL?'':'data-ad="'+esc(wk)+'"')+'>'+(inL?'✓':'+')+'</span></div>';
@@ -2205,7 +2213,7 @@ function ssDraw(keep){var l=document.getElementById('ssl'),m=document.getElement
    +'<span class="ssp">'+(pr!=null?fp(pr):'')+'<small class="'+(ch==null?'':ch>=0?'u':'d')+'">'+(ch==null?'':(ch>=0?'+':'')+(+ch).toFixed(2)+'%')+'</small></span>'
    +(SS.cmp?'<span class="ssa" data-cm="'+esc(s)+'" title="'+esc(T[9])+'">⇄</span>':'')+'<span class="ssa'+(inL?' on':'')+'" '+(inL?'':'data-ad="'+esc(wk)+'"')+'>'+(inL?'✓':'+')+'</span></div>'}).join(''):'<div class="sse">'+esc(T[7])+'</div>';
  if(keep){var o=l.querySelector('.ssr.on');if(o)o.scrollIntoView({block:'nearest'})}
- clearTimeout(SS.pt);var need=R.slice(0,14).map(function(r){return r[0]}).filter(function(x){return!P[x]});if(need.length)SS.pt=setTimeout(function(){api('tickers',{syms:need}).then(function(d){LW.wlp=Object.assign(LW.wlp||{},d.t||{});ssDraw()}).catch(function(){})},350)}
+ clearTimeout(SS.pt);var nk=R.slice(0,14).map(function(r){return wlKey(r[0],ssMk(r),r.ex)}).filter(function(k){return!wlPx(k,P,LW.wlpk)}),need=nk.map(function(k){return wlPk(k).s});if(nk.length)SS.pt=setTimeout(function(){api('tickers',{syms:need,keys:nk}).then(function(d){LW.wlp=Object.assign(LW.wlp||{},d.t||{});LW.wlpk=Object.assign(LW.wlpk||{},d.k||{});ssDraw()}).catch(function(){})},350)}
 function ssPick(s,mk,ex){s=wlBase(s);if(!s)return;if(SS.cb){var cb=SS.cb;SS.cb=null;ssClose();cb(s,mk,ex);return}var k0=wlKey(s,mk,ex),rc=ssRec().filter(function(x){return x!==k0});rc.unshift(k0);try{localStorage.setItem('tc_ssr',JSON.stringify(rc.slice(0,8)))}catch(e){}ssClose();if(SS.cmp){ssCmp(s);return}wlGo(s,mk,ex)}
 function ssCmp(s){ssClose();var L=indList();if(!proIndOk(L))return;L.push({id:'c'+Date.now().toString(36),t:'cmp',on:1,p:Object.assign(indDefP('cmp'),{sym:s})});indLSave(L);indApply(true);lwVdRefresh();indLayout();indChip();toast('⇄ '+esc(s))}
 /* grafikda harf yozilsa — qidiruv oynasi shu harf bilan ochiladi */
@@ -2355,11 +2363,14 @@ function ofNa(k,sup,pf){if(!k||k.m!='ix')return false;if(sup&&ixOF())return fals
  if(!LW.g||!LW.g.c||!LW.g.c.length)return true;   /* shamlar (va manba) hali kelmagan — xabar keyin */
  if(LW.naK!==k.s){LW.naK=k.s;var L=gxL(),n=(IXL[k.s]||[k.s])[0];
  toast(esc((ixOF()?[n+': footprint, delta va bubbles — Binance '+n.slice(0,3)+'USDT perpetual savdolaridan; heatmap, T&S va aysberglar bu bozorda yo\'q',n+': футпринт, дельта и bubbles — по сделкам Binance '+n.slice(0,3)+'USDT perpetual; heatmap, T&S и айсберги здесь недоступны',n+': footprint, delta and bubbles use Binance '+n.slice(0,3)+'USDT perpetual trades; heatmap, T&S and icebergs are not available here']:[n+': footprint va order flow faqat kripto juftliklarda ishlaydi — bu bozorda xarid/sotuv savdolari ochiq emas',n+': футпринт и ордер-флоу работают только на крипто-парах — по этому рынку нет открытых данных о сделках',n+': footprint and order flow work on crypto pairs only — no public trade data for this market'])[L]||''))}return true}
+/* 636: order flow (footprint/delta/bubbles) faqat Binance manbasidagi grafikda — boshqa birja grafigiga Binance savdolari qo'yilmaydi */
+function ofSrcNa(d,pf){if(!d||d.err!='na')return false;LW[pf+'D']=null;LW.dv=(LW.dv||0)+1;if(pf=='db')indApply(true);else drDraw();var g=LW.g,L0=srcLbl(g)||'',q=(alKey(g)||{}).s+'|'+(g&&g.src);
+ if(LW.naS!==q){LW.naS=q;toast(esc([L0+': footprint, delta va bubbles bu birja grafigida yo\'q — faqat Binance manbasida ishlaydi',L0+': футпринт, дельта и bubbles недоступны на графике этой биржи — только для Binance',L0+': footprint, delta and bubbles are not available for this exchange chart — Binance sources only'][gxL()]))}return true}
 function ofOn(t){if(t=='fp')return ctS().t=='fp'?{p:{up:'#22c55e',dn:'#ef4444'}}:null;   /* 501: footprint — grafik turi (ctS) */
  return indList().filter(function(z){return z.on&&z.t==t})[0]||null}
 function ofKey(){var g=LW.g;if(!g)return null;var k=alKey(g);return k?k.s+'|'+g.tf:null}
-function fpNeed(){var g=LW.g,k=alKey(g||{});if(!g||!k||ofNa(k,1,'fp'))return;var key=k.s+'|'+g.tf;if(LW.fpK===key&&LW.fpT&&Date.now()-LW.fpT<30000)return;if(LW.fpK!==key)LW.fpD=null;LW.fpK=key;LW.fpT=Date.now();
- api('footprint',{sym:k.s,tf:g.tf,n:dw()?90:50,ix:k.m=='ix'?1:0}).then(function(d){if(LW.fpK!==key)return;LW.fpD=d;LW.dv=(LW.dv||0)+1;drDraw()}).catch(function(){LW.fpT=Date.now()-20000})}
+function fpNeed(){var g=LW.g,k=alKey(g||{});if(!g||!k||ofNa(k,1,'fp'))return;if(!g.c||!g.c.length)return;var key=k.s+'|'+g.tf+'|'+(g.src||'');if(LW.fpK===key&&LW.fpT&&Date.now()-LW.fpT<30000)return;if(LW.fpK!==key)LW.fpD=null;LW.fpK=key;LW.fpT=Date.now();
+ api('footprint',{sym:k.s,tf:g.tf,n:dw()?90:50,ix:k.m=='ix'?1:0,src:g.src||''}).then(function(d){if(LW.fpK!==key)return;if(ofSrcNa(d,'fp'))return;LW.fpD=d;LW.dv=(LW.dv||0)+1;drDraw()}).catch(function(){LW.fpT=Date.now()-20000})}
 function hmNeed(){var g=LW.g,k=alKey(g||{});if(!g||!k||ofNa(k,0,'hm'))return;var key=k.s+'|'+g.tf;if(LW.hmK===key&&LW.hmT&&Date.now()-LW.hmT<45000)return;if(LW.hmK!==key)LW.hmD=null;LW.hmK=key;LW.hmT=Date.now();
  api('heatmap',{sym:k.s,tf:g.tf,sp:1}).then(function(d){if(LW.hmK!==key)return;LW.hmD=d;LW.dv=(LW.dv||0)+1;drDraw()}).catch(function(){LW.hmT=Date.now()-35000})}
 /* heatmap — «screen» qatlamida (shamlar ustidan yorqin ko'rinadi, ularni to'smaydi); footprint — oddiy qatlam */
@@ -2399,8 +2410,8 @@ function tpoPaint(x,P,p){var D=LW.tpD,se=LW.se;if(!D||!se)return;var L=gxL();if(
   x.textBaseline='alphabetic';x.textAlign='left'})}
 function tpoNice(v){if(!(v>0))return 1;var e=Math.pow(10,Math.floor(Math.log10(v))),m=[1,2,2.5,5,10];for(var i=0;i<m.length;i++)if(v<=m[i]*e)return m[i]*e;return 10*e}
 /* ===== 502: Bubbles — katta hajmli daqiqalar (kichik TF shamlari) doira bo'lib: o'lcham ∝ √hajm, rang — xarid/sotuv ustunligi ===== */
-function bubNeed(p){var g=LW.g,k=alKey(g||{});if(!g||!k||ofNa(k,1,'bb'))return;var thr=Math.max(1.5,+p.thr||3),key=k.s+'|'+g.tf+'|'+thr;if(LW.bbK===key&&LW.bbT&&Date.now()-LW.bbT<30000)return;if(LW.bbK!==key)LW.bbD=null;LW.bbK=key;LW.bbT=Date.now();
- api('bubbles',{sym:k.s,tf:g.tf,thr:thr,n:dw()?200:120,ix:k.m=='ix'?1:0}).then(function(d){if(LW.bbK!==key)return;LW.bbD=d;if(d&&d.pro===false&&!LW.bbW&&!MCF){LW.bbW=1;proWall('bub')}LW.dv=(LW.dv||0)+1;drDraw()}).catch(function(){LW.bbT=Date.now()-20000})}
+function bubNeed(p){var g=LW.g,k=alKey(g||{});if(!g||!k||ofNa(k,1,'bb'))return;if(!g.c||!g.c.length)return;var thr=Math.max(1.5,+p.thr||3),key=k.s+'|'+g.tf+'|'+thr+'|'+(g.src||'');if(LW.bbK===key&&LW.bbT&&Date.now()-LW.bbT<30000)return;if(LW.bbK!==key)LW.bbD=null;LW.bbK=key;LW.bbT=Date.now();
+ api('bubbles',{sym:k.s,tf:g.tf,thr:thr,n:dw()?200:120,ix:k.m=='ix'?1:0,src:g.src||''}).then(function(d){if(LW.bbK!==key)return;if(ofSrcNa(d,'bb'))return;LW.bbD=d;if(d&&d.pro===false&&!LW.bbW&&!MCF){LW.bbW=1;proWall('bub')}LW.dv=(LW.dv||0)+1;drDraw()}).catch(function(){LW.bbT=Date.now()-20000})}
 function bubPaint(x,P,p){var D=LW.bbD,se=LW.se;if(!D||!se)return;var L=gxL();
  if(D.pro===false){x.font='600 10.5px sans-serif';x.textAlign='left';x.fillStyle='rgba(232,236,223,.6)';x.fillText(['Bubbles — Pro','Bubbles — Pro','Bubbles — Pro'][L],10,P.h-38);return}   /* 575 */
  if(D.err){x.font='600 10.5px sans-serif';x.textAlign='left';x.fillStyle='rgba(232,236,223,.6)';x.fillText(D.err=='tf'?['Bubbles: bu TF uchun yo\'q','Bubbles: недоступно на этом ТФ','Bubbles: not available on this TF'][L]:['Bubbles: ma\'lumot yo\'q (Binance spot juftligi kerak)','Bubbles: нет данных','Bubbles: no data'][L],10,P.h-38);return}
@@ -3544,8 +3555,8 @@ function cmpNeed(p){var g=LW.g;if(!g)return;var s0=cmpSym(p);if(!s0)return;var k
  LW.cmpK[key]=0;clearTimeout(LW.cmpTm);LW.cmpTm=setTimeout(function(){if(LW.cmpK[key]||!indList().some(function(x){return x.on&&x.t=='cmp'&&cmpSym(x.p)==s0}))return;LW.cmpK[key]=1;
   api('dfcandles',{sym:s0,tf:g.tf}).then(function(d){LW.cmpD[key]=d.c||[];if(!(d.c||[]).length)toast(esc(s0+': '+stl('cmp_na')));indApply(true)}).catch(function(){LW.cmpK[key]=0})},500)}
 /* 494: delta shamlari uchun bar ichidagi maks/min delta (server, kichik TF); kelmagan barlar — shamning o'z taker buy ulushidan */
-function dcNeed(){var g=LW.g,k=alKey(g||{});if(!g||!k||ofNa(k,1,'db'))return;var key=k.s+'|'+g.tf;if(LW.dbK===key&&LW.dbT&&Date.now()-LW.dbT<30000)return;if(LW.dbK!==key)LW.dbD=null;LW.dbK=key;LW.dbT=Date.now();
- api('deltabars',{sym:k.s,tf:g.tf,ix:k.m=='ix'?1:0}).then(function(d){if(LW.dbK!==key)return;var M={};(d.d||[]).forEach(function(r){M[Math.floor(r[0]/1000)]=[r[1],r[2],r[3]]});LW.dbD=M;indApply(true)}).catch(function(){LW.dbT=Date.now()-20000})}
+function dcNeed(){var g=LW.g,k=alKey(g||{});if(!g||!k||ofNa(k,1,'db'))return;if(!g.c||!g.c.length)return;var key=k.s+'|'+g.tf+'|'+(g.src||'');if(LW.dbK===key&&LW.dbT&&Date.now()-LW.dbT<30000)return;if(LW.dbK!==key)LW.dbD=null;LW.dbK=key;LW.dbT=Date.now();
+ api('deltabars',{sym:k.s,tf:g.tf,ix:k.m=='ix'?1:0,src:g.src||''}).then(function(d){if(LW.dbK!==key)return;if(ofSrcNa(d,'db'))return;var M={};(d.d||[]).forEach(function(r){M[Math.floor(r[0]/1000)]=[r[1],r[2],r[3]]});LW.dbD=M;indApply(true)}).catch(function(){LW.dbT=Date.now()-20000})}
 function ofNeed(t){var g=LW.g;if(!g)return;var k=alKey(g);if(!k||k.m!='crypto'){LW.of=LW.of||{};LW.of[t]=[];return}var key=k.s+'|'+g.tf;LW.ofK=LW.ofK||{};if(LW.ofK[t]===key)return;LW.ofK[t]=key;
  api('orderflow',{kind:t,sym:k.s,tf:g.tf}).then(function(d){if(LW.ofK[t]!==key)return;LW.of=LW.of||{};LW.of[t]=d.d||[];if(d.err)LW.ofK[t]=null;indApply(true)}).catch(function(){LW.ofK[t]=null})}
 /* seriyalar va panellar joylashuvi */
@@ -3953,7 +3964,7 @@ function lwShotCanvas(){return new Promise(function(ok,no){try{var cv=LW.ch.take
  x.fillStyle='#0b0b0c';x.fillRect(0,0,o.width,o.height);x.drawImage(cv,0,HH);
  /* 574: order flow qatlamlari (liquidation/liquidity heatmap, DOM, footprint, TPO, aysberg, avto tahlil…) — grafik ustidagi alohida canvas'lar; rasmga ham, ekrandagi tartib va aralashtirish rejimi bilan */
  try{[].forEach.call(LW.el.querySelectorAll(':scope > canvas'),function(c){if(c.style.display=='none'||!c.width||!c.height)return;var bm=c.style.mixBlendMode;x.save();if(bm&&bm!='normal')x.globalCompositeOperation=bm;x.drawImage(c,0,HH,c.width*dpr/(window.devicePixelRatio||1),c.height*dpr/(window.devicePixelRatio||1));x.restore()})}catch(e){}
- var i=termItem()||{},g=LW.g,c=(g&&g.c)||[],L=c[c.length-1];if(g&&g.view)i={symbol:g.view+'USDT',price:LW.wlp&&LW.wlp[g.view]?LW.wlp[g.view][0]:null};x.textBaseline='alphabetic';
+ var i=termItem()||{},g=LW.g,c=(g&&g.c)||[],L=c[c.length-1];if(g&&g.view){var ot0=ownTick(g);i={symbol:g.view+'USDT',price:ot0?ot0[0]:null}};x.textBaseline='alphabetic';
  x.fillStyle='#e8ecdf';x.font='800 '+Math.round(17*dpr)+'px '+F;var sx=Math.round(12*dpr),sy=Math.round(24*dpr);x.fillText(String(i.symbol||''),sx,sy);var w1=x.measureText(String(i.symbol||'')).width;
  x.font='700 '+Math.round(13*dpr)+'px '+F;x.fillStyle='rgba(232,236,223,.55)';x.fillText(' · '+(g&&g.tf||''),sx+w1,sy);var w2=x.measureText(' · '+(g&&g.tf||'')).width;
  if(i.price!=null){x.fillStyle='#c2f23a';x.fillText('  '+fp(i.price),sx+w1+w2,sy)}
@@ -4223,11 +4234,18 @@ function wlBase(s){return String(s||'').toUpperCase().replace(/[^A-Z0-9]/g,'').r
 function termOwnSym(){var i=termItem();return i?wlBase(i.symbol):''}
 function wlTog(){LW.wl=!LW.wl;if(LW.wl)LW.rp=null;wlRender();lwFsHdr();if(LW.wl)wlPoll();else clearTimeout(LW.wlT)}
 function wlPoll(){clearTimeout(LW.wlT);if(!LW.wl||!LW.fs)return;var L=wlGet(),own=termOwnSym();if(own&&L.indexOf(own)<0)L=[own].concat(L);
- api('tickers',{syms:wlBs(L)}).then(function(d){LW.wlp=d.t||{};wlRender();deskPost()}).catch(function(){});LW.wlT=setTimeout(wlPoll,document.hidden?30000:12000)}
+ api('tickers',{syms:wlBs(L),keys:L}).then(function(d){LW.wlp=d.t||{};LW.wlpk=d.k||{};wlRender();deskPost()}).catch(function(){});LW.wlT=setTimeout(wlPoll,document.hidden?30000:12000)}
+/* 636: narx kalit bo'yicha (o'z birjasidan); birja ko'rsatilgan kalitga boshqa manba narxi qo'yilmaydi. Eski «BTC» kalitlari — MEXC spot */
+function wlPx(k,PB,PK){var o=wlPk(k);if(PK&&PK[k])return PK[k];if(o.ex&&o.ex!='mx'&&o.ex!='ix'||o.mk)return null;return PB&&PB[o.s]||null}
+/* grafikdagi juftlik — narx grafikning o'zidan (qaysi birjadan ochilgan bo'lsa) */
+/* 636: grafik shamlari qaysi manbadan kelgan bo'lsa sarlavhada o'shani ko'rsatish (g.src) — eski «BTC» kaliti Binance spotdan
+   ochilsa ham foydalanuvchi buni ko'radi; birja aniq tanlangan (g.ex) ko'rinishda alohida yorliq bor */
+function srcLbl(g){if(!g||g.cx||g.df||(g.ex&&g.view))return'';var s=g.src||'',m=s.match(/^x:([a-z]+):([sp])$/);if(m)return XEN[m[1]]?XEN[m[1]].toUpperCase()+(m[2]=='p'?' · PERP':' · SPOT'):'';return{binance:'BINANCE · SPOT',exchange:'MEXC · SPOT',futures:'MEXC · PERP',ofp:'BINANCE · PERP'}[s]||''}
+function ownTick(g){if(!g||!g.c||!g.c.length)return null;var c=g.c,l=+c[c.length-1][4],t=c[c.length-1][0]-864e5,r=null;for(var i=c.length-1;i>=0;i--){if(c[i][0]<=t){r=+c[i][4];break}}return[l,r?Math.round((l/r-1)*1e4)/100:null]}
 function wlRender(){if(S.page&&S.page.id=='wl')wpDraw();var f=document.getElementById('lwfsb');if(!f)return;var p=document.getElementById('lwwl');if(!LW.wl){if(p)p.remove();return}
  if(!p){p=document.createElement('div');p.id='lwwl';f.appendChild(p)}var ae=document.activeElement&&document.activeElement.id=='wlin',iv=ae?document.getElementById('wlin').value:'';
  var O=wlAll(),so=O.so||'m',L=wlGet(),own=termOwnSym(),g=LW.g,cur=wlCurK(),P0=LW.wlp||{},P={},L2=L.filter(function(x){return x!==own}),ch_=function(x){return P[x]?P[x][1]:-1e9};
- L.concat([own]).forEach(function(k){var t0=P0[wlPk(k).s];if(t0)P[k]=t0});
+ L.concat([own]).forEach(function(k){var t0=wlPx(k,P0,LW.wlpk);if(t0)P[k]=t0});if(own){var ot=ownTick(g);if(ot)P[own]=ot}   /* 636 */
  if(so=='cd')L2.sort(function(a,b){return ch_(b)-ch_(a)});else if(so=='ca')L2.sort(function(a,b){return(P[a]?P[a][1]:1e9)-(P[b]?P[b][1]:1e9)});else if(so=='nm')L2.sort();
  var rows=(own?[own]:[]).concat(L2),SOL={m:'⇅',cd:'%↓',ca:'%↑',nm:'A–Z'};
  p.innerHTML='<div class="wlh"><b class="wln" onclick="wlLists(this)">'+esc(O.n)+' ▾</b><span class="wlso" onclick="wlSort()" title="sort">'+SOL[so]+'</span><span class="wlx" onclick="wlTog()">✕</span></div><div class="wla"><input id="wlin" autocomplete="off" autocapitalize="characters" placeholder="'+esc(stl('wl_find'))+'" oninput="wlFind(this.value)" onkeydown="if(event.key==\'Enter\')wlAdd()">'+(LW.wlq?'<span onclick="wlFind(\'\',1)">✕</span>':'<span onclick="wlAdd()">+</span>')+'</div><div class="wll">'
@@ -4253,8 +4271,8 @@ function wlGo(s,mk,ex){var g=LW.g;if(!g)return;mk=mk=='fut'?'fut':null;ex=XEN[ex
  var own=termOwnSym(),nv=s===own&&!mk&&!ex?null:s;if(nv===(g.view||null)&&mk===(g.mk||null)&&ex===(g.ex||null))return;g.view=nv;g.mk=mk;g.ex=nv?ex:null;g.c=null;g.cEnd=0;g.src=null;g.vr=null;tick();termRender();termLoad();setTimeout(wlRender,50)}
 function mcPost(){if(!MCF||!LW.g)return;var g=LW.g,s=g.view||g.ch||'',k=[s,g.tf,g.mk||'',g.ex||''].join('|');if(k===LW.mcpk)return;LW.mcpk=k;try{parent.postMessage({tc:'mc',i:MCX,s:s,tf:g.tf,mk:g.mk||null,ex:g.ex||null},location.origin)}catch(e){}}
 function lwFsHdr(){setTimeout(mcPost,0);var h=document.getElementById('lwfsh'),g=LW.g;if(!h||!g)return;var i=termItem()||{};
- var vs=g.view,vp=vs&&LW.wlp&&LW.wlp[vs]?LW.wlp[vs][0]:null;
- h.innerHTML='<span class="fsx" onclick="lwFs(false)">✕</span>'+(dw()?'':'<span class="fsx'+(LW.wl?' on':'')+'" onclick="wlTog()" title="watchlist">☰</span>')+''+(dw()?'<span class="dsy" onclick="ssOpen()" title="'+esc(SST[gxL()][0])+'">'+(g.ex=='ix'&&vs&&IXL[vs]?ixIc(vs,18):coinIc(vs||wlBase(i.symbol)||'',18))+'<b>'+esc(vs?(g.ex=='ix'&&IXL[vs]?IXL[vs][0]:vs+'USDT'):String(i.symbol||''))+(g.mk=='fut'?'.P':'')+'</b>'+(g.ex&&g.view?'<small class="dmk">'+esc(g.ex=='ix'?ixTag(vs):XEN[g.ex].toUpperCase())+'</small>':(function(){var q=chCxReq(g);return q?'<small class="dmk">'+esc(XEN[q.ex].toUpperCase()+(q.mk?' · PERP':' · SPOT'))+'</small>':''})())+TRS.q+'</span><span class="dsc" onclick="ssOpen(\'\',1)" title="'+esc(SST[gxL()][1])+'">'+TRS.p+'</span>':'<span class="sym">'+esc(vs?vs+'USDT':String(i.symbol||''))+(g.mk=='fut'?' <small class="dmk">PERP</small>':'')+(g.ex&&g.view?' <small class="dmk">'+esc(XEN[g.ex].toUpperCase())+'</small>':'')+'</span>')+'<span class="px">'+(vs?(vp!=null?fp(vp):''):(i.price!=null?fp(i.price):''))+'</span><span class="lwsep"></span><span class="lwtb fsa">'+(dw()?drActW(g):drAct(g))+'</span>'+(dw()?'<span id="gxslot"></span>':'')+'<span class="sp"></span>'+(dw()?drActR(g):'')
+ var vs=g.view,vt=vs?ownTick(g):null,vp=vt?vt[0]:null;
+ h.innerHTML='<span class="fsx" onclick="lwFs(false)">✕</span>'+(dw()?'':'<span class="fsx'+(LW.wl?' on':'')+'" onclick="wlTog()" title="watchlist">☰</span>')+''+(dw()?'<span class="dsy" onclick="ssOpen()" title="'+esc(SST[gxL()][0])+'">'+(g.ex=='ix'&&vs&&IXL[vs]?ixIc(vs,18):coinIc(vs||wlBase(i.symbol)||'',18))+'<b>'+esc(vs?(g.ex=='ix'&&IXL[vs]?IXL[vs][0]:vs+'USDT'):String(i.symbol||''))+(g.mk=='fut'?'.P':'')+'</b>'+(g.ex&&g.view?'<small class="dmk">'+esc(g.ex=='ix'?ixTag(vs):XEN[g.ex].toUpperCase())+'</small>':(function(){var q=chCxReq(g),L0=srcLbl(g);return L0?'<small class="dmk">'+esc(L0)+'</small>':q?'<small class="dmk">'+esc(XEN[q.ex].toUpperCase()+(q.mk?' · PERP':' · SPOT'))+'</small>':''})())+TRS.q+'</span><span class="dsc" onclick="ssOpen(\'\',1)" title="'+esc(SST[gxL()][1])+'">'+TRS.p+'</span>':'<span class="sym">'+esc(vs?vs+'USDT':String(i.symbol||''))+(srcLbl(g)?' <small class="dmk">'+esc(srcLbl(g))+'</small>':(g.mk=='fut'?' <small class="dmk">PERP</small>':'')+(g.ex&&g.view?' <small class="dmk">'+esc(XEN[g.ex].toUpperCase())+'</small>':''))+'</span>')+'<span class="px">'+(vs?(vp!=null?fp(vp):''):(i.price!=null?fp(i.price):''))+'</span><span class="lwsep"></span><span class="lwtb fsa">'+(dw()?drActW(g):drAct(g))+'</span>'+(dw()?'<span id="gxslot"></span>':'')+'<span class="sp"></span>'+(dw()?drActR(g):'')
   +(dw()?'':'<span class="fsx wd" onclick="lwShot(\'dl\')" title="download">'+FSI.dl+'</span><span class="fsx wd" onclick="lwShot(\'share\')" title="share">'+FSI.sh+'</span>')+'<span class="fsx" onclick="lwFs(false)" title="exit">'+FSI.out+'</span>';
  var l=document.getElementById('lwfsl');if(l)l.innerHTML=drBar(g,true);if(dw()){rlDraw();adMount()}lwFsMob();lwFsCtl();drTb();lwLeg(null);deskPost()}
 /* 605: telefon (to'liq ekran) — TradingView mobil kabi: yuqori qator yo'q, grafik butun ekran; pastda ikki guruh:
@@ -4272,7 +4290,7 @@ function lwMMore(el){var g=LW.g;if(!g)return;var it=function(ic,n,f,on){return'<
   +(g.sig?it('<b style="width:17px;text-align:center">'+PI.clip+'</b>',stl('sa'),'sigAttach()'):'')+it(FSI.dl,stl('dl'),'lwShot(\'dl\')')+it(FSI.sh,stl('shr'),'lwShot(\'share\')')+it(ic('book',17),gdT().t,'lwFs(false);guideOpen(\'full\')')
   +it('<b style="width:17px;text-align:center;font-size:10px;letter-spacing:.04em">PRO</b>','Pro','proWall(\'pro\')')+it(FSI.out,['Yopish','Закрыть','Close'][L],'lwFs(false)'),false)}
 /* 455: qobiqqa (tab nomi) — joriy tanga, narx, 24s % */
-function deskPost(){if(!EMB||!DESK||!LW.g)return;var g=LW.g,i=termItem()||{},vs=g.view,sym=vs||wlBase(i.symbol),P=LW.wlp&&LW.wlp[sym],px=vs?(P?P[0]:null):(i.price!=null?i.price:P?P[0]:null);var k=sym+'|'+px;if(k===LW.dpk)return;LW.dpk=k;try{parent.postMessage({tc:'sym',sym:sym,px:px,ch:P?P[1]:null},location.origin)}catch(e){}}
+function deskPost(){if(!EMB||!DESK||!LW.g)return;var g=LW.g,i=termItem()||{},vs=g.view,sym=vs||wlBase(i.symbol),P=ownTick(g)||(LW.wlp&&!g.ex&&!g.mk&&LW.wlp[sym]),px=vs?(P?P[0]:null):(i.price!=null?i.price:P?P[0]:null);var k=sym+'|'+px;if(k===LW.dpk)return;LW.dpk=k;try{parent.postMessage({tc:'sym',sym:sym,px:px,ch:P?P[1]:null},location.origin)}catch(e){}}
 /* 411: to'liq ekranda limit/TP/SL boshqaruvi (Saqlash/Bekor, + TP/SL/Limit) — sahifadagi #tctl nusxasi grafik ostida */
 function lwFsCtl(){var f=document.getElementById('lwfsf');if(!f)return;var c=document.getElementById('tctl'),h=c?c.innerHTML.replace(/ id="[^"]*"/g,''):'';
  if(LW.g&&LW.g.view)h='';var key=(h.match(/onclick="[^"]*"/g)||[]).join('|')+'#'+(h.match(/class="[^"]*"/g)||[]).join('|');
@@ -4431,16 +4449,16 @@ function wpL(i){return WPT[i][gxL()]}
 var WPI={ed:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></svg>',ls:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1.2" fill="currentColor"/><circle cx="3.5" cy="12" r="1.2" fill="currentColor"/><circle cx="3.5" cy="18" r="1.2" fill="currentColor"/></svg>',
  sr:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>'};
 function wlPage(){tick();S.page={id:'wl'};WP.q='';WP.r=null;WP.ed=0;WP.old={};var p=document.getElementById('page');p.scrollTop=0;wpDraw();pageShow();wpPoll()}
-function wpPoll(){clearTimeout(WP.T);if(!S.page||S.page.id!='wl')return;var L=wlGet();if(L.length)api('tickers',{syms:wlBs(L),nm:1}).then(function(d){if(!S.page||S.page.id!='wl')return;WP.old=WP.P;WP.P=d.t||{};var n=d.n||{};for(var k in n)WP.N[k]=n[k];wpDraw(1);setTimeout(function(){document.querySelectorAll('.wpv b.fu,.wpv b.fd').forEach(function(e){e.className=''})},900)}).catch(function(){});WP.T=setTimeout(wpPoll,document.hidden?30000:8000)}
+function wpPoll(){clearTimeout(WP.T);if(!S.page||S.page.id!='wl')return;var L=wlGet();if(L.length)api('tickers',{syms:wlBs(L),keys:L,nm:1}).then(function(d){if(!S.page||S.page.id!='wl')return;WP.old=WP.P;WP.oldK={};wlGet().forEach(function(k){var t=wlPx(k,WP.P,WP.PK);if(t)WP.oldK[k]=t});WP.P=d.t||{};WP.PK=d.k||{};var n=d.n||{};for(var k in n)WP.N[k]=n[k];wpDraw(1);setTimeout(function(){document.querySelectorAll('.wpv b.fu,.wpv b.fd').forEach(function(e){e.className=''})},900)}).catch(function(){});WP.T=setTimeout(wpPoll,document.hidden?30000:8000)}
 function wpChg(px,pc){if(px==null||pc==null)return null;var o=px/(1+pc/100);return px-o}
 /* TradingView kabi: ~4 qiymatli raqam (91,416.97 · 4.577 · 0.3059 · 0.007116) */
 function wpDg(px){var a=Math.abs(+px)||0;if(!a)return 2;return Math.max(2,Math.min(10,3-Math.floor(Math.log10(a))))}
 function wpFp(px){var dg=wpDg(px);return(+px).toLocaleString('en-US',{minimumFractionDigits:dg,maximumFractionDigits:dg})}
 function wpFmtD(d,px){var dg=wpDg(px);return(d>=0?'+':'−')+Math.abs(d).toLocaleString('en-US',{minimumFractionDigits:dg,maximumFractionDigits:dg})}
-function wpRow(k){var q=wlPk(k),s=q.s,t=WP.P[s],px=t?t[0]:null,pc=t?t[1]:null,d=wpChg(px,pc),cl=pc==null?'':pc>=0?'u':'d',o=WP.old[s],fl=o&&px!=null&&o[0]!=null&&o[0]!==px?(px>o[0]?' fu':' fd'):'',nm=WP.N[s];
+function wpRow(k){var q=wlPk(k),s=q.s,t=wlPx(k,WP.P,WP.PK),px=t?t[0]:null,pc=t?t[1]:null,d=wpChg(px,pc),cl=pc==null?'':pc>=0?'u':'d',o=WP.oldK&&WP.oldK[k]||null,fl=o&&px!=null&&o[0]!=null&&o[0]!==px?(px>o[0]?' fu':' fd'):'',nm=WP.N[s];
  return'<div class="wpr" onclick="wpGo(\''+k+'\')">'+(q.ex=='ix'?ixIc(s,44):coinIc(s,44))+'<div class="wpm"><b>'+esc(wlLbl(k))+wlExB(k)+'</b><span>'+esc(q.ex=='ix'&&IXL[s]?IXL[s][1]:(q.ex?XEN[q.ex]+' · ':'')+(q.mk?'Futures':nm?nm+' / TetherUS':s+' / USDT'))+'</span></div><div class="wpv"><b class="'+fl.trim()+'">'+(px!=null?wpFp(px):'—')+'</b><span class="'+cl+'">'+(d!=null?wpFmtD(d,px)+' '+(pc>=0?'+':'−')+Math.abs(pc).toFixed(2)+'%':'')+'</span></div>'
   +(WP.ed?'<i class="wpe" onclick="event.stopPropagation();wlUp(\''+k+'\');wpDraw()">▴</i><i class="wpe x" onclick="event.stopPropagation();wlDel(\''+k+'\');wpDraw()">×</i>':'')+'</div>'}
-function wpDraw(soft){var p=document.getElementById('page');if(!S.page||S.page.id!='wl'||!p)return;var O=wlAll(),so=O.so||'m',L=wlGet(),P={},ch_=function(x){return P[x]&&P[x][1]!=null?P[x][1]:-1e9};L.forEach(function(k){var t0=WP.P[wlPk(k).s];if(t0)P[k]=t0});
+function wpDraw(soft){var p=document.getElementById('page');if(!S.page||S.page.id!='wl'||!p)return;var O=wlAll(),so=O.so||'m',L=wlGet(),P={},ch_=function(x){return P[x]&&P[x][1]!=null?P[x][1]:-1e9};L.forEach(function(k){var t0=wlPx(k,WP.P,WP.PK);if(t0)P[k]=t0});
  if(so=='cd')L.sort(function(a,b){return ch_(b)-ch_(a)});else if(so=='ca')L.sort(function(a,b){return(P[a]&&P[a][1]!=null?P[a][1]:1e9)-(P[b]&&P[b][1]!=null?P[b][1]:1e9)});else if(so=='nm')L.sort();
  var SOL={m:'⇅',cd:'%↓',ca:'%↑',nm:'A–Z'},ae=document.activeElement&&document.activeElement.id=='wpin';
  var body=WP.q!==''&&WP.sr?wpRes():(L.length?L.map(wpRow).join(''):'<div class="wpz">'+esc(wpL(4))+'</div>');
@@ -4488,7 +4506,7 @@ function chOpenKey(key){api('chartpub',{op:'get',key:key}).then(function(r){if(!
 function sigAttach(){var g=LW.g;if(!g||!g.sig)return;var D=drGet();confirmBox(stl(D.length?'sa_q':'sa_rm'),function(){api('chartpub',{op:'sig',sig:g.sig,d:D,inds:indList(),tf:g.tf}).then(function(r){haptic('success');toast(PI.ok+' '+esc(stl(r.key?'sa_ok':'sa_off')))}).catch(function(){toast(esc(t('err')))})})}
 function tplShare(n){if(!SET||!SET.tp)return;var k=SET.tp.k,v=(tplAll()[k]||{})[n];if(!v)return;api('chartpub',{op:'tpl',k:k,n:n,v:v}).then(function(r){if(!r.key)return;var u='https://t.me/'+(S.bot||BOT)+'?startapp=tp_'+r.key;
  try{tg.openTelegramLink('https://t.me/share/url?url='+encodeURIComponent(u)+'&text='+encodeURIComponent('📐 '+n))}catch(e){openLink(u)}}).catch(function(){toast(esc(t('err')))})}
-function lwLines(force){var g=LW.g,se=LW.se;if(!g||!se||LW.drag&&!force)return;var i=termItem();if(!i)return;var L=(g.view&&!(g.ch&&(chCx(g)||chPp(g)))?[]:termLines(i,g)).concat(alLines(g)).concat(otLines());   /* 602: boshqa juftlik ko'rilganda ham birja/simulyator pozitsiyasi */LW.L=L;
+function lwLines(force){var g=LW.g,se=LW.se;if(!g||!se||LW.drag&&!force)return;var i=termItem();if(!i)return;var L=(g.view&&!(g.ch&&(chCxL(g)||chPp(g)))?[]:termLines(i,g)).concat(alLines(g)).concat(otLines());   /* 602: boshqa juftlik ko'rilganda ham birja/simulyator pozitsiyasi */LW.L=L;
  var sig=JSON.stringify(L.map(function(l){return[l.k,l.p,l.lb,l.c,l.hit,l.dr]}))+(g.xarm?g.xarm.k:'')+(LW.arm?LW.arm.k:'');
  if(sig!==LW.sig||force){LW.sig=sig;
   Object.keys(LW.pl).forEach(function(k){if(!L.some(function(l){return l.k==k})){se.removePriceLine(LW.pl[k].pl);LW.pl[k].el.remove();LW.pl[k].hd.remove();delete LW.pl[k]}});

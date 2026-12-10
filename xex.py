@@ -63,3 +63,23 @@ def kfn(market: str):
             out.append(c)
         return out
     return fn
+
+
+_XT: dict = {}
+
+
+async def tickers(ex: str, mk: str) -> dict:
+    """636: birja/bozor bo'yicha narxlar {asos: [narx, 24s %]} (relay), 10 s kesh; xato — bo'sh (boshqa birjaga o'tilmaydi)."""
+    k = (ex, mk)
+    hit = _XT.get(k)
+    if hit and time.time() - hit[0] < 10:
+        return hit[1]
+    try:
+        d = await _relay("xt", f"{ex}:{mk}", "")
+    except Exception as e:
+        log.info("Narxlar (relay %s %s) olinmadi: %s", ex, mk, type(e).__name__)
+        d = None
+    if isinstance(d, dict) and d:
+        _XT[k] = (time.time(), d)
+        return d
+    return hit[1] if hit else {}
