@@ -32,7 +32,9 @@ async def syms() -> dict:
         log.info("Birja juftliklari (relay) olinmadi: %s", type(e).__name__)
         d = None
     if isinstance(d, dict) and d:
-        _SYMS["d"], _SYMS["at"] = d, time.time()
+        bn = d.get("bn") or []
+        full = len(bn) > 1 and bool(bn[1])        # 634b: Binance perpetual ro'yxati bo'sh bo'lsa — 2 daqiqada qayta
+        _SYMS["d"], _SYMS["at"] = d, time.time() if full else time.time() - 21600 + 120
     else:
         _SYMS["d"], _SYMS["at"] = _SYMS["d"] or {}, time.time() - 20999
     return _SYMS["d"]

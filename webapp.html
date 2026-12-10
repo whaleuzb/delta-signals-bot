@@ -2164,7 +2164,7 @@ function ixMatch(q){q=String(q||'').toUpperCase().replace(/[^A-Z0-9]/g,'');retur
 var XEI={bn:'<svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor"><path d="M12 3l2.6 2.6L12 8.2 9.4 5.6zM6.4 8.6L9 11.2 6.4 13.8 3.8 11.2zM17.6 8.6l2.6 2.6-2.6 2.6-2.6-2.6zM12 9.4l2.6 2.6L12 14.6 9.4 12zM12 15.8l2.6 2.6L12 21l-2.6-2.6z"/></svg>',
  okx:'<svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor"><path d="M3 3h6v6H3zM15 3h6v6h-6zM9 9h6v6H9zM3 15h6v6H3zM15 15h6v6h-6z"/></svg>',by:'BY',mx:'M',bg:'BG'};
 function xsList(){var c=null;try{c=JSON.parse(localStorage.getItem('tc_xs2')||'null')}catch(e){}if(c&&c.d&&Date.now()-c.at<21600000){SS.xs=c.d;return Promise.resolve(c.d)}if(SS.xsP)return SS.xsP;
- SS.xsP=api('xsyms',{}).then(function(d){SS.xsP=null;var x=d.d||{};SS.xs=x;if(Object.keys(x).length)try{localStorage.setItem('tc_xs2',JSON.stringify({at:Date.now(),d:x}))}catch(e){}return x}).catch(function(){SS.xsP=null;return{}});return SS.xsP}
+ SS.xsP=api('xsyms',{}).then(function(d){SS.xsP=null;var x=d.d||{};SS.xs=x;if(Object.keys(x).length&&x.bn&&x.bn[1]&&x.bn[1].length)try{localStorage.setItem('tc_xs2',JSON.stringify({at:Date.now(),d:x}))}catch(e){}return x}).catch(function(){SS.xsP=null;return{}});return SS.xsP}
 function xsIdx(A){var X=SS.xs||(SS.xs=(function(){try{var c=JSON.parse(localStorage.getItem('tc_xs2')||'null');return c&&c.d}catch(e){}})()||{}),I={};
  if(SS.xI&&SS.xI.a===A&&SS.xI.x===X)return SS.xI.i;
  var add=function(b,ex,m){var o=I[b]||(I[b]={s:{},p:{}});o[m][ex]=1};

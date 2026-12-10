@@ -258,11 +258,20 @@ async def _xsyms() -> dict:
     out: dict = {}
     async with httpx.AsyncClient(timeout=25, headers={"User-Agent": "tc-relay"}) as c:
         async def js(u, q=None, bn=False):
-            try:
-                r = await (bn_get(c, u, q) if bn else c.get(u, params=q))
-                return r.json() if r.status_code == 200 else None
-            except Exception:
-                return None
+            for _try in range(2):
+                try:
+                    r = await (bn_get(c, u, q) if bn else c.get(u, params=q))
+                    return r.json() if r.status_code == 200 else None
+                except BnBusy as e:
+                    # 634b: Binance vaqtincha cheklagan (og'irlik/429) — kutib bir marta qayta (avval darhol bo'sh ro'yxat 6 soatga qolardi)
+                    k = str(e) if str(e) in _BN else ("fut" if "fapi" in u else "spot")
+                    w = max(1.0, min(65.0, _BN[k]["until"] - _time.time() + 1))
+                    if _try:
+                        return None
+                    await asyncio.sleep(w)
+                except Exception:
+                    return None
+            return None
 
         async def bn():
             a = await js("https://api.binance.com/api/v3/exchangeInfo", {"permissions": "SPOT", "symbolStatus": "TRADING"}, True)
@@ -323,7 +332,12 @@ async def _xsyms() -> dict:
     old = _XS["d"] or {}
     for ex, v in old.items():           # bitta birja javob bermasa — eskisi qoladi
         out.setdefault(ex, v)
-    _XS["d"], _XS["at"] = out, _time.time() if len(out) >= 3 else _time.time() - 20000
+        if len(v) > 1 and len(out[ex]) > 1:   # 634b: ro'yxatning bir qismi (masalan perpetual) bo'sh kelsa — eskisi
+            out[ex] = [out[ex][0] or v[0], out[ex][1] or v[1]]
+    bnp = len((out.get("bn") or [[], []])[1]) if len(out.get("bn") or []) > 1 else 0
+    full = len(out) >= 3 and bnp > 0
+    # to'liq bo'lmasa — 2 daqiqadan keyin qayta yig'iladi (avval 6 soatga qolib ketardi)
+    _XS["d"], _XS["at"] = out, _time.time() if full else _time.time() - 21600 + 120
     return out
 
 
