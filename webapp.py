@@ -4337,6 +4337,64 @@ async def _cimg_fetch(c: str):
         return ct, base64.b64encode(body).decode()
 
 
+# 651: aksiya logotiplari (Binance Stocks) — server orqali, keshlanadi (xotira + db «simg:»); topilmasa 404 → ilova harf
+_SIMG: dict = {}
+_SIMG_SRC = ("https://financialmodelingprep.com/image-stock/{s}.png",
+             "https://assets.parqet.com/logos/symbol/{s}?format=png")
+
+
+async def _simg_fetch(sym: str):
+    import aiohttp
+    import base64
+    last = None
+    async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=15)) as cs:
+        for u in _SIMG_SRC:
+            try:
+                async with cs.get(u.format(s=sym), headers={"User-Agent": "Mozilla/5.0"}) as r:
+                    ct = (r.headers.get("Content-Type") or "").split(";")[0]
+                    body = await r.read() if r.status == 200 else b""
+                if r.status == 200 and ct.startswith("image/") and len(body) > 300:
+                    return (ct, base64.b64encode(body).decode())
+                last = f"{r.status} {ct} {len(body)}"
+            except Exception as e:
+                last = type(e).__name__
+    log.info("Aksiya logotipi topilmadi (%s): %s", sym, last)
+    return None
+
+
+async def stock_logo(request):
+    import base64
+    sym = request.match_info["s"].upper()
+    hit = _SIMG.get(sym)
+    if hit is None:
+        v = None
+        try:
+            v = await db.get_setting("simg:" + sym)
+        except Exception:
+            pass
+        if v and v.startswith("none:") and time.time() - float(v[5:]) < 7 * 86400:
+            hit = False
+        elif v and not v.startswith("none:"):
+            ct, b64 = v.split("|", 1)
+            hit = (ct, base64.b64decode(b64))
+        else:
+            try:
+                r = await _simg_fetch(sym)
+            except Exception:
+                raise web.HTTPNotFound()
+            try:
+                await db.set_setting("simg:" + sym, f"{r[0]}|{r[1]}" if r else f"none:{time.time()}")
+            except Exception:
+                pass
+            hit = (r[0], base64.b64decode(r[1])) if r else False
+        if len(_SIMG) > 3000:
+            _SIMG.clear()
+        _SIMG[sym] = hit
+    if not hit:
+        raise web.HTTPNotFound(headers={"Cache-Control": "public, max-age=86400"})
+    return web.Response(body=hit[1], content_type=hit[0], headers={"Cache-Control": "public, max-age=604800"})
+
+
 async def coin_ext(request):
     import base64
     c = request.match_info["c"].lower()
@@ -5316,6 +5374,7 @@ def routes() -> list:
         web.get("/lwc.js", lwc_js),
         web.get(r"/coins/{c:[a-z0-9]{1,12}}.svg", coin_svg),
         web.get(r"/coinx/{c:[a-z0-9]{1,15}}", coin_ext),
+        web.get(r"/stkx/{s:[A-Za-z0-9.\-]{1,12}}", stock_logo),
         web.post("/api/app/me", api_me),
         web.post("/api/app/open", api_open),
         web.post("/api/app/act", api_act),

@@ -86,6 +86,10 @@ const TG = () => { window.Telegram = {WebApp: {initData: 'user=%7B%22id%22%3A5%7
       window.cur = cur0; S.tv = null; return out });
     check('savdo: Spot — futures pozitsiyasi ko\'rinmaydi', tvr.spot == 'Ochiq orderlar|Aktivlar/orders');
     check('savdo: Futures — pozitsiyalar birinchi ochiladi', tvr.fut == 'Pozitsiyalar|Ochiq orderlar/pos');
+    // 651: aksiya logotipi — /stkx rasm, topilmasa harfli belgi (buzilgan rasm emas)
+    const sk = await p.evaluate(async () => { var d = document.createElement('div'); d.innerHTML = stkIc('NOLOGO', 30); document.body.appendChild(d);
+      await new Promise(z => setTimeout(z, 600)); var r = [stkIc('AAPL', 30).indexOf('/stkx/AAPL') > 0, !d.querySelector('img') && !!d.querySelector('span')]; d.remove(); return r });
+    check('aksiya logotipi: /stkx manzili, topilmasa harfli belgi', sk[0] && sk[1]);
     check('mobil: amallar davomida JS xatosi yo\'q', errs.length == 0);
     if (errs.length) console.log('   ', errs.slice(0, 3).join(' | '));
     await ctx.close();
