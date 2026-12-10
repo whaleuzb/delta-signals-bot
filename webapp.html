@@ -623,7 +623,7 @@ html.dwide #toast{z-index:990!important}#ibm{position:fixed;inset:0;z-index:960;
 #lwfs{position:fixed;inset:0;z-index:400;background:#0b0b0c;display:flex;flex-direction:column}
 /* 628: bosh ekrandan ochilganda Telegram to'liq ekranda «Orqaga»ni ko'rsatmaydi — ilovaning o'z tugmasi */
 .fsbk{display:none;position:absolute;left:12px;top:calc(max(var(--top,0px),env(safe-area-inset-top)) + 4px);z-index:30;width:44px;height:44px;border-radius:50%;background:rgba(30,32,34,.92);border:1px solid rgba(255,255,255,.14);align-items:center;justify-content:center;color:#fff}
-.ownbk:not(.dwide) .fsbk{display:flex}.ownbk:not(.dwide) #lwfs{padding-top:calc(max(var(--top,0px),env(safe-area-inset-top)) + 54px)!important}
+
 html.lwfs-on,html.lwfs-on body{overflow:hidden}html.lwfs-on #sheet{z-index:520}html.lwfs-on #shade{z-index:510}
 #lwfs .fsf{flex:none;padding:6px 8px 8px;border-top:1px solid rgba(255,255,255,.07);display:flex;justify-content:center}#lwfs .fsf>*{width:100%;max-width:460px}#lwfs .fsf .mcb{max-width:420px}#lwfs .fsf .btn{max-height:42px}#lwfs .fsf .rs{display:none}#lwfs .fsf .tile2{margin:0!important;padding:8px 10px}
 #lwfs .fsf .tile2 .k{font-size:12px;display:inline;margin-right:8px}#lwfs .fsf .tile2 .v{font-size:14px!important;display:inline}#lwfs .fsf .tile2>div[style]{margin-top:6px!important}#lwfs .fsf .btn{padding:9px;font-size:14px}#lwfs .fsf .mcb{margin:0!important}html.lwfs-on #toast{z-index:500}
@@ -633,7 +633,9 @@ html:not(.dwide) #lwfs .fsl{position:absolute;left:8px;top:54px;z-index:9;width:
 html.lwdraw:not(.dwide) #lwfs .fsl{display:flex}
 html:not(.dwide) #lwfs .fsm{flex:none;display:flex;justify-content:space-between;gap:10px;padding:8px 10px 6px}
 #lwfs .fsm .fmp{display:flex;align-items:center;gap:2px;height:50px;padding:0 6px;border-radius:25px;background:rgba(40,42,46,.92);border:1px solid rgba(255,255,255,.08);min-width:0}
-#lwfs .fsm .fml{flex:1 1 auto;max-width:62%}#lwfs .fsm .fms{display:flex;align-items:center;gap:8px;min-width:0;padding:0 6px;cursor:pointer}#lwfs .fsm .fms b{font-size:15px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#lwfs .fsm .fml{flex:1 1 auto;max-width:62%}
+/* 630: telefonda to'liq ekran grafikda doim «‹ Orqaga» (bosh ekran yorlig'idan ochilganda Telegram'niki chiqmaydi) */
+#lwfs .fsm .fmbk{flex:none;width:34px;height:38px;display:flex;align-items:center;justify-content:center;cursor:pointer;color:#fff;border-right:1px solid rgba(255,255,255,.12);margin-right:2px}#lwfs .fsm .fml{max-width:66%}#lwfs .fsm .fms{display:flex;align-items:center;gap:8px;min-width:0;padding:0 6px;cursor:pointer}#lwfs .fsm .fms b{font-size:15px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #lwfs .fsm .fmt{padding:0 10px;font-size:15px;font-weight:700;color:#e8ecdf;cursor:pointer;white-space:nowrap}
 #lwfs .fsm .fmb{width:44px;height:40px;display:flex;align-items:center;justify-content:center;border-radius:20px;color:#e8ecdf;cursor:pointer}#lwfs .fsm .fmb.on{color:#c2f23a;background:rgba(194,242,58,.12)}
 html.dwide #lwfs .fsm{display:none}
@@ -3961,7 +3963,7 @@ function lwShot(mode){if(mode=='share'&&DESK){dshShare();return}if(mode=='dl'&&D
 function lwFsInset(){var t=0,b=0;try{t=(tg.safeAreaInset&&tg.safeAreaInset.top||0)+(tg.contentSafeAreaInset&&tg.contentSafeAreaInset.top||0);b=(tg.safeAreaInset&&tg.safeAreaInset.bottom||0)+(tg.contentSafeAreaInset&&tg.contentSafeAreaInset.bottom||0)}catch(e){}
  var f=document.getElementById('lwfs');if(f){f.style.paddingTop='max('+t+'px, env(safe-area-inset-top))';f.style.paddingBottom='max('+b+'px, env(safe-area-inset-bottom))'}}
 /* 628: Telegram to'liq ekranini ilova o'zi so'ramagan bo'lsa (bosh ekran yorlig'i) — o'z orqaga tugmalari */
-function bkSync(){var on=false;try{on=!!(tg&&tg.initData&&!DESK&&tg.isFullscreen&&!LW.tgfs)}catch(e){}document.documentElement.classList.toggle('ownbk',on)}
+function bkSync(){var on=false;try{on=!!(tg&&tg.initData&&!DESK&&tg.isFullscreen)}catch(e){}document.documentElement.classList.toggle('ownbk',on)}
 function lwFs(on){var g=LW.g;if(!LW.el||!g)return;on=!!on;if(on===!!LW.fs)return;if(!on&&dw())return;LW.fs=on;try{tg.HapticFeedback.impactOccurred('light')}catch(e){}
  if(on){var f=document.createElement('div');f.id='lwfs';f.innerHTML='<span class="fsbk" onclick="navBack()">'+ic('back',20)+'</span><div class="fsh" id="lwfsh"></div><div class="fso" id="lwfso"></div><div class="fsb" id="lwfsb"><div id="lwfsl"></div><div id="lwfsc"></div></div><div class="fsm" id="lwfsm"></div><div class="fsf" id="lwfsf"></div>';
   document.body.appendChild(f);document.documentElement.classList.add('lwfs-on');document.getElementById('lwfsc').appendChild(LW.el);document.getElementById('lwfsc').appendChild(document.getElementById('lwfso'));LW.mdr=0;document.documentElement.classList.remove('lwdraw');lwFsHdr();lwFsInset();
@@ -4239,7 +4241,7 @@ function lwFsHdr(){setTimeout(mcPost,0);var h=document.getElementById('lwfsh'),g
    [tanga · juftlik · TF] va [✏ chizish · ƒx · ⋯]. Chizish asboblari ✏ bosilganda suzuvchi panelda; qolgan funksiyalar ⋯ ichida */
 function lwFsMob(){var m=document.getElementById('lwfsm'),g=LW.g;if(!m||!g||dw())return;var i=termItem()||{},vs=g.view,b=vs||wlBase(i.symbol)||'',
   lb=vs?(g.ex=='ix'&&IXL[vs]?IXL[vs][0]:vs+'USDT'+(g.mk=='fut'?'.P':'')):String(i.symbol||'')+(g.mk=='fut'?'.P':'');
- m.innerHTML='<div class="fmp fml"><span class="fms" onclick="ssOpen()">'+(g.ex=='ix'&&vs&&IXL[vs]?ixIc(vs,26):coinIc(b,26))+'<b>'+esc(lb)+'</b></span><span class="fmt" onclick="tfMenu(this)">'+esc(tfLb(g.tf||'').toUpperCase())+'</span></div>'
+ m.innerHTML='<div class="fmp fml"><span class="fmbk" onclick="navBack()" title="back">'+ic('back',18)+'</span><span class="fms" onclick="ssOpen()">'+(g.ex=='ix'&&vs&&IXL[vs]?ixIc(vs,26):coinIc(b,26))+'<b>'+esc(lb)+'</b></span><span class="fmt" onclick="tfMenu(this)">'+esc(tfLb(g.tf||'').toUpperCase())+'</span></div>'
   +'<div class="fmp fmr"><span class="fmb'+(LW.mdr?' on':'')+'" onclick="lwMDraw()" title="draw"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l4.5-1 10-10a2.1 2.1 0 0 0-3-3l-10 10L4 20z"/><path d="M14 6l3 3"/><path d="M4 20c3 0 5 .5 7 1.5"/></svg></span>'
   +'<span class="fmb'+(indList().some(function(x){return x.on})?' on':'')+'" onclick="indSet()" title="indicators"><b style="font-style:italic;font-family:Georgia,serif;font-size:18px">ƒx</b></span>'
   +'<span class="fmb" onclick="lwMMore(this)" title="more"><b style="font-size:20px;letter-spacing:1px">⋯</b></span></div>'}
