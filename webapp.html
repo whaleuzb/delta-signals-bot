@@ -4480,7 +4480,9 @@ function wpRes(){var R=WP.r,L=wlGet();if(!R)return'<div class="wpz">…</div>';i
  return R.map(function(r){var s=r[0],pc=r[2],inL=L.indexOf(s)>=0;return'<div class="wpr" onclick="wpGo(\''+s+'\')">'+coinIc(s,36)+'<div class="wpm"><b>'+esc(s)+'USDT</b><span>'+(r[3]?'Futures':'Spot')+'</span></div><div class="wpv"><b>'+(r[1]!=null?fp(r[1]):'—')+'</b><span class="'+(pc==null?'':pc>=0?'u':'d')+'">'+(pc==null?'':(pc>=0?'+':'−')+Math.abs(pc).toFixed(2)+'%')+'</span></div>'
   +'<i class="wpa'+(inL?' on':'')+'" onclick="event.stopPropagation();'+(inL?'':'wpAdd(\''+s+'\')')+'">'+(inL?'✓':'+')+'</i></div>'}).join('')}
 function wpAdd(s){var L=wlGet();if(L.indexOf(s)<0){L.unshift(s);wlSet(L)}haptic('success');toast(PI.ok+' '+esc(wlLbl(s))+' · '+esc(wlAll().n));WP.sr=0;WP.q='';WP.r=null;wpDraw();wpPoll()}
-function wpGo(k){var o=wlPk(k);try{tg.HapticFeedback.selectionChanged()}catch(e){}clearTimeout(WP.T);navPush();chTerm(o.s);if(o.mk||o.ex)setTimeout(function(){wlGo(o.s,o.mk,o.ex)},60)}
+function wpGo(k){var o=wlPk(k);try{tg.HapticFeedback.selectionChanged()}catch(e){}clearTimeout(WP.T);navPush();chTerm(o.s);if(o.mk||o.ex)wlGoReady(o.s,o.mk,o.ex)}
+/* 647: grafik tayyor bo'lguncha kutib birja/bozor/indeksga o'tish (avval 60 ms dan keyin LW.g yo'q bo'lsa jim bekor bo'lardi — USDT.D «USDTDUSDT» kripto bo'lib ochilardi) */
+function wlGoReady(s,mk,ex){var n=0,go=function(){if(LW.g&&LW.g===S.page){wlGo(s,mk,ex);return}if(++n<60)setTimeout(go,100)};setTimeout(go,30)}
 function wpLists(){var o=wlAll();sheetOpen('<h4>'+esc(wpL(0))+'</h4>'+Object.keys(o.L).map(function(n){return'<div class="wpli'+(n==o.n?' on':'')+'" onclick="wpUse(this.dataset.n)" data-n="'+esc(n)+'"><span>'+esc(n)+'</span><small>'+o.L[n].length+'</small></div>'}).join('')
   +'<div class="wpli" onclick="sheetClose();wlNew()"><span>+ '+esc(stl('wl_new'))+'</span></div>'+(Object.keys(o.L).length>1?'<div class="wpli" style="color:#ff5c5c" onclick="sheetClose();wlRm()"><span>✕ '+esc(stl('wl_rm'))+': '+esc(o.n)+'</span></div>':''))}
 function wpUse(n){sheetClose();var o=wlAll();if(!o.L[n])return;o.n=n;wlPut(o);WP.P={};WP.old={};wpDraw();wpPoll()}

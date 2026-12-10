@@ -74,6 +74,10 @@ const TG = () => { window.Telegram = {WebApp: {initData: 'user=%7B%22id%22%3A5%7
     check('kuzatuv ro\'yxati: eski «BTC» — grafik bilan bir manba (server qoidasi)', px[0] && px[0][0] == 90100);
     check('kesh: manbasiz/buzilgan shamlar yaroqsiz', await p.evaluate(() => !cOk([]) && !cOk([[2, 1, 1, 1, 1], [1, 1, 1, 1, 1]]) && cOk([[1, 1, 1, 1, 1], [2, 1, 1, 1, 1]])));
     check('order flow: boshqa birja grafigida «na» — ma\'lumot tozalanadi', await p.evaluate(() => { LW.fpD = {c: [1]}; return ofSrcNa({err: 'na'}, 'fp') && LW.fpD === null }));
+    // 647: Watchlist sahifasidan indeks (USDTD@ix) bosilganda — indeks grafigi (kripto «USDTDUSDT» emas)
+    await p.evaluate(() => { var o = wlAll(); o.L[o.n] = ['USDTD@ix', 'BTC']; wlPut(o); lwFs && LW.fs && lwFs(false); S.page = null; wlPage() });
+    await p.waitForTimeout(400); await p.evaluate(() => wpGo('USDTD@ix')); await p.waitForTimeout(2000);
+    check('Watchlist → USDT.D: indeks sifatida ochiladi (ex=ix)', await p.evaluate(() => S.page && S.page.view == 'USDTD' && S.page.ex == 'ix'));
     check('mobil: amallar davomida JS xatosi yo\'q', errs.length == 0);
     if (errs.length) console.log('   ', errs.slice(0, 3).join(' | '));
     await ctx.close();
