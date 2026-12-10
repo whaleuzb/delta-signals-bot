@@ -952,10 +952,21 @@ function deskLogin(){var L=S.lang||'uz';try{var sl=localStorage.getItem('tc_lang
   +'<div class="dl glass"><img class="dlg" src="/desktop/logo.png" alt="Trade Control"><div class="m">'+esc(TX[0])+'</div><p>'+esc(TX[1])+'</p><button class="btn p" id="dskb">'+esc(TX[2])+'</button><div class="m dlw" id="dskw" hidden></div></div></div>';
  (function(){var k=0;setInterval(function(){var im=m.querySelectorAll('.dsxi img'),dt=m.querySelectorAll('#dsxd i');if(!im.length||!document.body.contains(m))return;k=(k+1)%im.length;im.forEach(function(x,j){x.classList.toggle('on',j==k)});dt.forEach(function(x,j){x.classList.toggle('on',j==k)});var c=document.getElementById('dsxc');if(c)c.textContent=SX[3][k]},5000)})();
  document.body.appendChild(m);var tm=null,end=0;
- document.getElementById('dskb').onclick=function(){var b=this;b.disabled=true;fetch('/api/app/desk',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:'start'})}).then(function(r){if(!r.ok)throw r.status;return r.json()}).then(function(d){
-   deskOpen(d.url);var w=document.getElementById('dskw');w.hidden=false;w.innerHTML='<div class="dkc">'+esc(({uz:'Botdagi kod',ru:'Код в боте',en:'Code in the bot'})[L]||'Kod')+': <b>'+esc(d.code||'')+'</b></div><div class="dkh">'+esc(({uz:'Telegram\'da kod mos kelsa «Ha, bu men» ni bosing.',ru:'Если код в Telegram совпадает — нажмите «Да, это я».',en:'If the code in Telegram matches — press “Yes, it\'s me”.'})[L]||'')+'</div>'+esc(TX[3])+'<br><br>'+esc(TX[4])+'<br><code>'+esc(d.url)+'</code>';b.disabled=false;end=Date.now()+14*60000;clearInterval(tm);
-   tm=setInterval(function(){if(Date.now()>end){clearInterval(tm);return}fetch('/api/app/desk',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:'poll',tok:d.tok})}).then(function(r){return r.json()}).then(function(x){if(x&&x.ok){clearInterval(tm);try{localStorage.setItem('tc_dsk',JSON.stringify({sid:x.sid,user:x.user}))}catch(e){}location.replace(deskHome())}}).catch(function(){})},2000)
-  }).catch(function(){b.disabled=false;toast(PI.warn)})}}
+ /* 654: kirish kodi sahifa ochilishi bilan oldindan olinadi — tugma bosilganda Telegram DARHOL (foydalanuvchi bosishi ichida) ochiladi.
+    Avval kod bosgandan keyin so'ralardi: iPhone Safari kechikkan window.open'ni bloklardi, sahifa t.me'ga almashib,
+    kutayotgan sahifa yo'qolardi (kirish hech qachon tugamasdi). Brauzerga qaytilganda darhol tekshiriladi. */
+ var D0=null,D0at=0,pollOn=false,pollF=null;
+ var pre=function(){return fetch('/api/app/desk',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:'start'})}).then(function(r){if(!r.ok)throw r.status;return r.json()}).then(function(d){D0=d;D0at=Date.now();return d})};
+ pre().catch(function(){});setInterval(function(){if(!pollOn&&document.body.contains(m)&&Date.now()-D0at>10*60000)pre().catch(function(){})},60000);
+ var show=function(d){var w=document.getElementById('dskw');w.hidden=false;w.innerHTML='<div class="dkc">'+esc(({uz:'Botdagi kod',ru:'Код в боте',en:'Code in the bot'})[L]||'Kod')+': <b>'+esc(d.code||'')+'</b></div><div class="dkh">'+esc(({uz:'Telegram\'da kod mos kelsa «Ha, bu men» ni bosing.',ru:'Если код в Telegram совпадает — нажмите «Да, это я».',en:'If the code in Telegram matches — press “Yes, it\'s me”.'})[L]||'')+'</div>'+esc(TX[3])+'<br><br>'+esc(TX[4])+'<br><a href="'+esc(d.url)+'" target="_blank" rel="noopener"><code>'+esc(d.url)+'</code></a>'};
+ var poll=function(d){end=Date.now()+14*60000;clearInterval(tm);pollOn=true;
+   pollF=function(){if(Date.now()>end){clearInterval(tm);pollOn=false;return}fetch('/api/app/desk',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:'poll',tok:d.tok})}).then(function(r){return r.json()}).then(function(x){if(x&&x.ok){clearInterval(tm);try{localStorage.setItem('tc_dsk',JSON.stringify({sid:x.sid,user:x.user}))}catch(e){}location.replace(deskHome())}}).catch(function(){})};
+   tm=setInterval(pollF,2000)};
+ document.addEventListener('visibilitychange',function(){if(!document.hidden&&pollOn&&pollF)pollF()});
+ window.addEventListener('focus',function(){if(pollOn&&pollF)pollF()});
+ document.getElementById('dskb').onclick=function(){var b=this;
+   if(D0&&Date.now()-D0at<12*60000){var d=D0;var w=null;try{w=window.open(d.url,'_blank')}catch(e){}if(!w){var a=document.createElement('a');a.href=d.url;a.target='_blank';a.rel='noopener';document.body.appendChild(a);a.click();a.remove()}show(d);poll(d);return}
+   b.disabled=true;pre().then(function(d){b.disabled=false;show(d);poll(d)}).catch(function(){b.disabled=false;toast(PI.warn)})}}
 var TABS=['home','wallet','signals','dip','top','tour','profile'];
 /* 546: turnir yakunlangan — bo'lim vaqtincha yopiq (yangi turnirda false qiling) */
 var TOUR_OFF=true;if(TOUR_OFF)document.documentElement.classList.add('touroff');
