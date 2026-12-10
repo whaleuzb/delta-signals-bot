@@ -269,9 +269,11 @@ async def _xsyms() -> dict:
             b = await js("https://fapi.binance.com/fapi/v1/exchangeInfo", None, True)
             sp = [x["baseAsset"] for x in (a or {}).get("symbols") or [] if x.get("quoteAsset") == "USDT"
                   and x.get("status") == "TRADING"]
+            # 634: contractType tekshirilmaydi — yangi turlar (masalan CCUSDT, TradFi XAUUSDT) ham perpetual; muddatli
+            # kontraktlar (BTCUSDT_250328) `symbol == asos+USDT` sharti bilan baribir tushib qoladi
             pp = [x["baseAsset"] for x in (b or {}).get("symbols") or [] if x.get("quoteAsset") == "USDT"
-                  and x.get("contractType") == "PERPETUAL" and x.get("status") == "TRADING"
-                  and x.get("symbol") == x.get("baseAsset", "") + "USDT"]
+                  and x.get("status") == "TRADING" and x.get("symbol") == x.get("baseAsset", "") + "USDT"]
+            log.info("xsyms Binance: spot %d, perpetual %d (CC: %s, XAU: %s)", len(sp), len(pp), "CC" in pp, "XAU" in pp)
             return "bn", sp, pp
 
         async def by():

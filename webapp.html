@@ -1786,7 +1786,7 @@ function cxReq(g){if(!g||!g.cx||g.view||g.ch)return null;var m={binance:'bn',byb
 function chCxReq(g){if(!g||!g.ch||g.cx||g.view||g.ex||g.cxNo||typeof bpOn!='function'||!bpOn())return null;
  /* 633: pastki panelda birja tanlangan bo'lsa — grafik boshidanoq o'sha birjadan: perpetual bo'lsa fyuchers, aks holda spot (birja ro'yxati — xsList).
     Ro'yxat hali kelmagan bo'lsa — faqat pozitsiya/order bo'lsa fyuchers (631) */
- var m={binance:'bn',bybit:'by',okx:'okx',mexc:'mx',bitget:'bg'},e=m[BP.ex];if(!e)return null;var b=wlBase(g.ch),X=SS.xs||(function(){try{var c=JSON.parse(localStorage.getItem('tc_xs')||'null');return c&&c.d}catch(_){}})();
+ var m={binance:'bn',bybit:'by',okx:'okx',mexc:'mx',bitget:'bg'},e=m[BP.ex];if(!e)return null;var b=wlBase(g.ch),X=SS.xs||(function(){try{var c=JSON.parse(localStorage.getItem('tc_xs2')||'null');return c&&c.d}catch(_){}})();
  var v=X&&X[e];if(v&&v.length){if((v[1]||[]).indexOf(b)>=0)return{mk:'fut',ex:e};if((v[0]||[]).indexOf(b)>=0)return{mk:'',ex:e};return null}
  var bc=chCx(g);if(!bc)return null;var it=null;try{it=cxItem(bc)}catch(_){}if(!it||(it.status!='ACTIVE'&&!(it.orders||[]).length))return null;return{mk:'fut',ex:e}}
 function chCxChk(){var g=S.page;if(!g||g.id!='term'||!g.ch||g.pend||g.drag||g.cxBusy)return;var k=JSON.stringify(chCxReq(g));if(g.cxqK===undefined||g.cxqK===k)return;
@@ -2163,9 +2163,9 @@ function ixIc(k,z){z=z||22;if(IXL[k]&&IXL[k][2]=='FOREX')return fxIc(k,z);var b=
 function ixMatch(q){q=String(q||'').toUpperCase().replace(/[^A-Z0-9]/g,'');return Object.keys(IXL).filter(function(k){return!q||k.indexOf(q)>=0||IXL[k][0].replace(/[^A-Z0-9]/g,'').indexOf(q)>=0||(q.length>=3&&IXL[k][1].toUpperCase().replace(/[^A-Z0-9]/g,'').indexOf(q)>=0)||(q.length>=3&&String(IXL[k][3]||'').indexOf(q)>=0)})}
 var XEI={bn:'<svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor"><path d="M12 3l2.6 2.6L12 8.2 9.4 5.6zM6.4 8.6L9 11.2 6.4 13.8 3.8 11.2zM17.6 8.6l2.6 2.6-2.6 2.6-2.6-2.6zM12 9.4l2.6 2.6L12 14.6 9.4 12zM12 15.8l2.6 2.6L12 21l-2.6-2.6z"/></svg>',
  okx:'<svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor"><path d="M3 3h6v6H3zM15 3h6v6h-6zM9 9h6v6H9zM3 15h6v6H3zM15 15h6v6h-6z"/></svg>',by:'BY',mx:'M',bg:'BG'};
-function xsList(){var c=null;try{c=JSON.parse(localStorage.getItem('tc_xs')||'null')}catch(e){}if(c&&c.d&&Date.now()-c.at<21600000){SS.xs=c.d;return Promise.resolve(c.d)}if(SS.xsP)return SS.xsP;
- SS.xsP=api('xsyms',{}).then(function(d){SS.xsP=null;var x=d.d||{};SS.xs=x;if(Object.keys(x).length)try{localStorage.setItem('tc_xs',JSON.stringify({at:Date.now(),d:x}))}catch(e){}return x}).catch(function(){SS.xsP=null;return{}});return SS.xsP}
-function xsIdx(A){var X=SS.xs||(SS.xs=(function(){try{var c=JSON.parse(localStorage.getItem('tc_xs')||'null');return c&&c.d}catch(e){}})()||{}),I={};
+function xsList(){var c=null;try{c=JSON.parse(localStorage.getItem('tc_xs2')||'null')}catch(e){}if(c&&c.d&&Date.now()-c.at<21600000){SS.xs=c.d;return Promise.resolve(c.d)}if(SS.xsP)return SS.xsP;
+ SS.xsP=api('xsyms',{}).then(function(d){SS.xsP=null;var x=d.d||{};SS.xs=x;if(Object.keys(x).length)try{localStorage.setItem('tc_xs2',JSON.stringify({at:Date.now(),d:x}))}catch(e){}return x}).catch(function(){SS.xsP=null;return{}});return SS.xsP}
+function xsIdx(A){var X=SS.xs||(SS.xs=(function(){try{var c=JSON.parse(localStorage.getItem('tc_xs2')||'null');return c&&c.d}catch(e){}})()||{}),I={};
  if(SS.xI&&SS.xI.a===A&&SS.xI.x===X)return SS.xI.i;
  var add=function(b,ex,m){var o=I[b]||(I[b]={s:{},p:{}});o[m][ex]=1};
  Object.keys(X).forEach(function(ex){var v=X[ex]||[];(v[0]||[]).forEach(function(b){add(b,ex,'s')});(v[1]||[]).forEach(function(b){add(b,ex,'p')})});
