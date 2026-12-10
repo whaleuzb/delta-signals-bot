@@ -4387,6 +4387,14 @@ async def _cx_call(op: str, ex: str, k: dict, extra: dict | None = None):
     if not url:
         if op == "trade":
             return await cex.trade(ex, k, (extra or {}).get("op"), (extra or {}).get("a"))
+        if op == "ustate":
+            us = await cex.bn_ustate(k)
+            if (extra or {}).get("spot"):
+                try:
+                    us["assets"] = [{"a": a, "q": q} for a, q in (await cex.bn_spot(k)).items() if q > 0]
+                except Exception:
+                    us["ok"] = False
+            return us
         f = {"verify": cex.verify, "snapshot": cex.snapshot, "history": cex.history,
              "trades": cex.trades}[op]
         return await f(ex, k)
@@ -4402,7 +4410,7 @@ async def _cx_call(op: str, ex: str, k: dict, extra: dict | None = None):
         raise cex.ApiErr("net", type(e).__name__)
     if d.get("err"):
         raise cex.ApiErr(d["err"], str(d.get("msg") or ""))
-    return {"history": d.get("hist"), "trades": d.get("trades"), "trade": d.get("r")}.get(op, d.get("snap"))
+    return {"history": d.get("hist"), "trades": d.get("trades"), "trade": d.get("r"), "ustate": d.get("us")}.get(op, d.get("snap"))
 
 
 async def cex_relay_check(_app=None):

@@ -84,6 +84,24 @@ async def snapshot(request):
         return web.json_response({"err": "api"})
 
 
+async def ustate(request):
+    """638: Binance fyuchers pozitsiyalari/orderlari — WebSocket oqimi holatidan (REST limitini tejaydi)."""
+    ex, k = await _args(request)
+    if ex != "binance":
+        return web.json_response({"err": "ex"})
+    try:
+        us = await cex.bn_ustate(k)
+        if (await request.json()).get("spot"):      # bildirishnomalar: spot balanslar (spot limiti alohida)
+            try:
+                us["assets"] = [{"a": a, "q": q} for a, q in (await cex.bn_spot(k)).items() if q > 0]
+            except Exception:
+                us["ok"] = False
+        return web.json_response({"us": us})
+    except Exception as e:
+        log.info("ustate xato: %s", type(e).__name__)
+        return web.json_response({"err": "api"})
+
+
 async def history(request):
     ex, k = await _args(request)
     try:
@@ -946,7 +964,7 @@ def build() -> web.Application:
     app = web.Application(client_max_size=64 * 1024)
     app.on_startup.append(_start_check)
     app.on_startup.append(_of_start)
-    app.add_routes([web.post("/verify", verify), web.post("/snapshot", snapshot),
+    app.add_routes([web.post("/verify", verify), web.post("/snapshot", snapshot), web.post("/ustate", ustate),
                     web.post("/history", history),
                     web.post("/trades", trades),
                     web.post("/trade", trade),

@@ -180,7 +180,7 @@ async def bn_fut(k):
 
 
 async def bn_pos(k):
-    d = await _bn(k, "https://fapi.binance.com", "/fapi/v2/positionRisk")
+    d = await _bn(k, FAPI, "/fapi/v2/positionRisk")
     if not isinstance(d, list):                       # 636c: noto'g'ri javob — «pozitsiya yo'q» emas, xato
         raise ApiErr("api", "positionRisk")
     out = []
@@ -427,6 +427,15 @@ async def snapshot(ex: str, k: dict) -> dict:
     """Spot aktivlar ($ bilan), fyuchers balansi va ochiq pozitsiyalar.
     Spot o'qilmasa — xato (kalit ishlamayapti); fyuchers ixtiyoriy."""
     spot_f, fut_f, pos_f, _ = _IMPL[ex]
+    if ex == "binance":                                # 638: pozitsiyalar oqimdan (tayyor bo'lsa), aks holda oqim ochiladi
+        st = _us_live(k)
+        if st is not None:
+            _p = await _us_marked(st.pos)
+
+            async def pos_f(_k, _p=_p):
+                return _p
+        else:
+            _us_touch(k)
     spot_r, fut_r, pos_r, px = await asyncio.gather(
         spot_f(k), fut_f(k), pos_f(k), _prices(), return_exceptions=True)
     if isinstance(spot_r, BaseException):
@@ -971,6 +980,8 @@ async def bn_fut_close(k, a) -> dict:
 async def bn_fut_open(k, a=None) -> list:
     reg, alg = await asyncio.gather(_bn(k, FAPI, "/fapi/v1/openOrders"),
                                     _bn(k, FAPI, "/fapi/v1/openAlgoOrders"), return_exceptions=True)
+    if isinstance(reg, BaseException):               # 638: orderlar o'qilmadi — «order yo'q» emas, xato
+        raise reg if isinstance(reg, ApiErr) else ApiErr("api", type(reg).__name__)
     out = []
     for o in reg if isinstance(reg, list) else []:
         out.append({"sym": o["symbol"], "id": o["orderId"], "algo": False, "side": o["side"].lower(),
@@ -2951,7 +2962,20 @@ async def trade(ex: str, k: dict, op: str, a: dict):
     f = TRADE_OPS.get(op) or HIST_OPS.get(op)
     if f is None:
         raise ApiErr("bad", op)
-    return await f(k, a or {})
+    if ex == "binance" and op == "fut_open":          # 638: oqim tayyor bo'lsa — REST so'rovsiz (og'irligi 40+)
+        st = _us_live(k)
+        if st is not None:
+            return list(st.ord)
+        _us_touch(k)
+    r = await f(k, a or {})
+    if ex == "binance" and op in ("fut_order", "fut_close", "fut_cancel", "fut_tpsl", "fut_modify"):
+        st = _us_live(k)                               # 638: o'z amalidan keyin holat darhol yangilanadi
+        if st is not None:
+            try:
+                await st.sync()
+            except Exception:
+                st.dirty.set()
+    return r
 
 
 # ─────────────────────────── 334: savdo tarixi sinxronizatsiyasi (bazaga) ───────────────────────────
@@ -3619,3 +3643,179 @@ _IMPL["hyperliquid"] = (hl_spot, hl_fut, hl_pos, dex_perms)
 _IMPL["lighter"] = (lt_spot, lt_fut, lt_pos, dex_perms)
 _IMPL["aster"] = (as_spot, as_fut, as_pos, dex_perms)
 DEPTH_EX.update({"hyperliquid": hl_depth, "lighter": lt_depth, "aster": as_depth})
+
+
+# ───────────────────── 638: Binance USDⓈ-M user data stream (WebSocket) ─────────────────────
+# Har 2 daqiqada har hisob uchun positionRisk + openOrders (og'irligi ~50) so'rash relay IP limitini (2400/daq)
+# to'ldirardi (-1003) va soxta «yopildi/ochildi» xabarlariga olib kelardi. Endi har hisob uchun bitta WS oqimi:
+# holat (pozitsiyalar + ochiq orderlar) REST bilan faqat ulanishda, oqimda hodisa kelganda (2 s kechiktirib)
+# va har 20 daqiqada yangilanadi. `bn_ustate(k)` — tayyor holat ({"ok", "pos", "ord", "at"}); oqim hali
+# tayyor bo'lmasa yoki uzilgan bo'lsa ok=False (chaqiruvchi «pozitsiya yo'q» deb o'ylamasin).
+import hashlib as _hashlib
+
+_US: dict = {}
+_US_NEW: list = []      # oxirgi daqiqada ochilgan oqimlar
+_US_IDLE = 15 * 60          # shuncha vaqt so'ralmasa oqim yopiladi
+_US_RESYNC = 20 * 60
+BN_WS = "wss://fstream.binance.com/ws/"
+
+
+class _BnStream:
+    def __init__(self, k: dict):
+        self.k = dict(k)
+        self.ok = False
+        self.pos: list = []
+        self.ord: list = []
+        self.at = 0.0
+        self.fail = 0.0        # kalitda fyuchers ruxsati yo'q (auth/perm) — oqim ochilmaydi
+        self.used = time.time()
+        self.dirty = asyncio.Event()
+        self.task = asyncio.get_running_loop().create_task(self.run())
+
+    async def _lk(self, method: str, lk: str = "") -> str:
+        d = await _req(method, FAPI + "/fapi/v1/listenKey", {"X-MBX-APIKEY": self.k["key"]},
+                       ("listenKey=" + lk) if lk else "")
+        if isinstance(d, dict) and isinstance(d.get("code"), int) and d["code"] < 0:
+            raise ApiErr("auth" if d["code"] in (-2014, -2015, -1022, -2008) else "api", json.dumps(d)[:200])
+        return (d or {}).get("listenKey") or lk if isinstance(d, dict) else lk
+
+    async def sync(self) -> None:
+        pos, ords = await asyncio.gather(bn_pos(self.k), bn_fut_open(self.k))
+        self.pos, self.ord, self.at = pos, ords, time.time()
+
+    async def run(self) -> None:
+        import aiohttp
+        back = 2
+        while time.time() - self.used < _US_IDLE:
+            ws_ok = False
+            try:
+                lk = await self._lk("POST")
+                async with aiohttp.ClientSession() as s:
+                    async with s.ws_connect(BN_WS + lk, heartbeat=60) as ws:
+                        await self.sync()
+                        self.ok, ws_ok, back = True, True, 2
+                        last_ka = last_sync = time.time()
+                        while time.time() - self.used < _US_IDLE:
+                            try:
+                                m = await ws.receive(timeout=5)
+                            except asyncio.TimeoutError:
+                                m = None
+                            if m is not None:
+                                if m.type in (aiohttp.WSMsgType.CLOSED, aiohttp.WSMsgType.ERROR,
+                                              aiohttp.WSMsgType.CLOSING):
+                                    break
+                                if m.type == aiohttp.WSMsgType.TEXT:
+                                    e = (json.loads(m.data) or {}).get("e")
+                                    if e == "listenKeyExpired":
+                                        break
+                                    if e in ("ACCOUNT_UPDATE", "ORDER_TRADE_UPDATE", "ALGO_UPDATE",
+                                             "CONDITIONAL_ORDER_TRIGGER_REJECT", "STRATEGY_UPDATE"):
+                                        self.dirty.set()
+                            now = time.time()
+                            if self.dirty.is_set():
+                                await asyncio.sleep(2)          # bir nechta hodisa ketma-ket keladi
+                                self.dirty.clear()
+                                await self.sync()
+                                last_sync = now
+                            elif now - last_sync > _US_RESYNC:
+                                await self.sync()
+                                last_sync = now
+                            if now - last_ka > 30 * 60:
+                                await self._lk("PUT", lk)
+                                last_ka = now
+            except ApiErr as e:
+                if e.code in ("auth", "perm"):
+                    log.info("Binance oqimi: kalitda fyuchers ruxsati yo'q — to'xtatildi")
+                    self.ok, self.fail = False, time.time()
+                    break
+                log.info("Binance oqimi xato: %s", e)
+            except Exception as e:
+                log.info("Binance oqimi uzildi: %s", type(e).__name__)
+            self.ok = False
+            if ws_ok:
+                back = 2
+            await asyncio.sleep(back)
+            back = min(back * 2, 120)
+        self.ok = False
+
+
+_MK = {"at": 0.0, "d": {}}
+
+
+async def _us_marked(pos: list) -> list:
+    """Oqim pozitsiyalari — joriy mark narxi va PnL bilan (premiumIndex, barcha juftliklar bitta so'rovda, 5 s kesh)."""
+    if not pos:
+        return []
+    if time.time() - _MK["at"] > 5:
+        try:
+            d = await _get(FAPI + "/fapi/v1/premiumIndex", {})
+            if isinstance(d, list) and d:
+                _MK["d"] = {x.get("symbol"): _f(x.get("markPrice")) for x in d}
+                _MK["at"] = time.time()
+        except Exception:
+            pass
+    out = []
+    for p in pos:
+        m = _MK["d"].get(p.get("sym"))
+        if m:
+            q, e = _f(p.get("qty")), _f(p.get("entry"))
+            p = dict(p, mark=m, upnl=(m - e) * q * (1 if p.get("side") == "long" else -1))
+        out.append(p)
+    return out
+
+
+def _us_live(k: dict):
+    st = _US.get(_us_key(k))
+    if st is not None and st.ok and st.at and not st.task.done() and st.k.get("secret") == k.get("secret"):
+        st.used = time.time()
+        return st
+    return None
+
+
+def _us_touch(k: dict) -> None:
+    """Oqimni fonda ochish (kutmasdan) — ilova/bildirishnoma keyingi safar undan foydalanadi."""
+    h = _us_key(k)
+    st = _US.get(h)
+    if st is not None and st.k.get("secret") == k.get("secret") and (
+            not st.task.done() or (st.fail and time.time() - st.fail < 1800)):
+        st.used = time.time()
+        return
+    now = time.time()
+    _US_NEW[:] = [t for t in _US_NEW if now - t < 60]
+    if len(_US_NEW) >= 30:
+        return
+    _US_NEW.append(now)
+    if st is not None and not st.task.done():
+        st.task.cancel()
+    _US[h] = _BnStream(k)
+
+
+def _us_key(k: dict) -> str:
+    return _hashlib.sha256((k.get("key") or "").encode()).hexdigest()[:24]
+
+
+async def bn_ustate(k: dict) -> dict:
+    """Binance fyuchers pozitsiyalari va ochiq orderlari — oqim holatidan (REST so'rovsiz)."""
+    h = _us_key(k)
+    st = _US.get(h)
+    if st is not None and st.fail and time.time() - st.fail < 1800 and st.k.get("secret") == k.get("secret"):
+        return {"ok": False, "nofut": True, "pos": [], "ord": [], "at": 0}
+    if st is None or st.task.done() or st.k.get("secret") != k.get("secret"):
+        now = time.time()
+        _US_NEW[:] = [t for t in _US_NEW if now - t < 60]
+        if len(_US_NEW) >= 30:                   # qayta ishga tushganda hammasi birdan ochilmasin (IP limiti)
+            return {"ok": False, "pos": [], "ord": [], "at": 0}
+        _US_NEW.append(now)
+        if st is not None and not st.task.done():
+            st.task.cancel()
+        st = _US[h] = _BnStream(k)
+        for _ in range(40):                     # birinchi so'rov — oqim va REST holati tayyor bo'lishini kutadi (≤8 s)
+            if st.ok or st.task.done():
+                break
+            await asyncio.sleep(0.2)
+    st.used = time.time()
+    for x in [x for x, v in _US.items() if v.task.done() and not (v.fail and time.time() - v.fail < 1800)]:
+        _US.pop(x, None)
+    if st.fail:
+        return {"ok": False, "nofut": True, "pos": [], "ord": [], "at": 0}
+    return {"ok": bool(st.ok and st.at), "pos": await _us_marked(st.pos), "ord": st.ord, "at": st.at}
