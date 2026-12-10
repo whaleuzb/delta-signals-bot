@@ -2798,7 +2798,9 @@ async def stk_hold(k, a=None) -> dict:
     pos: dict = {}
     page = 1
     for _ in range(20):
-        d = await _bn_send(k, SAPI, "/sapi/v1/equity/trade/history", "GET", {"current": page, "size": 100}) or {}
+        # 649: startTime va endTime majburiy (aks holda -1102); aksiyalar savdosi 2024 dan keyin boshlangan
+        d = await _bn_send(k, SAPI, "/sapi/v1/equity/trade/history", "GET",
+                           {"current": page, "size": 100, "startTime": 1704067200000, "endTime": _ms()}) or {}
         rows = d.get("rows") or d.get("data") or (d if isinstance(d, list) else [])
         for r in rows:
             s = str(r.get("symbol") or "").upper()
