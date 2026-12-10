@@ -621,6 +621,9 @@ html.dwide #toast{z-index:990!important}#ibm{position:fixed;inset:0;z-index:960;
 .lwcd{position:absolute;z-index:3;display:none;pointer-events:none;font:600 10px/15px -apple-system,BlinkMacSystemFont,Inter,Roboto,sans-serif;text-align:center;font-variant-numeric:tabular-nums;opacity:.92;border-radius:0 0 2px 2px}
 .lwct{position:absolute;z-index:4;display:flex;gap:6px}.lwct span{width:30px;height:30px;border-radius:9px;display:flex;align-items:center;justify-content:center;background:rgba(20,22,18,.82);border:1px solid rgba(255,255,255,.14);color:#e8ecdf;font-size:17px;font-weight:800;cursor:pointer}
 #lwfs{position:fixed;inset:0;z-index:400;background:#0b0b0c;display:flex;flex-direction:column}
+/* 628: bosh ekrandan ochilganda Telegram to'liq ekranda «Orqaga»ni ko'rsatmaydi — ilovaning o'z tugmasi */
+.fsbk{display:none;position:absolute;left:12px;top:calc(max(var(--top,0px),env(safe-area-inset-top)) + 4px);z-index:30;width:44px;height:44px;border-radius:50%;background:rgba(30,32,34,.92);border:1px solid rgba(255,255,255,.14);align-items:center;justify-content:center;color:#fff}
+.ownbk:not(.dwide) .fsbk{display:flex}.ownbk:not(.dwide) #lwfs{padding-top:calc(max(var(--top,0px),env(safe-area-inset-top)) + 54px)!important}
 html.lwfs-on,html.lwfs-on body{overflow:hidden}html.lwfs-on #sheet{z-index:520}html.lwfs-on #shade{z-index:510}
 #lwfs .fsf{flex:none;padding:6px 8px 8px;border-top:1px solid rgba(255,255,255,.07);display:flex;justify-content:center}#lwfs .fsf>*{width:100%;max-width:460px}#lwfs .fsf .mcb{max-width:420px}#lwfs .fsf .btn{max-height:42px}#lwfs .fsf .rs{display:none}#lwfs .fsf .tile2{margin:0!important;padding:8px 10px}
 #lwfs .fsf .tile2 .k{font-size:12px;display:inline;margin-right:8px}#lwfs .fsf .tile2 .v{font-size:14px!important;display:inline}#lwfs .fsf .tile2>div[style]{margin-top:6px!important}#lwfs .fsf .btn{padding:9px;font-size:14px}#lwfs .fsf .mcb{margin:0!important}html.lwfs-on #toast{z-index:500}
@@ -661,7 +664,7 @@ html:not(.dwide) #lwfsc>#lwfso{display:none!important}html:not(.dwide) #lwfs .fs
 .lwl .lwt{padding-right:4px}.lwl.dr{cursor:ns-resize;touch-action:none}
 .lwl.arm{background:var(--lc);color:#050506;box-shadow:0 0 0 3px rgba(255,255,255,.18)}
 .lwh{position:absolute;top:0;width:26px;height:18px;border-radius:9px;background:var(--lc);color:#050506;font-size:11px;font-weight:900;display:flex;align-items:center;justify-content:center;pointer-events:auto;touch-action:none;cursor:ns-resize;opacity:.85}
-.lwh[hidden]{display:none}.tgb .ghd>.bk[onclick="closeGroup()"]{display:none}.lwh.arm{opacity:1;box-shadow:0 0 0 3px rgba(255,255,255,.22)}
+.lwh[hidden]{display:none}.tgb:not(.ownbk) .ghd>.bk[onclick="closeGroup()"]{display:none}.lwh.arm{opacity:1;box-shadow:0 0 0 3px rgba(255,255,255,.22)}
 .lwx{border:0;background:rgba(255,255,255,.08);color:#fff;width:16px;height:14px;border-radius:5px;font-size:9px;line-height:14px;padding:0;margin-left:1px;cursor:pointer}
 .lwx.on{background:#ff5c5c;color:#050506}
 #tlw a[href*="tradingview"]{opacity:.35;transform:scale(.75);transform-origin:left bottom}
@@ -820,7 +823,7 @@ function hsTx(k){var L=S.lang||'uz',X={btn:{uz:"Bosh ekranga qo'shish",ru:'До�
  sub:{uz:"Ilova telefoningizda alohida belgi bilan, to'liq ekranda ochiladi",ru:'Приложение откроется со своего значка, на весь экран',en:'The app opens from its own icon, full screen'}};return(X[k]||{})[L]||(X[k]||{}).uz}
 function hsAdd(){if(hsTg()){try{tg.addToHomeScreen()}catch(e){}return}
  if(HS.bip){var p=HS.bip;HS.bip=null;p.prompt();p.userChoice.then(function(r){if(r&&r.outcome=='accepted')HS.st='added';render()}).catch(function(){});return}
- var st=hsTx(hsIOS()?'ios':'and');sheetOpen('<h4>'+esc(hsTx('inst'))+'</h4><p style="line-height:1.5;opacity:.8;margin-bottom:10px">'+esc(hsTx('sub'))+'</p><ol style="padding-left:20px;line-height:1.6;font-size:14px">'+st.map(function(x){return'<li style="margin-bottom:6px">'+esc(x)+'</li>'}).join('')+'</ol>')}
+ var st=hsTx(hsIOS()?'ios':'and');sheetOpen('<h4>'+esc(hsTx('inst'))+'</h4><p style="line-height:1.5;opacity:.8;margin-bottom:10px">'+esc(hsTx('sub'))+'</p><ol style="padding-left:20px;line-height:1.6;font-size:14px">'+st.map(function(x){return'<li style="margin-bottom:6px">'+esc(x)+'</li>'}).join('')+'</ol>'+hsVideo())}
 /* 616: Tauri ichidami (kompyuter ilovasi) yoki oddiy brauzer (Web versiya) */
 function deskTau(){var T=null;try{T=window.top}catch(e){}var K1='__TAURI_'+'INTERNALS__',K2='__TAURI'+'__',K3='__TC_'+'DESKTOP';try{return!!(window[K1]||window[K2]||window[K3]||T&&(T[K1]||T[K2]||T[K3]))}catch(e){return false}}
 function deskOpen(u){u=String(u||'');var m=u.match(/^https:\/\/t\.me\/share\/url\?(.*)$/);if(m){var q={};m[1].split('&').forEach(function(x){var i=x.indexOf('=');if(i>0)try{q[x.slice(0,i)]=decodeURIComponent(x.slice(i+1).replace(/\+/g,' '))}catch(e){}});dshLink(q.url||'',q.text||'');return}
@@ -3957,15 +3960,17 @@ function lwShot(mode){if(mode=='share'&&DESK){dshShare();return}if(mode=='dl'&&D
    openLink(r.url)})}).catch(function(){LW.shot=0;toast(esc(t('shot_err')))})}
 function lwFsInset(){var t=0,b=0;try{t=(tg.safeAreaInset&&tg.safeAreaInset.top||0)+(tg.contentSafeAreaInset&&tg.contentSafeAreaInset.top||0);b=(tg.safeAreaInset&&tg.safeAreaInset.bottom||0)+(tg.contentSafeAreaInset&&tg.contentSafeAreaInset.bottom||0)}catch(e){}
  var f=document.getElementById('lwfs');if(f){f.style.paddingTop='max('+t+'px, env(safe-area-inset-top))';f.style.paddingBottom='max('+b+'px, env(safe-area-inset-bottom))'}}
+/* 628: Telegram to'liq ekranini ilova o'zi so'ramagan bo'lsa (bosh ekran yorlig'i) — o'z orqaga tugmalari */
+function bkSync(){var on=false;try{on=!!(tg&&tg.initData&&!DESK&&tg.isFullscreen&&!LW.tgfs)}catch(e){}document.documentElement.classList.toggle('ownbk',on)}
 function lwFs(on){var g=LW.g;if(!LW.el||!g)return;on=!!on;if(on===!!LW.fs)return;if(!on&&dw())return;LW.fs=on;try{tg.HapticFeedback.impactOccurred('light')}catch(e){}
- if(on){var f=document.createElement('div');f.id='lwfs';f.innerHTML='<div class="fsh" id="lwfsh"></div><div class="fso" id="lwfso"></div><div class="fsb" id="lwfsb"><div id="lwfsl"></div><div id="lwfsc"></div></div><div class="fsm" id="lwfsm"></div><div class="fsf" id="lwfsf"></div>';
+ if(on){var f=document.createElement('div');f.id='lwfs';f.innerHTML='<span class="fsbk" onclick="navBack()">'+ic('back',20)+'</span><div class="fsh" id="lwfsh"></div><div class="fso" id="lwfso"></div><div class="fsb" id="lwfsb"><div id="lwfsl"></div><div id="lwfsc"></div></div><div class="fsm" id="lwfsm"></div><div class="fsf" id="lwfsf"></div>';
   document.body.appendChild(f);document.documentElement.classList.add('lwfs-on');document.getElementById('lwfsc').appendChild(LW.el);document.getElementById('lwfsc').appendChild(document.getElementById('lwfso'));LW.mdr=0;document.documentElement.classList.remove('lwdraw');lwFsHdr();lwFsInset();
   /* 399: Telegram to'liq ekrani faqat telefonda (kompyuterda butun oyna to'liq ekranga o'tib ketardi) */
-  try{var mob=/^(ios|android)/.test(String(tg.platform||''));if(mob&&tg.requestFullscreen&&(!tg.isVersionAtLeast||tg.isVersionAtLeast('8.0'))&&!tg.isFullscreen){tg.requestFullscreen();LW.tgfs=1}}catch(e){}
+  try{var mob=/^(ios|android)/.test(String(tg.platform||''));if(mob&&tg.requestFullscreen&&(!tg.isVersionAtLeast||tg.isVersionAtLeast('8.0'))&&!tg.isFullscreen){tg.requestFullscreen();LW.tgfs=1}}catch(e){}bkSync();
   setTimeout(lwFsInset,350);setTimeout(lwFsInset,1000);
   if(DESK)setTimeout(function(){bsbDraw();bpMount();bpLoad()},60);
   if(!LW.fsev){LW.fsev=1;try{['fullscreenChanged','safeAreaChanged','contentSafeAreaChanged'].forEach(function(k){tg.onEvent(k,lwFsInset)})}catch(e){}}}
- else{try{if(LW.tgfs&&tg.exitFullscreen)tg.exitFullscreen()}catch(e){}LW.tgfs=0;LW.wl=false;clearTimeout(LW.wlT);if(g.view){g.view=null;g.mk=null;g.ex=null;g.c=null;g.cEnd=0;g.src=null;setTimeout(function(){termRender();termLoad()},0)}var h=document.getElementById('tlw');if(h)h.appendChild(LW.el);
+ else{try{if(LW.tgfs&&tg.exitFullscreen)tg.exitFullscreen()}catch(e){}LW.tgfs=0;setTimeout(bkSync,300);LW.wl=false;clearTimeout(LW.wlT);if(g.view){g.view=null;g.mk=null;g.ex=null;g.c=null;g.cEnd=0;g.src=null;setTimeout(function(){termRender();termLoad()},0)}var h=document.getElementById('tlw');if(h)h.appendChild(LW.el);
   var f2=document.getElementById('lwfs');if(f2)f2.remove();document.documentElement.classList.remove('lwfs-on')}
  [].forEach.call(document.querySelectorAll('.lwfb'),function(b){b.innerHTML=on?FSI.out:FSI.in});LW.dsig='';drTb()}
 /* 458: kompyuter ilovasi grafigi — TradingView kabi savdo: tiker ostida SELL/BUY, birjalar oynasi («Birjangiz bilan savdo»),
@@ -4648,6 +4653,7 @@ function profile(v,w){var u=(tg&&tg.initDataUnsafe&&tg.initDataUnsafe.user)||{};
  var h='<div class="rise" style="text-align:center;margin:26px 0 18px"><div class="logo glass" style="margin:0 auto 12px;width:84px;height:84px;border-radius:50%;color:var(--ink)">'+av+'</div>'
   +'<div style="font-size:18px;font-weight:800;letter-spacing:-.02em">'+esc(nm)+'</div>'+(u.username?'<div class="m" style="font-size:12px;margin-top:2px">@'+esc(u.username)+'</div>':'')+(DESK?'<button class="btn glass" style="margin-top:10px;padding:6px 14px;font-size:12px" onclick="deskOut()">⎋ '+esc(S.lang=='ru'?'Выйти':S.lang=='en'?'Sign out':'Chiqish')+'</button>':'<button class="btn glass" style="margin-top:10px;padding:6px 14px;font-size:12px" onclick="deskGet2()">'+PI.pc+' '+esc(S.lang=='ru'?'Приложение для компьютера':S.lang=='en'?'Desktop app':'Kompyuter uchun ilova')+'</button>')
   +'<div><button class="btn glass" style="margin-top:8px;padding:6px 14px;font-size:12px;width:auto;display:inline-flex;align-items:center;gap:6px" onclick="guideOpen()">'+ic('book',14)+' '+esc(gdT().t)+'</button></div>'
+  +'<div><span onclick="hsVid()" style="display:inline-block;margin-top:8px;font-size:12px;opacity:.75;text-decoration:underline;cursor:pointer">▶ '+esc(hsVt()[1])+'</span></div>'
   +(hsShow()?'<div><button class="btn p" style="margin-top:8px;padding:8px 16px;font-size:13px;width:auto;display:inline-flex;align-items:center;gap:6px" onclick="hsAdd()">'+ic('plus',14)+' '+esc(hsTg()?hsTx('btn'):hsTx('inst'))+'</button></div>':'')+'</div>';
  h+='<h3 class="rise" style="font-size:15px">'+esc(t('journals'))+'</h3>';
  h+=S.ws.map(function(x){var on=x.id==S.cur;return'<div class="card glass rise'+(on?' acc':'')+'" style="min-height:0;display:flex;align-items:center;gap:12px" onclick="pickWs('+x.id+')">'
@@ -5275,10 +5281,15 @@ var GD={uz:{t:"Qo'llanma",s:"Telefonda ilovadan foydalanish — qisqa va rasmlar
  ["earn","DIP and Earn",["DIP — tokens for invites and tasks; withdraw from 1000 DIP.","Earn — tasks: subscribe to a channel, Binance Uzbekistan and more.","$ for videos — a video about the app on Instagram or TikTok: 10K views → $10 … 1M → $1,000."]],
  ["profile","Profile",["Your journals, invite friends and app language.","«Add to Home Screen» — the app opens from its own icon.","On a computer — «Desktop app» or tradecontroller.app/web."]]]}};
 function gdT(){return GD[S.lang]||GD.uz}
+/* 627: «Bosh ekranga qo'shish» video qo'llanmasi (/l/hs_<til>.mp4, 1080×1920, ~45 s, ovozsiz) */
+function hsVt(){return{uz:["Bosh ekranga qo'shish — video","Qanday qo'shiladi — video"],ru:['Добавить на главный экран — видео','Как добавить — видео'],en:['Add to Home Screen — video','How to add — video']}[S.lang]||["Bosh ekranga qo'shish — video","Qanday qo'shiladi — video"]}
+function hsVideo(){var l=({ru:1,en:1})[S.lang]?S.lang:'uz';return'<video src="/l/hs_'+l+'.mp4?v=1" poster="/l/hs_'+l+'.jpg?v=1" controls playsinline preload="none" style="width:100%;max-height:62vh;border-radius:18px;background:#000;display:block;margin:6px auto 4px"></video>'}
+function hsVid(){sheetOpen('<h4>'+esc(hsVt()[0])+'</h4>'+hsVideo());setTimeout(function(){var v=document.querySelector('#sheet video');if(v)try{v.play()}catch(e){}},300)}
 function gdSeen(){try{return localStorage.getItem('tc_gd')=='1'}catch(e){return true}}
 function gdMark(){try{localStorage.setItem('tc_gd','1')}catch(e){}}
 function guideOpen(k){tick();gdMark();S.page={id:'gd'};var p=document.getElementById('page'),G=gdT(),img={trade:'chart'};
  var h='<div class="ghd"><div class="bk glass" onclick="closeGroup()">'+ic('back',18)+'</div><div style="flex:1;min-width:0"><h2>'+esc(G.t)+'</h2><div class="rs">'+esc(G.s)+'</div></div></div>';
+ h+='<div class="gds glass rise"><div class="gdh"><b>▶</b><h3>'+esc(hsVt()[0])+'</h3></div>'+hsVideo()+'<div style="height:8px"></div></div>';   /* 627 */
  h+='<div class="gdc">'+G.S.map(function(x,i){return'<span onclick="gdGo(\''+x[0]+'\')">'+(i+1)+'. '+esc(x[1])+'</span>'}).join('')+'</div>';
  h+=G.S.map(function(x,i){var im=img[x[0]]||x[0];return'<div class="gds glass rise" id="gd_'+x[0]+'"><div class="gdh"><b>'+(i+1)+'</b><h3>'+esc(x[1])+'</h3></div>'
   +(x[0]=='trade'?'':'<div class="gdi"><img src="/l/gd_'+im+'.webp?v=1" alt="" loading="lazy"></div>')
@@ -5496,7 +5507,7 @@ navWrap(['openGroup','cxTerm','cxStats','openTerm','dfTrades','dfTerm','newSig',
  tg.disableVerticalSwipes&&tg.disableVerticalSwipes();try{tg.BackButton.hide();tg.BackButton.onClick(function(){navBack()});
   /* 379: Telegram ichida sahifadagi ‹ ortiqcha (tepada Telegram «Orqaga» bor) — faqat brauzerda ko'rinadi */
   if(tg.initData&&tg.BackButton&&(!tg.isVersionAtLeast||tg.isVersionAtLeast('6.1')))document.documentElement.classList.add('tgb')}catch(e){}
- var ins=(tg.contentSafeAreaInset&&tg.contentSafeAreaInset.top||0)+(tg.safeAreaInset&&tg.safeAreaInset.top||0);document.documentElement.style.setProperty('--top',PWA?'env(safe-area-inset-top,0px)':ins+'px');hsInit();var bi=(tg.contentSafeAreaInset&&tg.contentSafeAreaInset.bottom||0)+(tg.safeAreaInset&&tg.safeAreaInset.bottom||0);document.documentElement.style.setProperty('--bot',bi+'px')}catch(e){}}
+ var ins=(tg.contentSafeAreaInset&&tg.contentSafeAreaInset.top||0)+(tg.safeAreaInset&&tg.safeAreaInset.top||0);document.documentElement.style.setProperty('--top',PWA?'env(safe-area-inset-top,0px)':ins+'px');hsInit();bkSync();try{tg.onEvent('fullscreenChanged',bkSync)}catch(e){}var bi=(tg.contentSafeAreaInset&&tg.contentSafeAreaInset.bottom||0)+(tg.safeAreaInset&&tg.safeAreaInset.bottom||0);document.documentElement.style.setProperty('--bot',bi+'px')}catch(e){}}
  /* 252: Telegram tashqarisida (brauzer, to'lov boti) — ochiq rejim:
     Top, Turnir va guruh sahifalari; boshqaruv faqat Telegram ichida. */
  var q0=new URLSearchParams(location.search);
