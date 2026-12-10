@@ -804,6 +804,8 @@ function extOpen(u){if(!u)return;var T=null;try{T=window.top}catch(e){}var tau=f
  if(tau){try{(T||window).location.href=u}catch(e){location.href=u}return}var w=null;try{w=window.open(u,'_blank')}catch(e){}if(!w){try{(T||window).location.href=u}catch(e){location.href=u}}}
 if(DESK)document.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a[target="_blank"]');if(!a||!a.href)return;e.preventDefault();extOpen(a.href)},true);
 /* 618: bosh ekranga qo'shish — Telegram Mini App (addToHomeScreen, Bot API 8.0) va Web versiya (PWA o'rnatish) */
+/* 646: ilova Telegram bosh ekran yorlig'idan ochilganmi — ishga tushishdayoq to'liq ekran (botdan oddiy ochilganda emas) */
+var TGFS0=(function(){try{return/tgWebAppFullscreen/.test(location.hash)||!!(window.Telegram&&Telegram.WebApp&&Telegram.WebApp.isFullscreen)}catch(e){return false}})();
 var PWA=(function(){try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}catch(e){return false}})();
 if(PWA)document.documentElement.classList.add('pwa');
 var HS={st:null,bip:null};
@@ -4449,6 +4451,9 @@ var WPT=[['Watchlist','Список','Watchlist'],['Tahrirlash','Изменит�
 function wpL(i){return WPT[i][gxL()]}
 var WPI={ed:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></svg>',ls:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1.2" fill="currentColor"/><circle cx="3.5" cy="12" r="1.2" fill="currentColor"/><circle cx="3.5" cy="18" r="1.2" fill="currentColor"/></svg>',
  sr:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>'};
+/* 646: telefonda bosh ekrandagi ilova (PWA / Telegram yorlig'i) yoki brauzer (web) ochilganda — birinchi Watchlist sahifasi;
+   botdan oddiy ochilganda (va havolada tab/sym/start parametri bo'lsa) — odatdagidek */
+function wlFirst(q,sp){if(EMB||MCF)return false;try{if(dw())return false}catch(e){}if(q&&(q.get('tab')||q.get('sym')||q.get('g')||q.get('df')||q.get('ref')))return false;if(sp)return false;return!!(DESK||PWA||TGFS0)}
 function wlPage(){tick();S.page={id:'wl'};WP.q='';WP.r=null;WP.ed=0;WP.old={};var p=document.getElementById('page');p.scrollTop=0;wpDraw();pageShow();wpPoll()}
 function wpPoll(){clearTimeout(WP.T);if(!S.page||S.page.id!='wl')return;var L=wlGet();if(L.length)api('tickers',{syms:wlBs(L),keys:L,nm:1}).then(function(d){if(!S.page||S.page.id!='wl')return;WP.old=WP.P;WP.oldK={};wlGet().forEach(function(k){var t=wlPx(k,WP.P,WP.PK);if(t)WP.oldK[k]=t});WP.P=d.t||{};WP.PK=d.k||{};LW.wlsrc=Object.assign(LW.wlsrc||{},d.src||{});var n=d.n||{};for(var k in n)WP.N[k]=n[k];wpDraw(1);setTimeout(function(){document.querySelectorAll('.wpv b.fu,.wpv b.fd').forEach(function(e){e.className=''})},900)}).catch(function(){});WP.T=setTimeout(wpPoll,document.hidden?30000:8000)}
 function wpChg(px,pc){if(px==null||pc==null)return null;var o=px/(1+pc/100);return px-o}
@@ -5567,6 +5572,6 @@ navWrap(['openGroup','cxTerm','cxStats','openTerm','dfTrades','dfTerm','newSig',
   var saved=null;try{saved=localStorage.getItem('tc_ws')}catch(e){}
   S.cur=(S.ws.filter(function(x){return x.id==+saved})[0]||S.ws[0]||{}).id;if(saved&&String(saved).indexOf('cx:')==0)S.cur=saved;if(EMB&&DQ.get('ws')&&S.ws.some(function(x){return x.id==+DQ.get('ws')}))S.cur=+DQ.get('ws');if(EMB&&/^cx:[a-z]+$/.test(DQ.get('ws')||''))S.cur=DQ.get('ws');
   var q=q0;if(TABS.indexOf(q.get('tab'))>=0)S.tab=q.get('tab');if(!S.ws.length&&S.tab=='home')S.tab='top';if(q.get('g'))setTimeout(function(){openGroup(+q.get('g'))},50);if(q.get('df'))setTimeout(function(){dfGo(+q.get('acc')||null)},50);if(q.get('ref'))setTimeout(openRef,50);
-  render();load();if(DESK)dwSet();if(!EMB&&q.get('sym'))setTimeout(function(){deepChart(q)},400);setTimeout(function(){if(!S.cex)cexLoad();dfxLoad()},800);setInterval(function(){if(!document.hidden&&(S.tab=='home'||S.tab=='signals')&&!pgOn()&&!document.getElementById('sheet').classList.contains('show'))load()},30000)})
+  render();load();if(DESK)dwSet();if(wlFirst(q,sp))setTimeout(function(){if(!S.page)wlPage()},80);if(!EMB&&q.get('sym'))setTimeout(function(){deepChart(q)},400);setTimeout(function(){if(!S.cex)cexLoad();dfxLoad()},800);setInterval(function(){if(!document.hidden&&(S.tab=='home'||S.tab=='signals')&&!pgOn()&&!document.getElementById('sheet').classList.contains('show'))load()},30000)})
  .catch(function(){document.getElementById('view').innerHTML='<div class="empty glass">Error</div>'})})();
 </script></body></html>

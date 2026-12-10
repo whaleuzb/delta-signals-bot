@@ -78,6 +78,20 @@ const TG = () => { window.Telegram = {WebApp: {initData: 'user=%7B%22id%22%3A5%7
     if (errs.length) console.log('   ', errs.slice(0, 3).join(' | '));
     await ctx.close();
   }
+  // ── 646: birinchi ekran — botdan odatdagidek, bosh ekran / brauzerdan Watchlist
+  for (const [nm, url, tgOn, want] of [['botdan oddiy ochilganda — odatdagidek (Watchlist emas)', 'http://x.test/app', true, false],
+                                        ['Telegram bosh ekran yorlig\'idan (to\'liq ekran) — Watchlist', 'http://x.test/app#tgWebAppFullscreen=1', true, true],
+                                        ['brauzer / PWA (desk=1, telefon) — Watchlist', 'http://x.test/app?desk=1&m=1', false, true],
+                                        ['brauzer, havolada tab bor — o\'sha tab (Watchlist emas)', 'http://x.test/app?desk=1&m=1&tab=top', false, false]]) {
+    const ctx = await b.newContext({...devices['iPhone 13']}); const p = await ctx.newPage(); const errs = [], R = [];
+    p.on('pageerror', e => errs.push(e.message)); if (tgOn) await ctx.addInitScript(TG); await route(ctx, R);
+    if (!tgOn) await ctx.addInitScript(() => { try { localStorage.setItem('tc_dsk', JSON.stringify({sid: 'test', user: {id: 5, first_name: 'T'}})) } catch (e) {} });
+    await p.goto(url); await p.waitForTimeout(2200);
+    const pg = await p.evaluate(() => S.page && S.page.id || null);
+    check('birinchi ekran: ' + nm, (pg == 'wl') === want && errs.length == 0);
+    if (errs.length) console.log('   ', errs.slice(0, 2).join(' | '));
+    await ctx.close();
+  }
   // ── kompyuter
   {
     const ctx = await b.newContext({viewport: {width: 1440, height: 900}}); const p = await ctx.newPage(); const errs = [], R = [];
