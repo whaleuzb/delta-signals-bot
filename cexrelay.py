@@ -167,7 +167,9 @@ _MKT_P = {"5m", "15m", "30m", "1h", "2h", "4h", "6h", "12h", "1d"}
 # foydalanuvchi so'rovlari (order book, narxlar) — 85% gacha. Avval hammasi 60% da to'xtardi: fon yozuvi limitni yeb,
 # har daqiqa oxirida va har 5 daqiqada foydalanuvchilarning order book/narx so'rovlari BnBusy bilan rad etilardi.
 _BN = {"spot": {"until": 0.0, "bg": 0.0, "w": 0}, "fut": {"until": 0.0, "bg": 0.0, "w": 0}}
-_BN_FG, _BN_BG = 0.85, 0.40
+# 667: FG yana 60% — 85% da hisob so'rovlariga (cex.py: pozitsiya/savdo, bu hisobga kirmaydi) limitning atigi 15% i qolardi;
+# 665 relizidan keyin qayta ishga tushish yukida relay IP'si Binance'dan 418 ban oldi (15:38) va ~20 daqiqa birja qismi ishlamadi
+_BN_FG, _BN_BG = 0.60, 0.35
 _BN_LIM = {"spot": 6000, "fut": 2400}
 # 636c: foydalanuvchi hisobi so'rovlari (cex.py) Binance IP limitiga (-1003) urilsa — ochiq bozor so'rovlari ham 61 s to'xtaydi
 cex.RATE_HOOK = lambda k: _BN[k].update(until=max(_BN[k]["until"], _time.time() + 61))

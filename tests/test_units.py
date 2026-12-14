@@ -145,23 +145,23 @@ async def bn_weight():
     for k in cexrelay._BN.values():
         k.update(until=0.0, bg=0.0, w=0)
     u = "https://api.binance.com/api/v3/depth"
-    await cexrelay.bn_get(C(3000), u, {})            # 50%: fon to'xtaydi, foydalanuvchi ishlaydi
+    await cexrelay.bn_get(C(2700), u, {})            # 45%: fon to'xtaydi, foydalanuvchi ishlaydi
     try:
-        await cexrelay.bn_get(C(3000), u, {}); fg = True
+        await cexrelay.bn_get(C(2700), u, {}); fg = True
     except cexrelay.BnBusy:
         fg = False
     try:
-        await cexrelay.bn_get(C(3000), u, {}, bg=True); bgok = True
+        await cexrelay.bn_get(C(2700), u, {}, bg=True); bgok = True
     except cexrelay.BnBusy:
         bgok = False
-    check("662: 50% og'irlikda foydalanuvchi so'rovi o'tadi", fg)
-    check("662: 50% og'irlikda fon so'rovi to'xtaydi", not bgok)
-    await cexrelay.bn_get(C(5300), u, {})
+    check("662: 45% og'irlikda foydalanuvchi so'rovi o'tadi", fg)
+    check("662: 45% og'irlikda fon so'rovi to'xtaydi", not bgok)
+    await cexrelay.bn_get(C(3700), u, {})
     try:
-        await cexrelay.bn_get(C(5300), u, {}); fg2 = True
+        await cexrelay.bn_get(C(3700), u, {}); fg2 = True
     except cexrelay.BnBusy:
         fg2 = False
-    check("662: 88% da foydalanuvchi so'rovi ham kutadi (ban oldini olish)", not fg2)
+    check("667: 62% da foydalanuvchi so'rovi ham kutadi — hisob so'rovlariga 40% joy (ban oldini olish)", not fg2)
     for k in cexrelay._BN.values():
         k.update(until=0.0, bg=0.0, w=0)
     seen = []
