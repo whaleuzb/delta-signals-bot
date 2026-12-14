@@ -234,7 +234,9 @@ async def _cex_tick(row):
     prev0 = STATE.get(key)
     old_sp = [dict(o, id=oid) for oid, o in (prev0["ord"] if prev0 else {}).items() if o.get("mkt") == "spot"]
     # 658: spot (balans + ochiq orderlar) — og'ir REST; faqat spot order bor bo'lsa yoki 10 daqiqada bir
-    need_sp = bool(old_sp) or time.monotonic() - SPOT_AT.get(key, 0) > 600
+    # 662b: hali o'qilmagan bo'lsa — darhol (avval `.get(key, 0)`: monotonic konteyner yoqilganidan sanaladi, server qayta
+    # ishga tushgach 10 daqiqa spot o'qilmasdi, keyin mavjud spot orderlar «yangi» bo'lib ko'rinishi mumkin edi)
+    need_sp = bool(old_sp) or key not in SPOT_AT or time.monotonic() - SPOT_AT[key] > 600
     if ex == "binance":
         # 638: fyuchers pozitsiya/orderlari WebSocket oqimidan (REST limitini to'ldirmaydi)
         us = await webapp._cx_call("ustate", ex, k, {"spot": 1 if need_sp else 0})
