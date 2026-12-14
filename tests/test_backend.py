@@ -189,10 +189,29 @@ async def tickers_test():
     check("watchlist: SPX@ix — indeks narxi (MEXC nomdosh tanga emas)", d["k"].get("SPX@ix", [None])[0] == 6012.5)
 
 
+async def monitor_test():
+    """660: ADMIN_IDS bo'sh — monitoring tsikli ishlamaydi; yuborilmagan hisobot cheksiz o'smaydi."""
+    import config, monitor
+    o = getattr(config, "ADMIN_IDS", None)
+    config.ADMIN_IDS = []
+    n0 = len(webapp._CEX_BG)
+    try:
+        await monitor.loop()
+        new = [t for t in list(webapp._CEX_BG)][n0:] or list(webapp._CEX_BG)
+        await asyncio.sleep(0.05)
+        check("monitor: admin yo'q — tsikl darhol tugaydi", all(t.done() for t in new))
+    finally:
+        config.ADMIN_IDS = o
+    acc = {f"k{i}": i for i in range(500)}
+    c = monitor.cap(acc)
+    check("monitor: yig'ilgan xatolar 200 tadan oshmaydi, eng ko'plari qoladi", len(c) == 200 and "k499" in c and "k0" not in c)
+
+
 asyncio.run(stream_test())
 asyncio.run(tickers_test())
 asyncio.run(notify2_test())
 asyncio.run(logo_test())
+asyncio.run(monitor_test())
 asyncio.run(notify_test())
 print("backend:", "OK" if not FAIL else f"XATO {len(FAIL)}")
 sys.exit(1 if FAIL else 0)

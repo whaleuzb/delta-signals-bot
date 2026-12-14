@@ -62,6 +62,16 @@ def install() -> None:
         root.addHandler(H)
 
 
+ACC_MAX = 200
+
+
+def cap(acc: dict, n: int = ACC_MAX) -> dict:
+    """660: yuborilmagan hisobot uzoq turib qolsa xotira cheksiz o'smasin — eng ko'p uchraganlari qoladi."""
+    if len(acc) <= n:
+        return acc
+    return dict(sorted(acc.items(), key=lambda x: -x[1])[:n])
+
+
 async def loop(_app=None):
     install()
     if os.getenv("STAGING") == "1":
@@ -70,6 +80,10 @@ async def loop(_app=None):
     async def run():
         import config
         import httpx
+        # 660: admin yo'q bo'lsa hisobot yuboradigan joy ham yo'q — tsikl umuman ishlamaydi
+        if not list(getattr(config, "ADMIN_IDS", []) or []):
+            log.info("Monitoring: ADMIN_IDS bo'sh — hisobotlar o'chirilgan")
+            return
         last_sent = 0.0
         acc: dict = {}
         await asyncio.sleep(120)
@@ -105,6 +119,8 @@ async def loop(_app=None):
                         log.info("Monitoring hisobot yuborilmadi: %s", type(e).__name__)
                 if ok:
                     acc, last_sent, H.urgent = {}, now, False
+                else:
+                    acc = cap(acc)
             await asyncio.sleep(900)
     import webapp
     webapp._CEX_BG.add(asyncio.get_running_loop().create_task(run()))

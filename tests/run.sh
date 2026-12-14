@@ -21,6 +21,7 @@ echo "== 2b. Boshqa platformalar nomi (foydalanuvchiga ko'rinadigan matnlarda yo
 python3 tests/brand_check.py || fail=1
 echo "== 3. Backend: Binance oqimi va bildirishnomalar"
 python3 tests/test_backend.py || fail=1
+python3 tests/test_units.py || fail=1
 echo "== 4. Ilova (brauzer): grafik, manba, kuzatuv ro'yxati, pozitsiya chiziqlari, kompyuter versiyasi"
 python3 tests/build_page.py "$T/page.html" && node tests/smoke.js "$T/page.html" || fail=1
 rm -rf "$T"
