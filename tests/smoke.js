@@ -145,6 +145,22 @@ const TG = () => { window.Telegram = {WebApp: {initData: 'user=%7B%22id%22%3A5%7
     if (errs.length) console.log('   ', errs.slice(0, 2).join(' | '));
     await ctx.close();
   }
+  // 657: kirish kodi muddati — ochiq sahifada yangilanadi; tasdiqlanmasa «kod eskirdi» xabari (jim tugamaydi)
+  {
+    const ctx = await b.newContext({...devices['iPhone 13']}); const p = await ctx.newPage(); const errs = [], R = [];
+    p.on('pageerror', e => errs.push(e.message)); await route(ctx, R); let starts = 0;
+    await ctx.route('**/api/app/desk', r => { const d = JSON.parse(r.request().postData() || '{}');
+      if (d.op == 'start') { starts++; return r.fulfill({body: JSON.stringify({tok: ('T' + starts).repeat(12), code: '1234', url: 'https://t.me/x_bot?start=desk_' + ('T' + starts).repeat(12)}), contentType: 'application/json'}) }
+      return r.fulfill({body: JSON.stringify({ok: false}), contentType: 'application/json'}) });
+    ctx.on('page', np => np.close().catch(() => {}));
+    await p.clock.install(); await p.goto('http://x.test/app?desk=1'); await p.clock.runFor(2000);
+    const s1 = starts; await p.clock.runFor(5 * 60000); const s2 = starts;
+    await p.evaluate(() => { var a = document.getElementById('adm'); if (a) a.remove(); document.getElementById('dskb').click() }); await p.clock.runFor(16 * 60000); await p.waitForTimeout(300);
+    const msg = await p.evaluate(() => (document.getElementById('dskw') || {}).textContent || '');
+    check('web kirish: ochiq sahifada kod yangilanadi, eskirsa xabar chiqadi', s1 >= 1 && s2 > s1 && /eskirdi|устарел|expired/.test(msg) && errs.length == 0);
+    if (errs.length) console.log('   ', errs.slice(0, 2).join(' | '));
+    await ctx.close();
+  }
   // ── kompyuter
   {
     const ctx = await b.newContext({viewport: {width: 1440, height: 900}}); const p = await ctx.newPage(); const errs = [], R = [];
