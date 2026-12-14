@@ -995,7 +995,10 @@ async def _start_check(app):
 def build() -> web.Application:
     app = web.Application(client_max_size=64 * 1024)
     app.on_startup.append(_start_check)
-    app.on_startup.append(_of_start)
+    # 668c: RELAY_ROLE=bg — faqat fon ochiq ma'lumot so'rovlari uchun ikkinchi relay (alohida Static IP): order flow
+    # yig'uvchilari (Binance WS + top juftliklar) bu yerda ishga tushmaydi — asosiy relay bilan takroriy yuk bo'lmasin
+    if os.getenv("RELAY_ROLE") != "bg":
+        app.on_startup.append(_of_start)
     app.add_routes([web.post("/verify", verify), web.post("/snapshot", snapshot), web.post("/ustate", ustate),
                     web.post("/history", history),
                     web.post("/trades", trades),

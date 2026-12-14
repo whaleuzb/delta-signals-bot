@@ -359,6 +359,23 @@ async def bg_relay_route():
           and b == ("https://bg.x", "https://main.x"))
 
 
+async def relay_role_bg():
+    """668c: RELAY_ROLE=bg — ikkinchi relay order flow yig'uvchilarini ishga tushirmaydi."""
+    import cexrelay
+    o = os.environ.get("RELAY_ROLE")
+    try:
+        os.environ["RELAY_ROLE"] = "bg"
+        a = cexrelay._of_start in list(cexrelay.build().on_startup)
+        os.environ.pop("RELAY_ROLE", None)
+        b = cexrelay._of_start in list(cexrelay.build().on_startup)
+    finally:
+        if o is None:
+            os.environ.pop("RELAY_ROLE", None)
+        else:
+            os.environ["RELAY_ROLE"] = o
+    check("668c: fon relay'da order flow yig'uvchilari yo'q, asosiyda bor", not a and b)
+
+
 async def main():
     await candles_live_src()
     await stocks()
@@ -372,6 +389,7 @@ async def main():
     await bg_and_allmiss()
     await startup_spread()
     await bg_relay_route()
+    await relay_role_bg()
 
 
 asyncio.run(main())
