@@ -220,6 +220,28 @@ async def mexc_perm():
     check("662: MEXC fyuchers o'qish ruxsati yo'q → perm", code == "perm")
 
 
+async def oai_report_log():
+    """663: Avto tahlil 30 kunlik natijalari logga yoziladi (6 soatda bir)."""
+    rows = [{"sym": "BTCUSDT", "tf": "1h", "side": "long", "kinds": "wall,poc", "ctx": "oi_flush", "st": "tp", "r": 1.5, "score": 5},
+            {"sym": "ETHUSDT", "tf": "15m", "side": "short", "kinds": "wall", "ctx": "", "st": "sl", "r": -1.0, "score": 3}]
+    async def closed(_s): return rows
+    o = db.oai_track_closed
+    db.oai_track_closed = closed
+    got = []
+    oi = webapp.log.info
+    webapp.log.info = lambda *a, **k: got.append(a[0] % a[1:] if len(a) > 1 else a[0])
+    webapp._OAI_LOG["at"] = 0.0
+    try:
+        await webapp.oai_stats(fresh=True)
+        await webapp.oai_stats(fresh=True)
+    finally:
+        db.oai_track_closed = o
+        webapp.log.info = oi
+    txt = [x for x in got if "AVTO TAHLIL" in x]
+    check("663: avto tahlil hisobot logda (bir marta, wr va R bilan)", len(txt) == 1 and "n=2 wr=50%" in txt[0]
+          and "wall: n=2" in txt[0] and "1h: n=1 wr=100%" in txt[0])
+
+
 async def main():
     await candles_live_src()
     await stocks()
@@ -228,6 +250,7 @@ async def main():
     await bn_weight()
     await miss_cache()
     await mexc_perm()
+    await oai_report_log()
 
 
 asyncio.run(main())

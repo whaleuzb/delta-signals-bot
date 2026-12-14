@@ -317,6 +317,37 @@ async def _htf_bias(sym: str, tf: str) -> str:
 _OAI_ST: dict = {"at": 0.0, "tf": {}, "k": {}, "w": {}}
 
 
+def oai_report(rows: list) -> str:
+    """663: Avto tahlil natijalari (30 kun) — logga matn: umumiy, TF, yo'nalish, natija turi, ball, zona/kontekst turlari.
+    Avval natijalar faqat bazada edi — tekshirib bo'lmasdi."""
+    def g(L):
+        if not L:
+            return "0"
+        w = sum(1 for x in L if (x["r"] or 0) > 0)
+        return f"n={len(L)} wr={round(100 * w / len(L))}% avgR={sum(x['r'] or 0 for x in L) / len(L):+.2f} sumR={sum(x['r'] or 0 for x in L):+.1f}"
+
+    def by(f, L, top=0):
+        G: dict = {}
+        for x in L:
+            for k in f(x):
+                G.setdefault(k, []).append(x)
+        items = sorted(G.items(), key=lambda kv: -len(kv[1]))
+        return "; ".join(f"{k}: {g(v)}" for k, v in (items[:top] if top else items))
+    return "\n".join([
+        f"AVTO TAHLIL 30 kun — jami: {g(rows)}",
+        "TF: " + by(lambda x: [x["tf"]], rows),
+        "Yo'nalish: " + by(lambda x: [x["side"]], rows),
+        "Natija: " + by(lambda x: [x["st"]], rows),
+        "Ball: " + by(lambda x: [f"{min(int(x.get('score') or 0), 6)}"], rows),
+        "Zona turi: " + by(lambda x: [k for k in (x["kinds"] or "").split(",") if k], rows, 15),
+        "Kontekst: " + by(lambda x: [k for k in (x["ctx"] or "").split(",") if k], rows, 15),
+        "Coin (top): " + by(lambda x: [x["sym"]], rows, 12),
+    ])
+
+
+_OAI_LOG = {"at": 0.0}
+
+
 async def oai_stats(fresh: bool = False) -> dict:
     if not fresh and time.time() - _OAI_ST["at"] < 1800:
         return _OAI_ST
@@ -340,6 +371,12 @@ async def oai_stats(fresh: bool = False) -> dict:
             W[k] = round(min(1.5, max(0.6, wr / allwr)), 2)
     _OAI_ST.update(at=time.time(), tf={t: agg(L) for t, L in T.items()}, k={k: agg(L) for k, L in K.items()}, w=W,
                    all=agg(rows))
+    if fresh and time.time() - _OAI_LOG["at"] > 6 * 3600:       # 663: 6 soatda bir — logda tekshirish uchun
+        _OAI_LOG["at"] = time.time()
+        try:
+            log.info("%s", oai_report(rows))
+        except Exception:
+            log.info("oai hisobot", exc_info=True)
     return _OAI_ST
 
 

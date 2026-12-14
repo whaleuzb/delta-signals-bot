@@ -3829,7 +3829,7 @@ async def oai_track_close(tid: int, st: str, r: float, t1: int) -> None:
 
 async def oai_track_closed(since_ms: int) -> list:
     async with pool().acquire() as c:
-        return [dict(r) for r in await c.fetch("SELECT sym, tf, side, kinds, ctx, st, r FROM oai_track WHERE st<>'open' AND t0 >= $1", since_ms)]
+        return [dict(r) for r in await c.fetch("SELECT sym, tf, side, kinds, ctx, st, r, score FROM oai_track WHERE st<>'open' AND t0 >= $1", since_ms)]
 
 
 
