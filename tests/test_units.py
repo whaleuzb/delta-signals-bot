@@ -376,6 +376,40 @@ async def relay_role_bg():
     check("668c: fon relay'da order flow yig'uvchilari yo'q, asosiyda bor", not a and b)
 
 
+async def xex_bg_route():
+    """669: perp shamlari/narxlar/juftliklar cex-bg orqali; cex-bg xato bersa — asosiy relay (zaxira); boshqa turlar — asosiy."""
+    import xex
+    calls = []
+    st = {"bg_fail": False}
+
+    async def post(url, kind, sym, period):
+        calls.append((url, kind))
+        if url == "https://bg.x" and st["bg_fail"]:
+            raise RuntimeError("down")
+        return [[1, 2, 3, 4, 5, 6]]
+    o = (xex._post, os.environ.get("CEX_RELAY_URL"), os.environ.get("CEX_RELAY_BG_URL"))
+    xex._post = post
+    os.environ["CEX_RELAY_URL"], os.environ["CEX_RELAY_BG_URL"] = "https://main.x", "https://bg.x"
+    try:
+        await xex._relay("xk", "bn:p:BTCUSDT", "1h,0,0,1000")
+        a = list(calls); calls.clear()
+        st["bg_fail"] = True
+        r = await xex._relay("xk", "bn:p:BTCUSDT", "1h,0,0,1000")
+        b = list(calls); calls.clear()
+        await xex._relay("of", "BTCUSDT", "0")
+        c = list(calls)
+    finally:
+        xex._post = o[0]
+        for k, v in zip(("CEX_RELAY_URL", "CEX_RELAY_BG_URL"), o[1:]):
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+    check("669: perp shamlari cex-bg orqali", a == [("https://bg.x", "xk")])
+    check("669: cex-bg xato bersa — asosiy relay'ga zaxira", b == [("https://bg.x", "xk"), ("https://main.x", "xk")] and r)
+    check("669: boshqa turlar (order flow) — asosiy relay", c == [("https://main.x", "of")])
+
+
 async def main():
     await candles_live_src()
     await stocks()
@@ -390,6 +424,7 @@ async def main():
     await startup_spread()
     await bg_relay_route()
     await relay_role_bg()
+    await xex_bg_route()
 
 
 asyncio.run(main())

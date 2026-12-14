@@ -10,14 +10,34 @@ log = logging.getLogger(__name__)
 _SYMS: dict = {"at": 0.0, "d": None}
 
 
+_BG_KINDS = ("xk", "xt", "xsyms")     # 669: kalitsiz ochiq ma'lumot — fon relay'i (cex-bg) orqali
+
+
+async def _post(url: str, kind: str, sym: str, period: str):
+    import httpx
+    async with httpx.AsyncClient(timeout=30) as c:
+        r = await c.post(f"{url}/mkt", json={"kind": kind, "sym": sym, "period": period},
+                         headers={"X-Relay-Token": os.getenv("RELAY_TOKEN", "")})
+    r.raise_for_status()
+    j = r.json() or {}
+    if j.get("err"):
+        raise RuntimeError(str(j.get("err")))
+    return j.get("d")
+
+
 async def _relay(kind: str, sym: str, period: str):
+    """669: grafik shamlari/narxlar/juftliklar `CEX_RELAY_BG_URL` (cex-bg, alohida chiquvchi IP) orqali — asosiy relay IP'si
+    (foydalanuvchilar savdosi, Railway'ning boshqa mijozlari bilan umumiy) yengillashadi. cex-bg xato bersa — asosiy relay'ga
+    zaxira (yangi servis yangi uzilish nuqtasi bo'lmasin)."""
     url = os.getenv("CEX_RELAY_URL", "").rstrip("/")
+    bg = os.getenv("CEX_RELAY_BG_URL", "").rstrip("/") if kind in _BG_KINDS else ""
+    if bg:
+        try:
+            return await _post(bg, kind, sym, period)
+        except Exception as e:
+            log.info("Fon relay'i (%s) javob bermadi: %s — asosiy relay", kind, type(e).__name__)
     if url:
-        import httpx
-        async with httpx.AsyncClient(timeout=30) as c:
-            r = await c.post(f"{url}/mkt", json={"kind": kind, "sym": sym, "period": period},
-                             headers={"X-Relay-Token": os.getenv("RELAY_TOKEN", "")})
-        return (r.json() or {}).get("d")
+        return await _post(url, kind, sym, period)
     import cexrelay
     return await cexrelay.mkt_fetch(kind, sym, period)
 
