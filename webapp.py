@@ -1825,25 +1825,74 @@ async def _of_mk(body: dict, sym: str) -> str | None:
     return _OFX_MK if body.get("ix") and await _ix_of(sym) else None
 
 
+_SK: dict = {}       # 661: (sym, tf, mk) -> {"c": {open_ms: Candle}, "lo": ms, "fin": ms, "at": monotonic}
+_SK_L: dict = {}     # bir xil kalitga parallel so'rovlar bitta Binance so'roviga birlashadi
+_SK_MAX = 80         # kalitlar soni (eng uzoq ishlatilmaganlari tashlanadi)
+_SK_ROWS = 9000      # bitta kalitda shamlar chegarasi
+
+
+async def _sk_fetch(fn, sym: str, sub: str, a: int, b: int) -> tuple[list, bool]:
+    """[a, b] oralig'i — 1000 talik sahifalar parallel (≤5). (shamlar, to'liqmi)."""
+    sms = _TF_MS[sub]
+    pages = list(range(a, b + 1, 1000 * sms))[:5]
+    if not pages:
+        return [], True
+    res = await asyncio.gather(*(fn(sym, t, limit=1000, tf=sub, end_ms=min(b, t + 1000 * sms - 1)) for t in pages),
+                               return_exceptions=True)
+    out, ok = [], True
+    for r in res:
+        if isinstance(r, BaseException) or not r:
+            ok = False          # bo'sh sahifa: juftlik yo'q yoki vaqtinchalik xato — keshga yozilmaydi
+            continue
+        out += r
+    return out, ok
+
+
 async def _sub_klines(sym: str, sub: str, start: int, end: int, mk: str | None = None) -> list:
-    """Binance spot kichik TF shamlari (taker buy `tb` bilan), sahifalab, ≤4200 ta. 625: mk — relay (Binance perpetual)."""
+    """Binance spot kichik TF shamlari (taker buy `tb` bilan), ≤4200 ta. 625: mk — relay (Binance perpetual).
+    661: yopilgan shamlar keshlanadi — keyingi so'rovda faqat oxirgi (yopilmagan) qism olinadi; sahifalar parallel.
+    Avval har footprint/bubbles/delta so'rovi 4 sahifani ketma-ket qayta yuklardi (1h grafikda ~3–4 s)."""
     import exchange as _ex
     fn = _ex.bn_klines
     if mk:
         import xex
         fn = xex.kfn(mk)
     sms = _TF_MS[sub]
-    subs, t = [], start
-    while t <= end and len(subs) < 4200:
-        part = await fn(sym, t, limit=1000, tf=sub, end_ms=end)
-        if not part:
-            break
-        subs += part
-        nt = part[-1].open_ms + sms
-        if nt <= t or len(part) < 1000:
-            break
-        t = nt
-    return subs
+    start = max(start, end - 4200 * sms)
+    key = (sym, sub, mk or "")
+    lock = _SK_L.get(key)
+    if lock is None:
+        if len(_SK_L) > 400:
+            for k in [k for k, v in _SK_L.items() if k not in _SK and not v.locked()]:
+                _SK_L.pop(k, None)
+        lock = _SK_L[key] = asyncio.Lock()
+    async with lock:
+        e = _SK.get(key)
+        inc = bool(e) and e["lo"] <= start <= e["fin"] and end - e["fin"] <= 4000 * sms
+        got, ok = await _sk_fetch(fn, sym, sub, e["fin"] if inc else start, end)
+        if inc:
+            if not ok and e["fin"] <= end:
+                old = [x for t, x in e["c"].items() if start <= t < e["fin"]]
+                return sorted(old + got, key=lambda x: x.open_ms)
+            c, lo = dict(e["c"]), e["lo"]
+        else:
+            if not ok:
+                return sorted(got, key=lambda x: x.open_ms)
+            c, lo = {}, start
+        for x in got:
+            c[x.open_ms] = x
+        now = int(time.time() * 1000)
+        closed = [t for t in c if t + sms <= now - 2000]      # yopilgan — boshqa o'zgarmaydi
+        fin = max(closed) + sms if closed else lo
+        if len(c) > _SK_ROWS:
+            for t in sorted(c)[:len(c) - _SK_ROWS]:
+                del c[t]
+            lo = min(c)
+        _SK[key] = {"c": c, "lo": lo, "fin": max(fin, lo), "at": time.monotonic()}
+        if len(_SK) > _SK_MAX:
+            for k in sorted(_SK, key=lambda k: _SK[k]["at"])[:len(_SK) - _SK_MAX]:
+                _SK.pop(k, None)
+        return [c[t] for t in sorted(c) if start <= t <= end]
 
 
 # 494: Delta shamlari — har bar ichida kichik TF shamlari bo'yicha yig'ilib boruvchi delta (xarid − sotuv):

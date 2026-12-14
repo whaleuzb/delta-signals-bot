@@ -89,10 +89,54 @@ async def cmc_wicks():
     check("653: shamlarda soya bor (high > low)", bool(cs) and all(c.high > c.low for c in cs[:-1]))
 
 
+async def sub_klines_cache():
+    """661: footprint/bubbles/delta shamlari — yopilganlari keshda, keyingi so'rovda faqat oxirgi qism; sahifalar parallel."""
+    calls = []
+    M = 60_000
+
+    async def fake(sym, t, limit=1000, tf="1m", end_ms=None):
+        calls.append((t, end_ms))
+        await asyncio.sleep(0.3)               # Binance javobi ~0.3 s
+        end_ms = end_ms or t + limit * M
+        out = []
+        for o in range(t - t % M if t % M == 0 else t - t % M + M, min(end_ms, t + limit * M - 1) + 1, M):
+            c = exchange.Candle(o, 1.0, 1.0, 1.0, 1.0, o + M - 1, 1.0)
+            c.tb = 0.5
+            out.append(c)
+        return out
+    o = exchange.bn_klines
+    exchange.bn_klines = fake
+    webapp._SK.clear()
+    try:
+        now = int(time.time() * 1000)
+        start = now - now % 3_600_000 - 65 * 3_600_000
+        t0 = time.monotonic()
+        a = await webapp._sub_klines("BTCUSDT", "1m", start, now)
+        d1 = time.monotonic() - t0
+        n1 = len(calls)
+        t0 = time.monotonic()
+        b = await webapp._sub_klines("BTCUSDT", "1m", start + 3_600_000, now + 1000)
+        d2 = time.monotonic() - t0
+        n2 = len(calls) - n1
+        # bir vaqtda 3 ta so'rov (footprint + bubbles + delta) — bitta kesh
+        calls.clear()
+        await asyncio.gather(*(webapp._sub_klines("ETHUSDT", "1m", start, now) for _ in range(3)))
+        n3 = len(calls)
+    finally:
+        exchange.bn_klines = o
+        webapp._SK.clear()
+    check(f"661: birinchi yuklash sahifalari parallel ({d1:.1f} s, {n1} sahifa)", d1 < 0.8 and n1 >= 4 and len(a) > 3900)
+    check(f"661: keyingi so'rov faqat oxirgi qismni oladi ({n2} sahifa, {d2:.1f} s)", n2 == 1 and len(b) > 3800
+          and b[0].open_ms >= start + 3_600_000)
+    check(f"661: bir vaqtdagi 3 so'rov bir marta yuklanadi ({n3} sahifa)", n3 <= 6)
+    check("661: shamlar tartibli va takrorsiz", [x.open_ms for x in a] == sorted({x.open_ms for x in a}))
+
+
 async def main():
     await candles_live_src()
     await stocks()
     await cmc_wicks()
+    await sub_klines_cache()
 
 
 asyncio.run(main())
