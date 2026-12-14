@@ -530,11 +530,13 @@ def build_app() -> web.Application:
         # 636: staging — Telegramga xabar yuboradigan, to'lov/birja hisoblarini o'zgartiradigan fon ishlari o'chiq
         log.warning("STAGING rejimi: xabar/to'lov/birja fon ishlari ishga tushirilmadi")
     else:
-        app.on_startup.append(webapp.dom_bg_loop)
-        app.on_startup.append(webapp.oai_loop)
-        app.on_startup.append(webapp.cex_hist_loop)
-        app.on_startup.append(webapp.wall_loop)
-        app.on_startup.append(webapp.oai_track_loop)
+        # 668: og'ir Binance fon ishlari 2–7 daqiqaga yoyiladi (o'z kechikishlariga qo'shimcha) — qayta ishga tushish portlashi yo'q;
+        # foydalanuvchi bildirishnomalari (notify) avvalgidek tez boshlanadi
+        app.on_startup.append(webapp.later(webapp.dom_bg_loop, 150, 270))
+        app.on_startup.append(webapp.later(webapp.oai_loop, 60, 180))
+        app.on_startup.append(webapp.later(webapp.cex_hist_loop, 60, 180))
+        app.on_startup.append(webapp.later(webapp.wall_loop, 30, 90))
+        app.on_startup.append(webapp.later(webapp.oai_track_loop, 120, 240))
         app.on_startup.append(webapp.cex_reseal)
         app.on_startup.append(webapp.usdt_scan_loop)
         app.on_startup.append(notify.loop)

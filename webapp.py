@@ -4725,6 +4725,23 @@ async def _cex_one(uid: int, row, fresh: bool) -> dict:
 # 328: balans tarixi — har hisob uchun soatiga ko'pi bilan bitta yozuv.
 _CEX_REC: dict[tuple, float] = {}
 _CEX_BG: set = set()          # fon vazifalari (GC ularni yo'qotmasin)
+
+
+def later(fn, lo: float, hi: float):
+    """668: ishga tushishda fon ishini tasodifiy kechikish bilan boshlash (on_startup o'rami). Avval barcha og'ir fon
+    tsikllari ishga tushgach 45–180 s ichida birdan boshlanardi — reliz qayta ishga tushirishida Binance IP bani (14-dek 15:38)."""
+    async def start(app=None):
+        import random
+
+        async def go():
+            await asyncio.sleep(random.uniform(lo, hi))
+            try:
+                await fn(app)
+            except Exception:
+                log.warning("Fon ishi ishga tushmadi: %s", getattr(fn, "__name__", fn), exc_info=True)
+        _CEX_BG.add(asyncio.get_running_loop().create_task(go()))
+    start.__name__ = "later_" + getattr(fn, "__name__", "fn")
+    return start
 _CEX_REC_GAP = 50 * 60
 
 

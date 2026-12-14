@@ -323,6 +323,23 @@ async def bg_and_allmiss():
     check(f"665: hech bir manbada yo'q juftlik — bir marta so'raladi ({n['c']} so'rov)", n["c"] == 3)
 
 
+async def startup_spread():
+    """668: og'ir fon ishlari ishga tushishda kechiktiriladi (birdan emas)."""
+    import ast
+    t0, ran = time.monotonic(), []
+
+    async def job(app): ran.append(time.monotonic() - t0)
+    await webapp.later(job, 0.2, 0.3)(None)
+    early = list(ran)
+    await asyncio.sleep(0.4)
+    check("668: later() — fon ishi darhol emas, kechikish bilan boshlanadi", not early and len(ran) == 1 and 0.19 <= ran[0] <= 0.35)
+    src = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "web.py"), encoding="utf-8").read()
+    code = ast.unparse(ast.parse(src))
+    heavy = ("dom_bg_loop", "oai_loop", "cex_hist_loop", "wall_loop", "oai_track_loop")
+    check("668: web.py — og'ir fon ishlari later() orqali", all(f"webapp.later(webapp.{f}," in code for f in heavy)
+          and not any(f"app.on_startup.append(webapp.{f})" in code for f in heavy))
+
+
 async def main():
     await candles_live_src()
     await stocks()
@@ -334,6 +351,7 @@ async def main():
     await oai_report_log()
     await aistop()
     await bg_and_allmiss()
+    await startup_spread()
 
 
 asyncio.run(main())
