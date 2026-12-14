@@ -4844,6 +4844,15 @@ async def cmd_desklogout(update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None
     await update.effective_message.reply_text(i18n.t("desk.revoked", await user_lang(uid)))
 
 
+async def cmd_aistop(update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
+    """664: /aistop — barcha avto tahlil signallari obunalarini o'chirish (har signal oxirida ko'rsatiladi)."""
+    if update.effective_chat.type != "private":
+        return
+    uid = update.effective_user.id
+    n = await db.oai_sub_del_all(uid)
+    await update.effective_message.reply_text(i18n.t("oai.stopped", await user_lang(uid), n=n))
+
+
 async def on_desk_cb(update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
     """482: kompyuter ilovasiga kirishni tasdiqlash / rad etish."""
     q = update.callback_query
@@ -12935,6 +12944,7 @@ def main() -> None:
     app.add_handler(CallbackQueryHandler(on_widgets_cb, pattern=r"^wg:"))
     app.add_handler(CallbackQueryHandler(on_desk_cb, pattern=r"^dk:"))
     app.add_handler(CommandHandler("desklogout", cmd_desklogout))
+    app.add_handler(CommandHandler(["aistop", "aioff"], cmd_aistop))
     app.add_handler(CommandHandler(["usdtok", "usdtno"], cmd_usdtrev))
     app.add_handler(CommandHandler("help", cmd_help))
     app.add_handler(CommandHandler("menu", cmd_start))

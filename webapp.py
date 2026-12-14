@@ -497,15 +497,15 @@ _OAIT = {
     "uz": {"h": "<b>{s}</b> · avto tahlil · {tf}", "e": "Kirish", "z": "Zonalar", "c": "Tasdiq", "sc": "ball",
            "abs": "absorbsiya", "div": "delta divergensiya", "flip": "delta burilishi", "ice": "aysberg", "rabs": "real absorbsiya",
            "lvn": "ochiq joy (LVN)", "wall": "devor", "cpoc": "klaster POC", "dlt": "daraja deltasi", "stk": "stacked imbalans",
-           "dnow": "joriy delta", "zn": "Zona (hozir narx shu yerda)", "note": "Bu moliyaviy maslahat emas — order flow modeli signali."},
+           "dnow": "joriy delta", "zn": "Zona (hozir narx shu yerda)", "note": "Bu moliyaviy maslahat emas — order flow modeli signali.", "off": "O'chirish: /aistop"},
     "ru": {"h": "<b>{s}</b> · автоанализ · {tf}", "e": "Вход", "z": "Зоны", "c": "Подтверждение", "sc": "балл",
            "abs": "абсорбция", "div": "дельта-дивергенция", "flip": "разворот дельты", "ice": "айсберг", "rabs": "реальная абсорбция",
            "lvn": "пустота (LVN)", "wall": "стена", "cpoc": "кластерный POC", "dlt": "дельта уровня", "stk": "stacked-имбаланс",
-           "dnow": "текущая дельта", "zn": "Зона (цена сейчас здесь)", "note": "Не финансовый совет — сигнал модели ордер-флоу."},
+           "dnow": "текущая дельта", "zn": "Зона (цена сейчас здесь)", "note": "Не финансовый совет — сигнал модели ордер-флоу.", "off": "Отключить: /aistop"},
     "en": {"h": "<b>{s}</b> · auto analysis · {tf}", "e": "Entry", "z": "Zones", "c": "Confirmation", "sc": "score",
            "abs": "absorption", "div": "delta divergence", "flip": "delta flip", "ice": "iceberg", "rabs": "real absorption",
            "lvn": "gap (LVN)", "wall": "wall", "cpoc": "cluster POC", "dlt": "level delta", "stk": "stacked imbalance",
-           "dnow": "current delta", "zn": "Zone (price is here now)", "note": "Not financial advice — order flow model signal."},
+           "dnow": "current delta", "zn": "Zone (price is here now)", "note": "Not financial advice — order flow model signal.", "off": "Turn off: /aistop"},
 }
 
 
@@ -556,7 +556,7 @@ async def oai_loop(_app=None):
                             "TP: " + " / ".join(f8(v) for v in s_["tp"]) + f"  (R:R {s_['rr']})",
                             f"{T['z']}: " + ", ".join(T.get(z, z.upper()) for z in s_["why"]),
                             f"{T['c']}: " + ", ".join(T.get(c, c) for c in s_["conf"]),
-                            f"<i>{T['note']}</i>"])
+                            f"<i>{T['note']}</i>", T["off"]])
                         # 572: «Ilovada ochish» — aynan shu tahlil: tanga, TF va setup (zona/kirish/SL/TP) havolada
                         g8 = lambda v: f"{v:.8g}"
                         oq = ",".join([s_["side"], g8(s_["lo"]), g8(s_["hi"]), g8(s_["e"]), g8(s_["sl"])] + [g8(v) for v in s_["tp"][:3]])

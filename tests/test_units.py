@@ -242,6 +242,20 @@ async def oai_report_log():
           and "wall: n=2" in txt[0] and "1h: n=1 wr=100%" in txt[0])
 
 
+async def aistop():
+    """664: /aistop — barcha avto tahlil obunalari o'chiriladi (bot.py og'ir bog'liqliklar sababli AST bilan tekshiriladi)."""
+    import ast, i18n
+    src = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "bot.py"), encoding="utf-8").read()
+    tree = ast.parse(src)
+    fn = next((n for n in ast.walk(tree) if isinstance(n, ast.AsyncFunctionDef) and n.name == "cmd_aistop"), None)
+    body = ast.unparse(fn) if fn else ""
+    reg = "CommandHandler(['aistop', 'aioff'], cmd_aistop)" in ast.unparse(tree)
+    check("664: /aistop ro'yxatda va barcha obunalarni o'chiradi", bool(fn) and reg and "db.oai_sub_del_all(uid)" in body
+          and "private" in body)
+    check("664: javob matni (uz/ru/en) coin sonini ko'rsatadi",
+          all("3" in i18n.t("oai.stopped", l, n=3) for l in ("uz", "ru", "en")) and "3 ta coin" in i18n.t("oai.stopped", "uz", n=3))
+    check("664: signal matnida o'chirish yo'li", all("/aistop" in webapp._OAIT[l]["off"] for l in ("uz", "ru", "en")))
+
 async def main():
     await candles_live_src()
     await stocks()
@@ -251,6 +265,7 @@ async def main():
     await miss_cache()
     await mexc_perm()
     await oai_report_log()
+    await aistop()
 
 
 asyncio.run(main())

@@ -3700,6 +3700,16 @@ async def oai_sub_set(uid: int, sym: str) -> None:
                         "(SELECT sym FROM oai_subs WHERE user_id=$1 ORDER BY at DESC LIMIT 10)", uid)
 
 
+async def oai_sub_del_all(uid: int) -> int:
+    """664: foydalanuvchining barcha avto tahlil obunalari (bot /aistop)."""
+    async with pool().acquire() as c:
+        r = await c.execute("DELETE FROM oai_subs WHERE user_id=$1", uid)
+    try:
+        return int(r.split()[-1])
+    except (ValueError, IndexError):
+        return 0
+
+
 async def oai_sub_del(uid: int, sym: str) -> None:
     async with pool().acquire() as c:
         await c.execute("DELETE FROM oai_subs WHERE user_id=$1 AND sym=$2", uid, sym)
