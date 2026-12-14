@@ -87,6 +87,50 @@ async def notify_test():
     check("bildirishnoma: pos_err (IP limiti) — soxta «yopildi/ochildi» yo'q", all(not e for e in EM))
 
 
+async def notify2_test():
+    """658: spot so'rovlari kamaygan, spot xatosida fyuchers orderlari saqlanadi, oqim uzoq ishlamasa REST yo'li."""
+    import time as _t
+    EM, CALLS = [], []
+    P = [{"sym": "CCUSDT", "side": "long", "qty": 5683, "entry": 0.07182, "mark": 0.075, "upnl": 18, "lev": 20, "ps": "BOTH"}]
+    TP = {"sym": "CCUSDT", "id": "77", "side": "sell", "type": "take_profit_market", "price": 0, "qty": 5683, "trigger": 0.08}
+    ST = {"us": [], "spot_fail": False}
+
+    async def cx(op, ex, k, extra=None):
+        CALLS.append((op, (extra or {}).get("op") or (extra or {}).get("spot")))
+        if op == "ustate":
+            return ST["us"].pop(0)
+        if op == "trade" and (extra or {}).get("op") == "spot_open":
+            if ST["spot_fail"]:
+                raise RuntimeError("spot")
+            return []
+        if op == "snapshot":
+            return {"pos": P}
+        return []
+    webapp._cx_call = cx
+    webapp._cex_keys = lambda r: {"key": "k", "secret": "s"}
+
+    async def emit(uid, evs, src, path): EM.append([(e[0], e[1].get("why")) for e in evs])
+    notify._emit = emit
+    notify.STATE.clear(); notify.SPOT_AT.clear(); notify.US_BAD.clear()
+    row = {"user_id": 9, "exchange": "binance"}
+    ST["us"] = [{"ok": True, "pos": P, "ord": [TP], "assets": []}]
+    await notify._cex_tick(row)                                   # 1: spot o'qiladi (birinchi marta)
+    n_sp1 = sum(1 for c in CALLS if c == ("trade", "spot_open"))
+    ST["us"] = [{"ok": True, "pos": P, "ord": [TP]}]
+    await notify._cex_tick(row)                                   # 2: 10 daqiqa o'tmagan, spot order yo'q — spot so'ralmaydi
+    n_sp2 = sum(1 for c in CALLS if c == ("trade", "spot_open"))
+    check("bildirishnoma: spot so'rovi har tickda emas (10 daqiqada / spot order bo'lsa)", n_sp1 == 1 and n_sp2 == 1)
+    notify.SPOT_AT.clear(); ST["spot_fail"] = True
+    ST["us"] = [{"ok": True, "pos": [], "ord": []}]
+    await notify._cex_tick(row)                                   # 3: TP ishladi, spot o'qishda xato
+    check("bildirishnoma: spot xatosida ham TP sababi aniqlanadi (fyuchers orderlari saqlanadi)", EM[-1] == [("closed", "tp")])
+    notify.STATE.clear(); row2 = {"user_id": 10, "exchange": "binance"}; CALLS.clear()
+    notify.US_BAD[(10, "binance")] = _t.monotonic() - 700
+    ST["us"] = [{"ok": False}]
+    await notify._cex_tick(row2)
+    check("bildirishnoma: oqim 10+ daqiqa ishlamasa REST yo'li (snapshot)", ("snapshot", None) in CALLS)
+
+
 async def tickers_test():
     """656: «SPX@ix» — indeks narxi (MEXC'dagi SPX6900 tangasi emas)."""
     import exchange, idx, xex
@@ -109,6 +153,7 @@ async def tickers_test():
 
 asyncio.run(stream_test())
 asyncio.run(tickers_test())
+asyncio.run(notify2_test())
 asyncio.run(notify_test())
 print("backend:", "OK" if not FAIL else f"XATO {len(FAIL)}")
 sys.exit(1 if FAIL else 0)

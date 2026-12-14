@@ -22,7 +22,9 @@ RISK_SENT: dict = {}      # (uid, acc, turi) -> sana / bayroq
 # 441: moslashuvchan tekshiruv — ochiq pozitsiya/order yo'q hisob 10 daqiqada bir (bor bo'lsa ~2 daqiqa)
 DUE: dict = {}            # (uid, ex | 'df') -> keyingi tekshiruv (monotonic)
 IDLE_SEC = 600
-SPOT_AT: dict = {}         # 638: (uid, ex) -> spot ochiq orderlar oxirgi o'qilgan vaqt
+SPOT_AT: dict = {}
+US_BAD: dict = {}           # 658: (uid, ex) -> oqim ok bo'lmagan birinchi vaqt
+US_WARN: dict = {}         # 638: (uid, ex) -> spot ochiq orderlar oxirgi o'qilgan vaqt
 
 
 def _idle(st: dict | None) -> bool:
@@ -229,33 +231,46 @@ async def _cex_tick(row):
     k = webapp._cex_keys(row)
     key = (uid, ex)
     us = None
+    prev0 = STATE.get(key)
+    old_sp = [dict(o, id=oid) for oid, o in (prev0["ord"] if prev0 else {}).items() if o.get("mkt") == "spot"]
+    # 658: spot (balans + ochiq orderlar) — og'ir REST; faqat spot order bor bo'lsa yoki 10 daqiqada bir
+    need_sp = bool(old_sp) or time.monotonic() - SPOT_AT.get(key, 0) > 600
     if ex == "binance":
-        # 638: fyuchers pozitsiya/orderlari WebSocket oqimidan (REST limitini to'ldirmaydi); oqim tayyor emas — o'tkaziladi
-        us = await webapp._cx_call("ustate", ex, k, {"spot": 1})
+        # 638: fyuchers pozitsiya/orderlari WebSocket oqimidan (REST limitini to'ldirmaydi)
+        us = await webapp._cx_call("ustate", ex, k, {"spot": 1 if need_sp else 0})
         if (us or {}).get("nofut"):
             us = None                         # fyuchers ruxsati yo'q kalit — eski yo'l (snapshot) quyida
+            US_BAD.pop(key, None)
         elif not (us or {}).get("ok"):
-            return
+            # 658: oqim tayyor emas — qisqa uzilishda o'tkaziladi; 10 daqiqadan oshsa REST yo'liga (pos_err himoyasi bilan)
+            t0 = US_BAD.setdefault(key, time.monotonic())
+            if time.monotonic() - t0 < 600:
+                return
+            if not US_WARN.get(key):
+                US_WARN[key] = 1
+                log.warning("Binance oqimi 10 daqiqadan beri ishlamayapti (uid=%s) — REST yo'liga o'tildi", uid)
+            us = None
+        else:
+            US_BAD.pop(key, None)
+            US_WARN.pop(key, None)
     if us is not None:
         orders = [dict(o, mkt="fut") for o in us.get("ord") or []]
-        prev0 = STATE.get(key)
-        old_sp = [dict(o, id=oid) for oid, o in (prev0["ord"] if prev0 else {}).items() if o.get("mkt") == "spot"]
-        if old_sp or time.monotonic() - SPOT_AT.get(key, 0) > 600:
-            # spot ochiq orderlar (og'ir so'rov) — faqat spot order bor bo'lsa yoki 10 daqiqada bir
+        sp_ok = True
+        if need_sp:
             try:
                 orders += [dict(o, mkt="spot") for o in await webapp._cx_call("trade", ex, k, {"op": "spot_open", "a": {}}) or []]
                 SPOT_AT[key] = time.monotonic()
             except Exception:
-                orders = None
-        snap = {"pos": us.get("pos") or [], "assets": us.get("assets") or []}
-        cur = cex_state(snap, orders)
-        prev = STATE.get(key)
+                sp_ok = False
+        if not need_sp or not sp_ok:
+            orders += old_sp                  # 658: spot o'qilmadi — oldingi spot orderlar qoladi, fyuchers orderlari saqlanadi
+        assets = us.get("assets") if need_sp and sp_ok and us.get("assets") is not None else \
+            [{"a": a, "q": q} for a, q in ((prev0 or {}).get("assets") or {}).items()]
+        cur = cex_state({"pos": us.get("pos") or [], "assets": assets}, orders)
         STATE[key] = cur
-        if prev is None:
+        if prev0 is None:
             return
-        if orders is None:
-            prev, cur = dict(prev, ord={}), dict(cur, ord={})
-        await _emit(uid, cex_events(prev, cur), webapp_name(ex), "/app")
+        await _emit(uid, cex_events(prev0, cur), webapp_name(ex), "/app")
         return
     snap = await webapp._cx_call("snapshot", ex, k)
     orders = None
