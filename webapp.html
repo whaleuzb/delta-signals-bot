@@ -853,7 +853,7 @@ if(DESK){window.addEventListener('resize',function(){clearTimeout(window.__dwT);
 function dwFs(n){n=n||0;if(!dw()||LW.fs&&LW.g===S.page)return;if(LW.el&&LW.g&&LW.g===S.page){lwFs(true);if(!LW.wl&&!MCF)wlTog();return}if(n<60)setTimeout(function(){dwFs(n+1)},150)}
 function deskChart(){if(!dw()||window.__dsig)return;if(S.page&&S.page.id=='term'){dwFs();return}if(S.page)return;
  var b='BTC';try{b=localStorage.getItem('tc_dsym')||'BTC'}catch(e){}var qs=(location.search.match(/[?&]sym=([A-Za-z0-9]{1,20})/)||[])[1],qk=null;try{qk=decodeURIComponent((location.search.match(/[?&]sym=([^&]{1,40})/)||[])[1]||'')}catch(e){}if(qs&&!window.__dsq){window.__dsq=1;b=qs.toUpperCase();var qo=qk&&/[@.]/.test(qk)?wlPk(qk):null;if(!qo&&typeof IXL=='object'&&IXL&&IXL[b])qo={s:b,mk:null,ex:'ix'};   /* 641: eski tab «NAS100» (birjasiz) — indeks, kripto emas */
- if(qo&&(qo.ex||qo.mk)){var qn=0,qg=function(){if(LW.g)wlGo(qo.s,qo.mk,qo.ex);else if(++qn<25)setTimeout(qg,200)};setTimeout(qg,300)}}   /* 636: yon ro'yxatdan kalit (BTC.P@by) — o'sha birja/bozor */if(MCF){var tf0=MCQ.get('tf');chTerm(b,null,tf0);if(S.page){S.page.mk=MCQ.get('mk')=='fut'?'fut':null;S.page.ex=XEN[MCQ.get('ex')]?MCQ.get('ex'):null}}else chTerm(b);dwFs()}
+ if(qo&&(qo.ex||qo.mk)){var qn=0,qg=function(){if(S.page&&S.page.id=='term'){wlGoReady(qo.s,qo.mk,qo.ex);return}if(++qn<25)setTimeout(qg,200)};setTimeout(qg,300)   /* 655: LW.g kutilmaydi (sham kelmasa hech qachon o'rnatilmaydi) */}}   /* 636: yon ro'yxatdan kalit (BTC.P@by) — o'sha birja/bozor */if(MCF){var tf0=MCQ.get('tf');chTerm(b,null,tf0);if(S.page){S.page.mk=MCQ.get('mk')=='fut'?'fut':null;S.page.ex=XEN[MCQ.get('ex')]?MCQ.get('ex'):null}}else chTerm(b);dwFs()}
 function pgOn(){return!!S.page&&!(dw()&&S.page.ch)}
 function dwPage(){var p=document.getElementById('page');if(p)p.classList.toggle('dhid',dw()&&!!(S.page&&S.page.ch))}
 function deskOut(){try{localStorage.removeItem('tc_dsk')}catch(e){}location.reload()}
@@ -4288,7 +4288,11 @@ function wlAddS(s){var L=wlGet();if(L.indexOf(s)<0){L.unshift(s);wlSet(L)}var o=
 function wlAdd(){if(LW.wlr&&LW.wlr.length){wlAddS(LW.wlr[0][0]);return}var i=document.getElementById('wlin');if(!i)return;var v=wlBase(i.value);if(!v)return;var L=wlGet();if(L.indexOf(v)<0){L.unshift(v);wlSet(L)}i.value='';i.blur();wlPoll();wlRender()}
 function wlDel(s){wlSet(wlGet().filter(function(x){return x!==s}));wlRender()}
 function wlGo(s,mk,ex){var g=LW.g;if(!g||g!==S.page){if(S.page&&S.page.id=='term')g=S.page;else return}   /* 652: grafik hali chizilmagan (shamlar kelmagan) bo'lsa ham — ochiq grafik sahifasi */mk=mk=='fut'?'fut':null;ex=XEN[ex]?ex:null;try{tg.HapticFeedback.selectionChanged()}catch(e){}
- if(g.cx){if(s!==wlBase(g.cx.sym))cxSym(s+'USDT');setTimeout(wlRender,50);return}
+ if(g.cx){var cxc=({binance:'bn',bybit:'by',okx:'okx',mexc:'mx',bitget:'bg'})[g.cx.ex],isIx=ex=='ix'||(!ex&&typeof IXL=='object'&&IXL&&IXL[s]);
+  /* 655: birja pozitsiyasi sahifasida faqat o'sha birjaning fyuchers juftligi shu sahifada ochiladi; indeks/forex, boshqa birja yoki spot —
+     alohida grafik sahifasida (avval USDT.D «USDTDUSDT» bo'lib Binance futures'da ochilardi) */
+  if(isIx||(ex&&ex!==cxc)||(ex&&ex===cxc&&mk!=='fut')){if(isIx)ex='ix';try{navPush()}catch(e){}chTerm(s);wlGoReady(s,mk,ex);return}
+  if(s!==wlBase(g.cx.sym))cxSym(s+'USDT');setTimeout(wlRender,50);return}
  var own=termOwnSym(),nv=s===own&&!mk&&!ex?null:s;if(nv===(g.view||null)&&mk===(g.mk||null)&&ex===(g.ex||null))return;g.view=nv;g.mk=mk;g.ex=nv?ex:null;g.c=null;g.cEnd=0;g.src=null;g.vr=null;tick();termRender();termLoad();setTimeout(wlRender,50)}
 function mcPost(){if(!MCF||!LW.g)return;var g=LW.g,s=g.view||g.ch||'',k=[s,g.tf,g.mk||'',g.ex||''].join('|');if(k===LW.mcpk)return;LW.mcpk=k;try{parent.postMessage({tc:'mc',i:MCX,s:s,tf:g.tf,mk:g.mk||null,ex:g.ex||null},location.origin)}catch(e){}}
 function lwFsHdr(){setTimeout(mcPost,0);var h=document.getElementById('lwfsh'),g=LW.g;if(!h||!g)return;var i=termItem()||{};

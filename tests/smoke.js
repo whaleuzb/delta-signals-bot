@@ -92,6 +92,14 @@ const TG = () => { window.Telegram = {WebApp: {initData: 'user=%7B%22id%22%3A5%7
     const sk = await p.evaluate(async () => { var d = document.createElement('div'); d.innerHTML = stkIc('NOLOGO', 30); document.body.appendChild(d);
       await new Promise(z => setTimeout(z, 600)); var r = [stkIc('AAPL', 30).indexOf('/stkx/AAPL') > 0, !d.querySelector('img') && !!d.querySelector('span')]; d.remove(); return r });
     check('aksiya logotipi: /stkx manzili, topilmasa harfli belgi', sk[0] && sk[1]);
+    // 655: birja pozitsiyasi sahifasida (g.cx) indeks tanlansa — alohida indeks grafigi (Binance futures «USDTDUSDT» emas)
+    const cxr = await p.evaluate(async () => { var calls = []; var cs0 = window.cxSym; window.cxSym = function (x) { calls.push(x) };
+      S.page = {id: 'term', cx: {ex: 'binance', sym: 'BTCUSDT', mkt: 'fut'}, tf: '1h', c: null, adds: [], chi: {symbol: 'BTCUSDT'}}; LW.g = S.page;
+      wlGo('USDTD', null, 'ix'); await new Promise(z => setTimeout(z, 1500)); var a = [!S.page.cx && S.page.view == 'USDTD' && S.page.ex == 'ix', calls.slice()];
+      S.page = {id: 'term', cx: {ex: 'binance', sym: 'BTCUSDT', mkt: 'fut'}, tf: '1h', c: null, adds: [], chi: {symbol: 'BTCUSDT'}}; LW.g = S.page;
+      wlGo('ETH', 'fut', 'bn'); a.push(calls.slice()); window.cxSym = cs0; return a });
+    check('Binance pozitsiyasi ichida USDT.D → indeks grafigi (cxSym chaqirilmaydi)', cxr[0] && cxr[1].length == 0);
+    check('Binance pozitsiyasi ichida ETH.P@bn → o\'sha sahifada ETHUSDT', JSON.stringify(cxr[2]) == '["ETHUSDT"]');
     check('mobil: amallar davomida JS xatosi yo\'q', errs.length == 0);
     if (errs.length) console.log('   ', errs.slice(0, 3).join(' | '));
     await ctx.close();
@@ -123,6 +131,17 @@ const TG = () => { window.Telegram = {WebApp: {initData: 'user=%7B%22id%22%3A5%7
     const start0 = R.length; await p.click('#dskb'); await p.waitForTimeout(5000);
     let stored = null; try { stored = await p.evaluate(() => localStorage.getItem('tc_dsk')) } catch (e) {}
     check('web kirish: Telegram yangi oynada ochiladi, sahifa joyida qolib kutadi va kirish tugaydi', !!opened && polls >= 2 && !!stored && errs.length == 0);
+    await ctx.close();
+  }
+  // 655: kompyuter yon ro'yxati / tab — ?sym=USDTD@ix (solo) → indeks (LW.g kutilmaydi)
+  {
+    const ctx = await b.newContext({viewport: {width: 1440, height: 900}}); const p = await ctx.newPage(); const errs = [], R = [];
+    p.on('pageerror', e => errs.push(e.message)); await ctx.addInitScript(() => { try { localStorage.setItem('tc_dsk', JSON.stringify({sid: 'test', user: {id: 5, first_name: 'T'}})) } catch (e) {} }); await route(ctx, R);
+    await ctx.route('**/wrap', r => r.fulfill({contentType: 'text/html', body: '<iframe id=f style="width:1400px;height:850px" src="/app?desk=1&emb=1&solo=1&sym=USDTD%40ix"></iframe>'}));
+    await p.goto('http://x.test/wrap'); await p.waitForTimeout(4000);
+    const fr = p.frames().find(x => x.url().indexOf('/app') >= 0);
+    check('kompyuter tab ?sym=USDTD@ix → indeks grafigi', !!fr && await fr.evaluate(() => S.page && S.page.view == 'USDTD' && S.page.ex == 'ix') && errs.length == 0);
+    if (errs.length) console.log('   ', errs.slice(0, 2).join(' | '));
     await ctx.close();
   }
   // ── kompyuter
