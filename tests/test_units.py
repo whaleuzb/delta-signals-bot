@@ -340,6 +340,25 @@ async def startup_spread():
           and not any(f"app.on_startup.append(webapp.{f})" in code for f in heavy))
 
 
+async def bg_relay_route():
+    """668 (4): CEX_RELAY_BG_URL berilsa fon so'rovlari alohida relay'ga, foydalanuvchiniki — asosiyga; berilmasa — asosiy."""
+    o = (os.environ.get("CEX_RELAY_URL"), os.environ.get("CEX_RELAY_BG_URL"))
+    try:
+        os.environ["CEX_RELAY_URL"] = "https://main.x/"
+        os.environ.pop("CEX_RELAY_BG_URL", None)
+        a = (webapp._relay_url(True), webapp._relay_url(False))
+        os.environ["CEX_RELAY_BG_URL"] = "https://bg.x"
+        b = (webapp._relay_url(True), webapp._relay_url(False))
+    finally:
+        for k, v in zip(("CEX_RELAY_URL", "CEX_RELAY_BG_URL"), o):
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+    check("668: fon relay manzili — berilmasa asosiy, berilsa alohida", a == ("https://main.x", "https://main.x")
+          and b == ("https://bg.x", "https://main.x"))
+
+
 async def main():
     await candles_live_src()
     await stocks()
@@ -352,6 +371,7 @@ async def main():
     await aistop()
     await bg_and_allmiss()
     await startup_spread()
+    await bg_relay_route()
 
 
 asyncio.run(main())

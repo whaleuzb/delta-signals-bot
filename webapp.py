@@ -1734,7 +1734,7 @@ async def _of_get(kind: str, sym: str, tf: str, bg: bool = False):
     hit = _OF_C.get(key)
     if hit and time.monotonic() - hit[0] < (15 if kind == "depth" else 60):
         return hit[1]
-    url = os.getenv("CEX_RELAY_URL", "").rstrip("/")
+    url = _relay_url(bg)
     try:
         if kind == "liq":
             d = await _liq_hist(sym, tf)
@@ -1774,10 +1774,20 @@ def _nice(x: float) -> float:
     return 10 * e
 
 
+def _relay_url(bg: bool = False) -> str:
+    """668 (4-bosqich): fon so'rovlari (top-100 DOM, heatmap, avto tahlil konteksti) `CEX_RELAY_BG_URL` berilgan bo'lsa
+    alohida relay'ga (alohida chiquvchi IP) — foydalanuvchi savdo/pozitsiya so'rovlari IP'si fon yukidan xoli. Berilmasa — asosiy."""
+    if bg:
+        u = os.getenv("CEX_RELAY_BG_URL", "").rstrip("/")
+        if u:
+            return u
+    return os.getenv("CEX_RELAY_URL", "").rstrip("/")
+
+
 async def _depth_fetch(sym: str, step: float = 0.0, lite: bool = False, mid: bool = False, bg: bool = False) -> list | None:
     """512: keng order book (relay `depthw`: Binance spot+futures, OKX, Coinbase; `step` bo'yicha yig'ilgan, ±15%).
     Relay eski bo'lsa yoki bo'sh qaytsa — Binance spot 5000 + futures 1000 (`depth` big)."""
-    url = os.getenv("CEX_RELAY_URL", "").rstrip("/")
+    url = _relay_url(bg)
     # 543: mid — spot 1000 (BTC/ETH dan boshqalar), Binance og'irligi 5 barobar kam; zaxira «depth big» faqat to'liq rejimda
     # 662: bg — fon yozuvi (relay Binance limitining kichikroq ulushida ishlaydi, foydalanuvchilarga joy qoladi)
     t = "|bg" if bg else ""
