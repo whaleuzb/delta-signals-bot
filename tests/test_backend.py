@@ -87,7 +87,28 @@ async def notify_test():
     check("bildirishnoma: pos_err (IP limiti) — soxta «yopildi/ochildi» yo'q", all(not e for e in EM))
 
 
+async def tickers_test():
+    """656: «SPX@ix» — indeks narxi (MEXC'dagi SPX6900 tangasi emas)."""
+    import exchange, idx, xex
+    body = {"syms": ["SPX"], "keys": ["SPX@ix", "SPX"]}
+
+    async def xt(ex, mk): return {}
+
+    async def fbody(_r): return body, 1
+    async def tmap(): return {"SPX": [1.05, 3.0]}
+    async def ilast(code): return (6012.5, 0.4) if code == "SPX" else None
+    o = (webapp._body, exchange.ticker_map, idx.last, xex.tickers)
+    webapp._body, exchange.ticker_map, idx.last, xex.tickers = fbody, tmap, ilast, xt
+    try:
+        r = await webapp.api_tickers(None)
+        d = json.loads(r.text)
+    finally:
+        webapp._body, exchange.ticker_map, idx.last, xex.tickers = o
+    check("watchlist: SPX@ix — indeks narxi (MEXC nomdosh tanga emas)", d["k"].get("SPX@ix", [None])[0] == 6012.5)
+
+
 asyncio.run(stream_test())
+asyncio.run(tickers_test())
 asyncio.run(notify_test())
 print("backend:", "OK" if not FAIL else f"XATO {len(FAIL)}")
 sys.exit(1 if FAIL else 0)

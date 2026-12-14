@@ -4257,7 +4257,7 @@ function wlTog(){LW.wl=!LW.wl;if(LW.wl)LW.rp=null;wlRender();lwFsHdr();if(LW.wl)
 function wlPoll(){clearTimeout(LW.wlT);if(!LW.wl||!LW.fs)return;var L=wlGet(),own=termOwnSym();if(own&&L.indexOf(own)<0)L=[own].concat(L);
  api('tickers',{syms:wlBs(L),keys:L}).then(function(d){LW.wlp=d.t||{};LW.wlpk=d.k||{};LW.wlsrc=d.src||{};wlRender();deskPost()}).catch(function(){});LW.wlT=setTimeout(wlPoll,document.hidden?30000:12000)}
 /* 636: narx kalit bo'yicha (o'z birjasidan); birja ko'rsatilgan kalitga boshqa manba narxi qo'yilmaydi. Eski «BTC» kalitlari — MEXC spot */
-function wlPx(k,PB,PK){var o=wlPk(k);if(PK&&PK[k])return PK[k];if(o.ex&&o.ex!='mx'&&o.ex!='ix'||o.mk)return null;return PB&&PB[o.s]||null}
+function wlPx(k,PB,PK){var o=wlPk(k);if(PK&&PK[k])return PK[k];if(o.ex&&o.ex!='mx'||o.mk)return null;   /* 656: indeks (ix) kaliti — MEXC nomdosh tanga narxi qo'yilmaydi */return PB&&PB[o.s]||null}
 /* grafikdagi juftlik — narx grafikning o'zidan (qaysi birjadan ochilgan bo'lsa) */
 /* 636: grafik shamlari qaysi manbadan kelgan bo'lsa sarlavhada o'shani ko'rsatish (g.src) — eski «BTC» kaliti Binance spotdan
    ochilsa ham foydalanuvchi buni ko'radi; birja aniq tanlangan (g.ex) ko'rinishda alohida yorliq bor */

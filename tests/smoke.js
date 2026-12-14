@@ -73,6 +73,7 @@ const TG = () => { window.Telegram = {WebApp: {initData: 'user=%7B%22id%22%3A5%7
     check('kuzatuv ro\'yxati: «CC.P@bn» — o\'z birjasi narxi', px[1] && px[1][0] == 0.0695);
     check('kuzatuv ro\'yxati: «CC.P@by» narxi yo\'q — boshqa birja narxi QO\'YILMAYDI', px[2] === null);
     check('kuzatuv ro\'yxati: eski «BTC» — grafik bilan bir manba (server qoidasi)', px[0] && px[0][0] == 90100);
+    check('kuzatuv ro\'yxati: SPX@ix — MEXC nomdosh tanga narxi qo\'yilmaydi', await p.evaluate(() => wlPx('SPX@ix', {SPX: [1.05, 3]}, {}) === null));
     check('kesh: manbasiz/buzilgan shamlar yaroqsiz', await p.evaluate(() => !cOk([]) && !cOk([[2, 1, 1, 1, 1], [1, 1, 1, 1, 1]]) && cOk([[1, 1, 1, 1, 1], [2, 1, 1, 1, 1]])));
     check('order flow: boshqa birja grafigida «na» — ma\'lumot tozalanadi', await p.evaluate(() => { LW.fpD = {c: [1]}; return ofSrcNa({err: 'na'}, 'fp') && LW.fpD === null }));
     // 647: Watchlist sahifasidan indeks (USDTD@ix) bosilganda — indeks grafigi (kripto «USDTDUSDT» emas)

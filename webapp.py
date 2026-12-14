@@ -988,8 +988,9 @@ async def api_tickers(request):
         for (ex, mk), lst in groups.items():
             if ex == "ix":
                 for k, b0 in lst:
-                    v = out.get(b0)
-                    if v is None and _idx.is_idx(b0):
+                    # 656: indeks narxi faqat indeks manbaidan — `out` MEXC'dan (u yerda «SPX» = SPX6900 tangasi bor)
+                    v = None
+                    if _idx.is_idx(b0):
                         try:
                             v = await _ix_last_of(b0) if b0 in _OFX else None
                             v = v or await _idx.last(b0)
