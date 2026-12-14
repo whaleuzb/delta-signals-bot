@@ -222,8 +222,12 @@ async def _mx_fut(k, path, params=None):
                     "Content-Type": "application/json"}, q)
     if not isinstance(d, dict) or not d.get("success"):
         code = d.get("code") if isinstance(d, dict) else None
-        raise ApiErr("auth" if code in (401, 402, 406, 602) else "api",
-                     str(d.get("message", "") if isinstance(d, dict) else d))
+        msg = str(d.get("message", "") if isinstance(d, dict) else d)
+        # 662: «Please enable API Key read access» / «Trading information read access is required» — kalitda
+        # fyuchers o'qish ruxsati yo'q (foydalanuvchi sozlamasi). Avval «api» edi: har 2 daqiqada «pozitsiyalar o'qilmadi»
+        # deb belgilanib, admin monitoringiga xato bo'lib tushardi.
+        perm = "read access" in msg.lower() or "permission" in msg.lower()
+        raise ApiErr("auth" if code in (401, 402, 406, 602) else "perm" if perm else "api", msg)
     return d.get("data")
 
 

@@ -1737,13 +1737,15 @@ def _nice(x: float) -> float:
     return 10 * e
 
 
-async def _depth_fetch(sym: str, step: float = 0.0, lite: bool = False, mid: bool = False) -> list | None:
+async def _depth_fetch(sym: str, step: float = 0.0, lite: bool = False, mid: bool = False, bg: bool = False) -> list | None:
     """512: keng order book (relay `depthw`: Binance spot+futures, OKX, Coinbase; `step` bo'yicha yig'ilgan, ±15%).
     Relay eski bo'lsa yoki bo'sh qaytsa — Binance spot 5000 + futures 1000 (`depth` big)."""
     url = os.getenv("CEX_RELAY_URL", "").rstrip("/")
     # 543: mid — spot 1000 (BTC/ETH dan boshqalar), Binance og'irligi 5 barobar kam; zaxira «depth big» faqat to'liq rejimda
-    plan = ((("depthw", f"{step:.10g}|lite"),) if lite else (("depthw", f"{step:.10g}|mid"),) if mid
-            else (("depthw", f"{step:.10g}"), ("depth", "big")))
+    # 662: bg — fon yozuvi (relay Binance limitining kichikroq ulushida ishlaydi, foydalanuvchilarga joy qoladi)
+    t = "|bg" if bg else ""
+    plan = ((("depthw", f"{step:.10g}|lite{t}"),) if lite else (("depthw", f"{step:.10g}|mid{t}"),) if mid
+            else (("depthw", f"{step:.10g}||bg" if bg else f"{step:.10g}"),) + ((("depth", "big"),) if not bg else ()))
     for kind, per in plan:
         try:
             if url:
@@ -2018,7 +2020,7 @@ async def _hm_snap(sym: str) -> None:
     import array
     from collections import deque
     h0 = _HM.get(sym)
-    d = await _depth_fetch(sym, h0["step"] if h0 else 0.0, mid=sym not in _HM_ALWAYS)
+    d = await _depth_fetch(sym, h0["step"] if h0 else 0.0, mid=sym not in _HM_ALWAYS, bg=True)
     if not d:
         return
     bids = [r for r in d if r[2] > 0]
@@ -2215,7 +2217,7 @@ async def _bg_flush(sym: str, a: dict) -> None:
 
 async def _bg_snap(sym: str, q: int) -> None:
     st0 = _BG["st"].get(sym, 0.0)
-    d = await _depth_fetch(sym, st0, lite=True)
+    d = await _depth_fetch(sym, st0, lite=True, bg=True)
     if not d:
         _BG["bad"][sym] = time.time()
         return

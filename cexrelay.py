@@ -163,7 +163,11 @@ _MKT_P = {"5m", "15m", "30m", "1h", "2h", "4h", "6h", "12h", "1d"}
 # 543: Binance REST himoyasi — relay IP'si ko'p so'rovdan ban olgan edi (418/429 e'tiborsiz qoldirilib, ban uzaygan).
 # 429/418 kelsa Retry-After tugaguncha shu turdagi (spot / futures) Binance so'rovlari yuborilmaydi;
 # daqiqalik og'irlik limitning 60% idan oshsa — keyingi daqiqagacha kutiladi (foydalanuvchi savdosi uchun zaxira qoladi).
-_BN = {"spot": {"until": 0.0, "w": 0}, "fut": {"until": 0.0, "w": 0}}
+# 662: fon so'rovlari (top-100 DOM yozuvi, heatmap) — og'irlik 40% dan oshsa daqiqa oxirigacha kutadi («bg»);
+# foydalanuvchi so'rovlari (order book, narxlar) — 85% gacha. Avval hammasi 60% da to'xtardi: fon yozuvi limitni yeb,
+# har daqiqa oxirida va har 5 daqiqada foydalanuvchilarning order book/narx so'rovlari BnBusy bilan rad etilardi.
+_BN = {"spot": {"until": 0.0, "bg": 0.0, "w": 0}, "fut": {"until": 0.0, "bg": 0.0, "w": 0}}
+_BN_FG, _BN_BG = 0.85, 0.40
 _BN_LIM = {"spot": 6000, "fut": 2400}
 # 636c: foydalanuvchi hisobi so'rovlari (cex.py) Binance IP limitiga (-1003) urilsa — ochiq bozor so'rovlari ham 61 s to'xtaydi
 cex.RATE_HOOK = lambda k: _BN[k].update(until=max(_BN[k]["until"], _time.time() + 61))
@@ -177,10 +181,10 @@ def bn_free(kind: str) -> bool:
     return _time.time() >= _BN[kind]["until"]
 
 
-async def bn_get(c, url: str, params: dict | None = None):
+async def bn_get(c, url: str, params: dict | None = None, bg: bool = False):
     k = "fut" if "fapi.binance.com" in url else "spot"
     now = _time.time()
-    if now < _BN[k]["until"]:
+    if now < (max(_BN[k]["until"], _BN[k]["bg"]) if bg else _BN[k]["until"]):
         raise BnBusy(k)
     r = await c.get(url, params=params)
     if r.status_code in (418, 429):
@@ -197,15 +201,18 @@ async def bn_get(c, url: str, params: dict | None = None):
     except ValueError:
         w = 0
     _BN[k]["w"] = w
-    if w > _BN_LIM[k] * 0.6:
-        _BN[k]["until"] = now + (60 - now % 60) + 1
+    nxt = now + (60 - now % 60) + 1
+    if w > _BN_LIM[k] * _BN_FG:
+        _BN[k]["until"] = nxt
+    if w > _BN_LIM[k] * _BN_BG:
+        _BN[k]["bg"] = nxt
     return r
 
 
 _DW_C: dict = {}      # 543: depth_wide xom kitoblari keshi (sym, rejim) → (vaqt, books), 10 s
 
 
-async def depth_wide(sym: str, step: float, lite: bool = False, mode: str = "") -> list:
+async def depth_wide(sym: str, step: float, lite: bool = False, mode: str = "", bg: bool = False) -> list:
     """512: keng order book — Binance spot (5000) + Binance USDⓈ-M futures (1000) + OKX spot (books-full 5000) +
     Coinbase (level2, to'liq; BASE-USD). `step` narx qadamiga yig'iladi, joriy narxdan ±15%: [[bin o'rtasi, base hajm, 1/-1], ...]."""
     import asyncio
@@ -228,7 +235,7 @@ async def depth_wide(sym: str, step: float, lite: bool = False, mode: str = "") 
     async with httpx.AsyncClient(timeout=15, headers={"User-Agent": "tc-relay"}) as c:
         async def one(u, q, kind):
             try:
-                r = await (bn_get(c, u, q) if kind == "bn" else c.get(u, params=q))
+                r = await (bn_get(c, u, q, bg=bg) if kind == "bn" else c.get(u, params=q))
                 if r.status_code != 200:
                     return None
                 j = r.json() or {}
@@ -535,7 +542,7 @@ async def mkt_fetch(kind: str, sym: str, period: str) -> list:
         except ValueError:
             st = 0.0
         md = ps[1] if len(ps) > 1 else ""
-        return await depth_wide(sym, st, lite=md == "lite", mode=md if md == "mid" else "")
+        return await depth_wide(sym, st, lite=md == "lite", mode=md if md == "mid" else "", bg="bg" in ps[2:])
     if kind == "depth":
         # 434: order book (spot, 1000 daraja) — grafikdagi «devorlar» uchun
         if not re.fullmatch(r"[A-Z0-9]{2,20}USDT", sym):

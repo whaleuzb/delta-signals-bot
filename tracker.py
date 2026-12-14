@@ -48,6 +48,9 @@ _AGG = {"2m": ("1m", 2), "3m": ("1m", 3), "10m": ("5m", 2), "2h": ("1h", 2)}
 _BASE_MS = {"1m": 60_000, "5m": 300_000, "1h": 3_600_000}
 
 
+_MISS: dict = {}     # 662: (manba, juftlik, tf) -> bo'sh qaytgan vaqt (monotonic)
+
+
 async def klines_any(market: str, pair: str, start_ms: int, tf: str, end_ms: int | None,
                      limit: int = 200, only: str | None = None, info: dict | None = None) -> list:
     """388-390/399: grafiklar uchun (terminal, guruh posti) shamlar — bozorning o'z manbaidan, bo'sh kelsa keyingisidan.
@@ -99,6 +102,13 @@ async def klines_any(market: str, pair: str, start_ms: int, tf: str, end_ms: int
         order = [(first.klines, getattr(first, "__name__", "?"))]
     if only:
         order = [o for o in order if o[1] == only] or order[:1]
+    elif len(order) > 1:
+        # 662: shu juftlik/TF uchun yaqinda bo'sh qaytgan manba (keyingisi ishlagan) 10 daqiqa so'ralmaydi — jonli
+        # yangilanish har 2 s da MEXC/Binance'dan bo'sh javob kutmaydi (loglarda «ma'lumot yo'q» shovqini ham yo'qoladi)
+        nowm = time.monotonic()
+        keep = [o for o in order if nowm - _MISS.get((o[1], pair, tf), -1e9) > 600]
+        order = keep or order
+    tried = []
     for i, (fn, name) in enumerate(order):
         try:
             cs = await fn(pair, start_ms, limit=limit, tf=tf, end_ms=end_ms)
@@ -121,7 +131,15 @@ async def klines_any(market: str, pair: str, start_ms: int, tf: str, end_ms: int
             if ref and abs(cs[-1].close - ref) / ref > 0.015:
                 log.info("Binance %s narxi mos emas (%s vs %s) — MEXC ishlatiladi", pair, cs[-1].close, ref)
                 cs = []
+        if not cs:
+            tried.append(name)
+            continue
         if cs:
+            if tried and not only:
+                if len(_MISS) > 3000:
+                    _MISS.clear()
+                for nm in tried:
+                    _MISS[(nm, pair, tf)] = time.monotonic()
             if i:
                 log.info("Shamlar zaxira manbadan: %s %s <- %s", pair, tf, name)
             if info is not None:

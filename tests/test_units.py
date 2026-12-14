@@ -132,11 +132,102 @@ async def sub_klines_cache():
     check("661: shamlar tartibli va takrorsiz", [x.open_ms for x in a] == sorted({x.open_ms for x in a}))
 
 
+async def bn_weight():
+    """662: Binance og'irligi — fon so'rovlari 40% da to'xtaydi, foydalanuvchiniki 85% gacha ishlaydi; depthw «bg» belgisi."""
+    import cexrelay
+
+    class R:
+        def __init__(self, w): self.status_code, self.headers = 200, {"x-mbx-used-weight-1m": str(w)}
+
+    class C:
+        def __init__(self, w): self.w = w
+        async def get(self, url, params=None): return R(self.w)
+    for k in cexrelay._BN.values():
+        k.update(until=0.0, bg=0.0, w=0)
+    u = "https://api.binance.com/api/v3/depth"
+    await cexrelay.bn_get(C(3000), u, {})            # 50%: fon to'xtaydi, foydalanuvchi ishlaydi
+    try:
+        await cexrelay.bn_get(C(3000), u, {}); fg = True
+    except cexrelay.BnBusy:
+        fg = False
+    try:
+        await cexrelay.bn_get(C(3000), u, {}, bg=True); bgok = True
+    except cexrelay.BnBusy:
+        bgok = False
+    check("662: 50% og'irlikda foydalanuvchi so'rovi o'tadi", fg)
+    check("662: 50% og'irlikda fon so'rovi to'xtaydi", not bgok)
+    await cexrelay.bn_get(C(5300), u, {})
+    try:
+        await cexrelay.bn_get(C(5300), u, {}); fg2 = True
+    except cexrelay.BnBusy:
+        fg2 = False
+    check("662: 88% da foydalanuvchi so'rovi ham kutadi (ban oldini olish)", not fg2)
+    for k in cexrelay._BN.values():
+        k.update(until=0.0, bg=0.0, w=0)
+    seen = []
+    o = cexrelay.depth_wide
+
+    async def dw(sym, st, lite=False, mode="", bg=False): seen.append((lite, mode, bg)); return []
+    cexrelay.depth_wide = dw
+    try:
+        for per in ("0|lite|bg", "0|mid|bg", "0||bg", "0|mid", "0"):
+            await cexrelay.mkt_fetch("depthw", "BTCUSDT", per)
+    finally:
+        cexrelay.depth_wide = o
+    check("662: depthw belgilari to'g'ri o'qiladi", seen == [(True, "", True), (False, "mid", True), (False, "", True),
+                                                          (False, "mid", False), (False, "", False)])
+
+
+async def miss_cache():
+    """662: bo'sh qaytgan manba (ICNT: Binance va MEXC spotda yo'q) 10 daqiqa so'ralmaydi, keyingi manbadan darhol."""
+    import futures
+    n = {"bn": 0, "mx": 0, "fu": 0}
+
+    async def bn(*a, **k): n["bn"] += 1; return []
+    async def mx(*a, **k): n["mx"] += 1; return []
+    async def fu(pair, s, limit=200, tf="1m", end_ms=None):
+        n["fu"] += 1
+        return [exchange.Candle(s, 1, 1, 1, 1, s + 59999, 1)]
+    o = (exchange.bn_klines, exchange.klines, futures.klines)
+    exchange.bn_klines, exchange.klines, futures.klines = bn, mx, fu
+    tracker._MISS.clear()
+    try:
+        now = int(time.time() * 1000)
+        inf = {}
+        for _ in range(3):
+            cs = await tracker.klines_any("crypto", "ICNTUSDT", now - 3_600_000, "1m", None, info=inf)
+        other = await tracker.klines_any("crypto", "ICNTUSDT", now - 3_600_000, "5m", None)
+    finally:
+        exchange.bn_klines, exchange.klines, futures.klines = o
+        tracker._MISS.clear()
+    check("662: bo'sh manbalar bir marta so'raladi, keyin to'g'ridan fyuchers", n["bn"] == 2 and n["mx"] == 2 and n["fu"] == 4
+          and cs and inf.get("src") == "futures")
+
+
+async def mexc_perm():
+    """662: MEXC «read access is required» — ruxsat yo'q (perm), «pozitsiyalar o'qilmadi» xatosi emas."""
+    async def g(url, h, q): return {"success": False, "code": 10072, "message": "Trading information read access is required"}
+    o = cex._get
+    cex._get = g
+    try:
+        try:
+            await cex._mx_fut({"key": "k", "secret": "s"}, "/api/v1/private/position/open_positions")
+            code = None
+        except cex.ApiErr as e:
+            code = e.code
+    finally:
+        cex._get = o
+    check("662: MEXC fyuchers o'qish ruxsati yo'q → perm", code == "perm")
+
+
 async def main():
     await candles_live_src()
     await stocks()
     await cmc_wicks()
     await sub_klines_cache()
+    await bn_weight()
+    await miss_cache()
+    await mexc_perm()
 
 
 asyncio.run(main())
