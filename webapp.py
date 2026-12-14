@@ -3179,6 +3179,9 @@ async def api_candles(request):
                              headers=NO_CACHE)
 
 
+_CEMP: dict = {}     # 665: dfcandles — bo'sh javob vaqti (kalit bo'yicha), 8 s qayta so'ralmaydi
+
+
 _DF_SYM = __import__("re").compile(r"^[A-Z0-9]{1,15}$")
 
 
@@ -3245,6 +3248,8 @@ async def api_dfcandles(request):
     hit = _CANDLES.get(key)
     if hit and _t.monotonic() - hit[0] < (600 if before else 30):
         rows, used = hit[1], hit[2]
+    elif _t.monotonic() - _CEMP.get(key, -1e9) < 8:
+        rows, used = [], None                  # 665: yaqinda bo'sh qaytgan — manbaga qayta bormaydi (8 s)
     else:
         now = before - 1 if before else int(_t.time() * 1000)
         inf = {}
@@ -3256,6 +3261,10 @@ async def api_dfcandles(request):
             if len(_CANDLES) > 300:
                 _CANDLES.clear()
             _CANDLES[key] = (_t.monotonic(), rows, inf.get("src"))
+        else:
+            if len(_CEMP) > 2000:
+                _CEMP.clear()
+            _CEMP[key] = _t.monotonic()
         used = inf.get("src")
     rows, inc = _inc(rows, 0 if before else _since(body))
     return web.json_response({"tf": tf, "c": rows, "src": used, "inc": inc}, headers=NO_CACHE)

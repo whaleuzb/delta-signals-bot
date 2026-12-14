@@ -1843,9 +1843,12 @@ function termLoad(){var g=S.page;if(!g||g.id!='term')return;var tf=g.tf;alLoad(g
   g.cErr=0;if(d.inc){if(!g.c||!g.c.length){g.c=null;g.cTried=tf;termLoad();return}if((d.src||null)!==(g.src||null)){termFull(g,tf);return}   /* 632: manba almashdi — eski shamlar yangisi kelguncha turadi */var lo=(d.c[0]||[since])[0],lb=g.c[g.c.length-1],nc=(d.c||[]).slice();if(g.lvOk&&Date.now()-g.lvOk<6000&&lb)nc=nc.map(function(x){return x[0]===lb[0]?lb:x});   /* 576: jonli yangilangan oxirgi sham keshdagi eskisi bilan almashtirilmasin */
   g.c=g.c.filter(function(x){return x[0]<lo}).concat(nc);if(g.ch&&g.c.length&&!g.view)g.chi.price=+g.c[g.c.length-1][4];if(!g.cx&&!g.df)g.adds=d.adds||g.adds||[];cSave(g);termRender();return}
   if(!(d.c||[]).length){   /* 632: bo'sh javob — mavjud shamlar saqlanadi, 3 martagacha qayta urinish; birja fyuchersi (chCx) bo'sh bo'lsa — oddiy manbaga */
-   g.cEmp=(g.cEmp||0)+1;if(g.cEmp<=3){setTimeout(function(){if(S.page===g&&g.tf===tf)termLoad()},1200*g.cEmp);return}
-   var cq0=chCxReq(g);if(cq0){toast(esc([XEN[cq0.ex]+' shamlari hozir olinmadi — grafik boshqa manbadan (sarlavhada ko\'rsatilgan), pozitsiya chiziqlari yashirildi',XEN[cq0.ex]+': свечи сейчас недоступны — график из другого источника (указан в заголовке), линии позиции скрыты',XEN[cq0.ex]+' candles unavailable right now — chart from another source (shown in the header), position lines hidden'][gxL()]));g.cxNo=1;g.cEmp=0;g.c=null;g.cTried=tf;termLoad();return}   /* 636: jim emas */setTimeout(function(){if(S.page===g&&g.tf===tf&&(!g.c||!g.c.length))termLoad()},10000);if(g.c&&g.c.length)return}else g.cEmp=0;
-  g.c=termMerge(g,d.c||[],d.src);if(g.ch&&g.c.length&&!g.view)g.chi.price=+g.c[g.c.length-1][4];g.src=d.src||null;g.ctf=tf;if(!g.cx&&!g.df)g.adds=d.adds||[];cSave(g);termRender()}).catch(function(){g.cErr=(g.cErr||0)+1;setTimeout(function(){if(S.page===g&&g.tf===tf)termLoad()},g.cErr<=3?1500*g.cErr:10000)})}
+   g.cEmp=(g.cEmp||0)+1;if(g.cEmp<=3){termRetry(g,tf,1200*g.cEmp);return}
+   var cq0=chCxReq(g);if(cq0){toast(esc([XEN[cq0.ex]+' shamlari hozir olinmadi — grafik boshqa manbadan (sarlavhada ko\'rsatilgan), pozitsiya chiziqlari yashirildi',XEN[cq0.ex]+': свечи сейчас недоступны — график из другого источника (указан в заголовке), линии позиции скрыты',XEN[cq0.ex]+' candles unavailable right now — chart from another source (shown in the header), position lines hidden'][gxL()]));g.cxNo=1;g.cEmp=0;g.c=null;g.cTried=tf;termLoad();return}   /* 636: jim emas */termRetry(g,tf,g.cEmp>8?30000:10000,1);if(g.c&&g.c.length)return}else g.cEmp=0;
+  g.c=termMerge(g,d.c||[],d.src);if(g.ch&&g.c.length&&!g.view)g.chi.price=+g.c[g.c.length-1][4];g.src=d.src||null;g.ctf=tf;if(!g.cx&&!g.df)g.adds=d.adds||[];cSave(g);termRender()}).catch(function(){g.cErr=(g.cErr||0)+1;termRetry(g,tf,g.cErr<=3?1500*g.cErr:10000)})}
+/* 665: qayta urinish — bitta taymer. Avval har urinish yangi setTimeout ochardi, 15 s lik yangilanish ham termLoad chaqirardi:
+   bo'sh grafikda (GOLDXAUT@mx) zanjirlar to'planib, 10 daqiqada sekundiga bir necha so'rov ketardi */
+function termRetry(g,tf,ms,emp){clearTimeout(g.cRT);g.cRT=setTimeout(function(){g.cRT=0;if(S.page===g&&g.tf===tf&&(!emp||!g.c||!g.c.length))termLoad()},ms)}
 function termVk(g){return[g.view||'',g.mk||'',g.ex||'',g.ch||''].join('|')}
 function termFull(g,tf){if(g.cFull)return;g.cFull=1;var vk0=termVk(g);termReq(g,0,0).then(function(d){g.cFull=0;if(S.page!==g||g.tf!==tf||termVk(g)!==vk0)return;var c=d.c||[];if(!c.length)return;
  g.c=c;g.src=d.src||null;g.ctf=tf;g.cEnd=0;if(g.ch&&!g.view)g.chi.price=+c[c.length-1][4];if(!g.cx&&!g.df)g.adds=d.adds||g.adds||[];cSave(g);termRender()}).catch(function(){g.cFull=0})}
@@ -4582,7 +4585,7 @@ function lwDown(e){var t_=e.target.closest&&e.target.closest('.lwl.dr,.lwh');
    setTimeout(function(){if(tg&&tg.showConfirm){try{tg.showConfirm(cm,dn);return}catch(e){}}dn(confirm(cm))},30);return}
   termRender()};
  document.addEventListener('pointermove',mv,{passive:false});document.addEventListener('pointerup',up);document.addEventListener('pointercancel',up)}
-setInterval(function(){var g=S.page;if(g&&g.id=='term'&&g.ch&&!g.rp&&!document.hidden)termLoad()},15000);
+setInterval(function(){var g=S.page;if(g&&g.id=='term'&&g.ch&&!g.rp&&!document.hidden&&!g.cRT)termLoad()},15000);   /* 665: qayta urinish kutilayotgan bo'lsa — yangi zanjir ochilmaydi */
 /* 576: jonli grafik — har 2 s oxirgi 3 sham (server 1.5 s kesh); faqat oxirgi sham yangilanadi (lwData — inkremental), yangi sham kelsa qo'shiladi.
    Avval faqat 15 s lik to'liq yangilanish bor edi (server keshi 30 s) — narx 15–45 s kech ko'rinardi */
 function lvTick(){var g=LW.g;if(!g||g!==S.page||g.id!='term'||g.rp||document.hidden||!g.c||!g.c.length||g.ctf!==g.tf||LW.lvB)return;if(!(g.ch||g.view||g.cx||g.df))return;

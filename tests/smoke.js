@@ -13,6 +13,7 @@ const check = (n, c) => { console.log((c ? '  ok   ' : '  XATO ') + n); if (!c) 
 
 function candles(d) {
   if (d.sym == 'USDTD' && d.ex != 'ix') return {c: [], src: null};   // 652: bunday kripto juftlik yo'q — sham kelmaydi (prod'dagidek)
+  if (d.sym == 'GOLDXAUT') return {c: [], src: null, inc: !!d.live};   // 665: hech bir manbada yo'q juftlik
   const t0 = Date.now() - 50 * 3600e3, C = [];
   const b = d.mk ? 0.07 : d.ex == 'mx' ? 0.0702 : 0.0701;
   for (let i = 0; i < 50; i++) C.push([Math.floor(t0 / 3600e3) * 3600e3 + i * 3600e3, b, b * 1.01, b * 0.99, b * 1.001, 1]);
@@ -171,6 +172,20 @@ const TG = () => { window.Telegram = {WebApp: {initData: 'user=%7B%22id%22%3A5%7
     check('kompyuter: desk sahifasi xatosiz ochildi', errs.length == 0);
     check('kompyuter: yon ro\'yxat yorlig\'i birja/bozor bilan', await p.evaluate(() => sbL('CC.P@by') == 'CCUSDT.P · BY' && sbL('BTC') == 'BTCUSDT'));
     if (errs.length) console.log('   ', errs.slice(0, 3).join(' | '));
+    await ctx.close();
+  }
+  // 665: bo'sh grafik (GOLDXAUT@mx) — qayta urinishlar to'planmaydi (avval 10 daqiqada sekundiga bir necha so'rov)
+  {
+    const ctx = await b.newContext({...devices['iPhone 13']}); const p = await ctx.newPage(); const R = [];
+    await ctx.addInitScript(TG); await route(ctx, R); await p.clock.install();
+    await p.goto('http://x.test/app'); await p.clock.runFor(3000);
+    await p.evaluate(() => chTerm('CC')); await p.clock.runFor(3000);
+    await p.evaluate(() => { var a = document.getElementById('adm'); if (a) a.remove(); wlGo('GOLDXAUT', null, 'mx') });
+    await p.clock.runFor(3000);
+    const n0 = R.filter(x => x[0] == 'dfcandles' && x[1].sym == 'GOLDXAUT').length;
+    await p.clock.runFor(10 * 60000); await p.waitForTimeout(300);
+    const n1 = R.filter(x => x[0] == 'dfcandles' && x[1].sym == 'GOLDXAUT').length;
+    check(`bo'sh grafik: 10 daqiqada so'rovlar to'planmaydi (${n1 - n0} ta, ≤60)`, n1 - n0 > 5 && n1 - n0 <= 60);
     await ctx.close();
   }
   await b.close();
