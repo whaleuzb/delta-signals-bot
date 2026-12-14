@@ -256,6 +256,73 @@ async def aistop():
           all("3" in i18n.t("oai.stopped", l, n=3) for l in ("uz", "ru", "en")) and "3 ta coin" in i18n.t("oai.stopped", "uz", n=3))
     check("664: signal matnida o'chirish yo'li", all("/aistop" in webapp._OAIT[l]["off"] for l in ("uz", "ru", "en")))
 
+async def bg_and_allmiss():
+    """665: avto tahlil fon tsikli OI/LS/funding so'rovlari «bg» (limitning 40% i); hech bir manbada yo'q juftlik 2 daqiqa so'ralmaydi."""
+    import cexrelay, futures
+    seen = []
+
+    async def bng(c, url, params=None, bg=False):
+        seen.append((params.get("period"), bg))
+        class R:
+            status_code = 400
+        return R()
+    o = cexrelay.bn_get
+    cexrelay.bn_get = bng
+    try:
+        await cexrelay.mkt_fetch("oi", "BTCUSDT", "1h|bg")
+        await cexrelay.mkt_fetch("oi", "BTCUSDT", "1h")
+    finally:
+        cexrelay.bn_get = o
+    check("665: relay oi «1h|bg» — fon so'rovi, davr 1h", seen == [("1h", True), ("1h", False)])
+    # fon so'rovi limit oynasida — kutib qayta uriniladi (rad etilmaydi)
+    calls = []
+
+    async def busy_once(c, url, params=None, bg=False):
+        calls.append(bg)
+        if len(calls) == 1:
+            raise cexrelay.BnBusy("fut")
+        class R:
+            status_code = 400
+        return R()
+    cexrelay.bn_get = busy_once
+    cexrelay._BN["fut"].update(bg=time.time() + 0.3)
+    try:
+        r = await cexrelay.mkt_fetch("ls", "BTCUSDT", "1h|bg")
+    finally:
+        cexrelay.bn_get = o
+        cexrelay._BN["fut"].update(bg=0.0, until=0.0)
+    check("665: fon so'rovi limit oynasi tugashini kutib qayta uriniladi", calls == [True, True] and r == [])
+    got = []
+
+    async def mf(kind, sym, period): got.append(period); return [[1, 2.0]]
+    o2 = (cexrelay.mkt_fetch, os.environ.get("CEX_RELAY_URL"))
+    cexrelay.mkt_fetch = mf
+    os.environ["CEX_RELAY_URL"] = ""
+    webapp._OF_C.clear()
+    try:
+        await webapp._of_get("oi", "ETHUSDT", "1h", bg=True)
+        webapp._OF_C.clear()
+        await webapp._of_get("oi", "ETHUSDT", "1h")
+    finally:
+        cexrelay.mkt_fetch = o2[0]
+        webapp._OF_C.clear()
+    check("665: web _of_get(bg=True) relay'ga «|bg» yuboradi", len(got) == 2 and got[0].endswith("|bg") and not got[1].endswith("|bg"))
+    n = {"c": 0}
+
+    async def none(*a, **k): n["c"] += 1; return []
+    o3 = (exchange.bn_klines, exchange.klines, futures.klines)
+    exchange.bn_klines, exchange.klines, futures.klines = none, none, none
+    tracker._MISS.clear()
+    try:
+        now = int(time.time() * 1000)
+        for _ in range(4):
+            await tracker.klines_any("futures", "GOLDUSDT", now - 3_600_000, "1m", None)
+    finally:
+        exchange.bn_klines, exchange.klines, futures.klines = o3
+        tracker._MISS.clear()
+    check(f"665: hech bir manbada yo'q juftlik — bir marta so'raladi ({n['c']} so'rov)", n["c"] == 3)
+
+
 async def main():
     await candles_live_src()
     await stocks()
@@ -266,6 +333,7 @@ async def main():
     await mexc_perm()
     await oai_report_log()
     await aistop()
+    await bg_and_allmiss()
 
 
 asyncio.run(main())

@@ -103,6 +103,9 @@ async def klines_any(market: str, pair: str, start_ms: int, tf: str, end_ms: int
     if only:
         order = [o for o in order if o[1] == only] or order[:1]
     elif len(order) > 1:
+        # 665: hech bir manbada yo'q juftlik (GOLDUSDT) — 2 daqiqa qayta so'ralmaydi (har 2 s da 3 manba × ogohlantirish edi)
+        if time.monotonic() - _MISS.get(("*", pair, tf, market), -1e9) < 120:
+            return []
         # 662: shu juftlik/TF uchun yaqinda bo'sh qaytgan manba (keyingisi ishlagan) 10 daqiqa so'ralmaydi — jonli
         # yangilanish har 2 s da MEXC/Binance'dan bo'sh javob kutmaydi (loglarda «ma'lumot yo'q» shovqini ham yo'qoladi)
         nowm = time.monotonic()
@@ -145,6 +148,8 @@ async def klines_any(market: str, pair: str, start_ms: int, tf: str, end_ms: int
             if info is not None:
                 info["src"] = name
             return cs
+    if not only and len(order) > 1 and len(tried) == len(order):
+        _MISS[("*", pair, tf, market)] = time.monotonic()
     return []
 
 

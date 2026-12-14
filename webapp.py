@@ -380,7 +380,7 @@ async def oai_stats(fresh: bool = False) -> dict:
     return _OAI_ST
 
 
-async def oai_run(sym: str, tf: str) -> dict:
+async def oai_run(sym: str, tf: str, bg: bool = False) -> dict:
     import oflowai
     tf = _oai_tf(tf)
     key = (sym, tf)
@@ -415,7 +415,7 @@ async def oai_run(sym: str, tf: str) -> dict:
             ctx: dict = {}
             for kd in ("oi", "ls", "fund", "liq"):
                 try:
-                    ctx[kd] = await _of_get(kd, sym, tf) or []
+                    ctx[kd] = await _of_get(kd, sym, tf, bg=bg) or []   # 665: fon tsikllari — bg
                 except Exception:
                     ctx[kd] = []
             hb = {}
@@ -531,7 +531,7 @@ async def oai_loop(_app=None):
                     changed = False
                     for tf in OAI_MTF:
                         try:
-                            res = await oai_run(sym, tf)
+                            res = await oai_run(sym, tf, bg=True)
                         except Exception:
                             log.info("Avto tahlil (fon) %s %s", sym, tf, exc_info=True)
                             continue
@@ -625,7 +625,7 @@ async def oai_track_loop(_app=None):
                 for sy in seen[:20]:
                     for tf in OAI_MTF:
                         try:
-                            await oai_run(sy, tf)
+                            await oai_run(sy, tf, bg=True)
                         except Exception:
                             log.info("oai_track run %s %s", sy, tf, exc_info=True)
                         await asyncio.sleep(0.5)
@@ -1727,7 +1727,7 @@ async def api_orderflow(request):
     return web.json_response({"d": d}, headers=NO_CACHE)
 
 
-async def _of_get(kind: str, sym: str, tf: str):
+async def _of_get(kind: str, sym: str, tf: str, bg: bool = False):
     """548: OI / L-S / funding / depth / likvidatsiya — 60 s (depth 15 s) kesh bilan; avto tahlil ham ishlatadi. Xato → None."""
     period = _OF_P.get(tf, "1h")
     key = (kind, sym, period if kind not in ("fund", "depth") else "")
@@ -1742,14 +1742,14 @@ async def _of_get(kind: str, sym: str, tf: str):
             d = await _depth_fetch(sym, 0.0, mid=sym not in _HM_ALWAYS)
         elif url:
             import httpx
-            async with httpx.AsyncClient(timeout=20) as c:
-                r = await c.post(f"{url}/mkt", json={"kind": kind, "sym": sym, "period": period},
+            async with httpx.AsyncClient(timeout=90 if bg else 20) as c:
+                r = await c.post(f"{url}/mkt", json={"kind": kind, "sym": sym, "period": period + ("|bg" if bg else "")},
                                  headers={"X-Relay-Token": os.getenv("RELAY_TOKEN", "")})
             r.raise_for_status()
             d = r.json().get("d")
         else:
             import cexrelay
-            d = await cexrelay.mkt_fetch(kind, sym, period)
+            d = await cexrelay.mkt_fetch(kind, sym, period + ("|bg" if bg else ""))
     except Exception as e:
         log.info("Orderflow olinmadi (%s %s): %s", kind, sym, type(e).__name__)
         d = None

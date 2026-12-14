@@ -495,6 +495,7 @@ async def _xt(ex: str, mk: str) -> dict:
 
 
 async def mkt_fetch(kind: str, sym: str, period: str) -> list:
+    import asyncio
     import re
     import httpx
     if kind == "xsyms":
@@ -574,11 +575,22 @@ async def mkt_fetch(kind: str, sym: str, period: str) -> list:
                     k = (float(p), sg)
                     agg[k] = agg.get(k, 0.0) + float(q)
         return [[p, q, sg] for (p, sg), q in agg.items()]
+    bg = False
+    if isinstance(period, str) and period.endswith("|bg"):       # 665: avto tahlil fon tsikli — limitning kichik ulushida
+        period, bg = period[:-3], True
     if kind not in _MKT or not re.fullmatch(r"[A-Z0-9]{2,20}USDT", sym) or (kind != "fund" and period not in _MKT_P):
         raise ValueError("bad")
     q = {"symbol": sym, "limit": 1000} if kind == "fund" else {"symbol": sym, "period": period, "limit": 500}
     async with httpx.AsyncClient(timeout=15) as c:
-        r = await bn_get(c, "https://fapi.binance.com" + _MKT[kind], q)
+        try:
+            r = await bn_get(c, "https://fapi.binance.com" + _MKT[kind], q, bg=bg)
+        except BnBusy:
+            # 665: fon so'rovi rad etilmaydi — limit oynasi tugaguncha (≤65 s) kutib bir marta qayta; kontekstsiz signal chiqmasin
+            w = max(_BN["fut"]["until"], _BN["fut"]["bg"]) - _time.time()
+            if not bg or w > 65:
+                raise
+            await asyncio.sleep(max(0.5, w + 0.5))
+            r = await bn_get(c, "https://fapi.binance.com" + _MKT[kind], q, bg=bg)
     if r.status_code == 400:
         return []          # bu juftlik futures'da yo'q
     r.raise_for_status()
@@ -936,7 +948,8 @@ async def mkt(request):
     except ValueError:
         raise web.HTTPBadRequest()
     except Exception as e:
-        log.info("mkt xato: %s", type(e).__name__)
+        # 665: qaysi so'rov va qaysi limit (spot/fut) — avval faqat «BnBusy» edi, manbani aniqlab bo'lmasdi
+        log.info("mkt xato: %s %s (%s)", type(e).__name__, str(e)[:20], str(b.get("kind"))[:12] if isinstance(b, dict) else "?")
         return web.json_response({"err": "api"})
 
 
