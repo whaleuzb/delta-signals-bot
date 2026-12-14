@@ -188,6 +188,20 @@ const TG = () => { window.Telegram = {WebApp: {initData: 'user=%7B%22id%22%3A5%7
     check(`bo'sh grafik: 10 daqiqada so'rovlar to'planmaydi (${n1 - n0} ta, ≤60)`, n1 - n0 > 5 && n1 - n0 <= 60);
     await ctx.close();
   }
+  // 666: sham yopilishigacha taymer — narx shkalasi surilganda narx yorlig'idan ajramaydi (avval 1 s gacha orqada qolardi)
+  {
+    const ctx = await b.newContext({viewport: {width: 1200, height: 800}}); const p = await ctx.newPage(); const R = [];
+    await ctx.addInitScript(TG); await route(ctx, R);
+    await p.goto('http://x.test/app'); await p.waitForTimeout(1500);
+    await p.evaluate(() => { var a = document.getElementById('adm'); if (a) a.remove(); chTerm('CC') }); await p.waitForTimeout(2500);
+    const ok0 = await p.evaluate(() => !!(LW.g && LW.se && LW.el && LW.el.querySelector('.lwcd')));
+    await p.evaluate(() => { cdTick(); var ps = LW.ch.priceScale('right'); ps.applyOptions({autoScale: false, scaleMargins: {top: 0.45, bottom: 0.05}}) });
+    await p.waitForTimeout(120);
+    const r = await p.evaluate(() => { var d = LW.el.querySelector('.lwcd'), D = LW.rc, b = D[D.length - 1];
+      var y = LW.se.priceToCoordinate(LW.rlast || +b[4]); return {top: parseFloat(d.style.top), want: Math.round(y + 9), disp: d.style.display} });
+    check(`sham taymeri: shkala surilganda narx yorlig'i ostida (top ${r.top}, kerak ${r.want})`, ok0 && r.disp == 'block' && Math.abs(r.top - r.want) <= 1);
+    await ctx.close();
+  }
   await b.close();
   console.log('brauzer:', FAIL ? 'XATO ' + FAIL : 'OK');
   process.exit(FAIL ? 1 : 0);

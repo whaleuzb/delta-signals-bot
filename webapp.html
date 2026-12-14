@@ -3285,15 +3285,23 @@ var PST={uz:{rst:'Narx shkalasini tiklash',auto:'Avto (ma\'lumotni ekranga sig\'
 /* 573: sham yopilishigacha qolgan vaqt — oxirgi narx yorlig'i ostida, narx shkalasida (TradingView «Countdown to bar close»); har soniya.
    Sozlama: narx shkalasi menyusi → Yorliqlar → «Sham yopilishigacha vaqt» (cs.cd). Replay'da va yorliq o'chiq bo'lsa — yo'q */
 function cdTick(){var g=LW.g,se=LW.se,ch=LW.ch,el=LW.el;if(!g||!se||!ch||!el)return;var d=el.querySelector('.lwcd');if(!d)return;var K=csG(),D;
- var C=LW.rc||[],D=C;var R0=C[C.length-1],b=R0?{time:Math.floor(R0[0]/1000),open:+R0[1],close:+R0[4]}:null;   /* se.data() har soniya butun massiv nusxasi edi — grafik sekinlashardi */if(!K.cd||!K.lv||!b||b.close==null||g.rp||document.hidden){d.style.display='none';return}
+ var C=LW.rc||[],D=C;var R0=C[C.length-1],b=R0?{time:Math.floor(R0[0]/1000),open:+R0[1],close:+R0[4]}:null;   /* se.data() har soniya butun massiv nusxasi edi — grafik sekinlashardi */if(!K.cd||!K.lv||!b||b.close==null||g.rp||document.hidden){LW.cdOn=0;d._cs='';d.style.display='none';return}
  var sec=TFS[g.tf]||3600,now=Date.now()/1000,end;if(g.tf=='1M'){var t=new Date(b.time*1000);end=Date.UTC(t.getUTCFullYear(),t.getUTCMonth()+1,1)/1000}else end=b.time+sec;
  var r=Math.max(0,Math.floor(end-now)),z=function(n){return(n<10?'0':'')+n},dd=Math.floor(r/86400),hh=Math.floor(r%86400/3600),mm=Math.floor(r%3600/60),ss=r%60;
  var tx=dd?dd+'d '+z(hh)+'h':hh?z(hh)+':'+z(mm)+':'+z(ss):z(mm)+':'+z(ss);
+  if(d.textContent!==tx)d.textContent=tx;LW.cdOn=1;cdPos();if(!LW.cdRf){LW.cdRf=1;requestAnimationFrame(cdRaf)}}
+/* 666: hisoblagich o'rni har kadrda (requestAnimationFrame). Avval faqat sekundiga bir — grafik surilganda/narx shkalasi
+   tortilganda LWC narx yorlig'i darhol siljirdi, hisoblagich 1 s gacha orqada qolib narxdan «ajrab» ketardi (egasi rasmi) */
+function cdPos(){var g=LW.g,se=LW.se,ch=LW.ch,el=LW.el;if(!LW.cdOn||!g||!se||!ch||!el)return;var d=LW.cdD&&LW.cdD.parentNode===el?LW.cdD:(LW.cdD=el.querySelector('.lwcd'));if(!d)return;
+ var D=LW.rc||[],R0=D[D.length-1];if(!R0){d.style.display='none';d._cs='h';return}var b={open:+R0[1],close:+R0[4]},K=csG();
  /* LWC narx yorlig'i — ko'rinib turgan oxirgi sham narxida; hisoblagich o'sha yorliq ostida */
  var vr=null;try{vr=ch.timeScale().getVisibleLogicalRange()}catch(e){}var ix=vr?Math.max(0,Math.min(D.length-1,Math.floor(vr.to))):D.length-1,lb=ix==D.length-1?b:{open:+D[ix][1],close:+D[ix][4]};
- var y=se.priceToCoordinate(ix==D.length-1?(LW.rlast||b.close):lb.close),w=0;try{w=ch.priceScale('right').width()}catch(e){}if(y==null||!w||y<0||y>el.clientHeight-40){d.style.display='none';return}
- var upc=lb.close>=lb.open,c=upc?K.up:K.dn;d.style.cssText='display:block;right:0;width:'+w+'px;top:'+Math.round(y+9)+'px;background:'+c+';color:'+(upc?'#0b0b0c':'#fff');if(d.textContent!==tx)d.textContent=tx}
+ var y=se.priceToCoordinate(ix==D.length-1?(LW.rlast||b.close):lb.close),w=0;try{w=ch.priceScale('right').width()}catch(e){}if(y==null||!w||y<0||y>el.clientHeight-40){if(d._cs!=='h'){d.style.display='none';d._cs='h'}return}
+ var upc=lb.close>=lb.open,c=upc?K.up:K.dn,css='display:block;right:0;width:'+w+'px;top:'+Math.round(y+9)+'px;background:'+c+';color:'+(upc?'#0b0b0c':'#fff');
+ if(d._cs!==css){d.style.cssText=css;d._cs=css}}
 setInterval(function(){try{cdTick()}catch(e){}},1000);
+/* tsikl faqat hisoblagich ko'rinib turganda (cdOn) — grafik yo'q/yashirin sahifada kadr so'ralmaydi */
+function cdRaf(){if(!LW.cdOn||document.hidden){LW.cdRf=0;return}try{cdPos()}catch(e){}requestAnimationFrame(cdRaf)}
 function psT(k){return(PST[S.lang]||PST.uz)[k]||PST.uz[k]}
 function psMenu(e,sub){var x=e.clientX,y=e.clientY;LW.pse={clientX:x,clientY:y};var C=ctS(),K=csG(),au=true;try{au=LW.ch.priceScale('right').options().autoScale!==false}catch(q){}
  var ck=function(on){return'<em class="psk">'+(on?'✓':'')+'</em>'},it=function(on,txt,f,sc,ar){return'<div class="fi" onclick="'+f+'">'+ck(on)+'<span class="cmn">'+esc(txt)+'</span>'+(sc?'<i class="cms">'+sc+'</i>':'')+(ar?'<i class="cms">›</i>':'')+'</div>'},
