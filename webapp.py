@@ -4344,10 +4344,17 @@ _SIMG_SRC = ("https://financialmodelingprep.com/image-stock/{s}.png",
              "https://assets.parqet.com/logos/symbol/{s}?format=png")
 
 
+class _SimgTemp(Exception):
+    """Manbalar vaqtincha javob bermadi (timeout, 5xx, 429) — natija keshlanmaydi."""
+
+
+_SIMG_NEW: list = []          # 659: oxirgi 10 daqiqada tashqi manbadan so'ralgan yangi belgilar (vaqtlari)
+
+
 async def _simg_fetch(sym: str):
     import aiohttp
     import base64
-    last = None
+    last, definitive = None, False
     async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=15)) as cs:
         for u in _SIMG_SRC:
             try:
@@ -4356,14 +4363,20 @@ async def _simg_fetch(sym: str):
                     body = await r.read() if r.status == 200 else b""
                 if r.status == 200 and ct.startswith("image/") and len(body) > 300:
                     return (ct, base64.b64encode(body).decode())
+                if r.status < 500 and r.status != 429:
+                    definitive = True               # manba aniq javob berdi: bunday logo yo'q
                 last = f"{r.status} {ct} {len(body)}"
             except Exception as e:
                 last = type(e).__name__
+    if not definitive:
+        raise _SimgTemp(last)
     log.info("Aksiya logotipi topilmadi (%s): %s", sym, last)
     return None
 
 
 async def stock_logo(request):
+    """659: bazaga faqat topilgan logolar yoziladi (cheklangan to'plam); «yo'q» — faqat xotirada (cheklangan);
+    vaqtinchalik xato keshlanmaydi; tashqi so'rovlar 10 daqiqada ≤150 ta yangi belgi."""
     import base64
     sym = request.match_info["s"].upper()
     hit = _SIMG.get(sym)
@@ -4373,20 +4386,24 @@ async def stock_logo(request):
             v = await db.get_setting("simg:" + sym)
         except Exception:
             pass
-        if v and v.startswith("none:") and time.time() - float(v[5:]) < 7 * 86400:
-            hit = False
-        elif v and not v.startswith("none:"):
+        if v and not v.startswith("none:"):
             ct, b64 = v.split("|", 1)
             hit = (ct, base64.b64decode(b64))
         else:
+            now = time.time()
+            _SIMG_NEW[:] = [t for t in _SIMG_NEW if now - t < 600]
+            if len(_SIMG_NEW) >= 150:
+                raise web.HTTPNotFound()                  # chegaradan oshdi — keshlamasdan
+            _SIMG_NEW.append(now)
             try:
                 r = await _simg_fetch(sym)
             except Exception:
-                raise web.HTTPNotFound()
-            try:
-                await db.set_setting("simg:" + sym, f"{r[0]}|{r[1]}" if r else f"none:{time.time()}")
-            except Exception:
-                pass
+                raise web.HTTPNotFound()                  # vaqtinchalik — keyingi safar qayta uriniladi
+            if r:
+                try:
+                    await db.set_setting("simg:" + sym, f"{r[0]}|{r[1]}")
+                except Exception:
+                    pass
             hit = (r[0], base64.b64decode(r[1])) if r else False
         if len(_SIMG) > 3000:
             _SIMG.clear()

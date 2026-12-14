@@ -131,6 +131,44 @@ async def notify2_test():
     check("bildirishnoma: oqim 10+ daqiqa ishlamasa REST yo'li (snapshot)", ("snapshot", None) in CALLS)
 
 
+async def logo_test():
+    """659: aksiya logotipi — vaqtinchalik xato keshlanmaydi, «yo'q» bazaga yozilmaydi, topilgani yoziladi."""
+    from aiohttp import web as _w
+    import db
+    W = []
+
+    class Rq:
+        def __init__(self, s): self.match_info = {"s": s}
+
+    async def gs(k): return None
+    async def ss(k, v): W.append(k)
+    o = (db.get_setting, db.set_setting, webapp._simg_fetch)
+    db.get_setting, db.set_setting = gs, ss
+    webapp._SIMG.clear(); webapp._SIMG_NEW.clear()
+    try:
+        async def tmp(sym): raise webapp._SimgTemp("timeout")
+        webapp._simg_fetch = tmp
+        try:
+            await webapp.stock_logo(Rq("AAPL")); st = 200
+        except _w.HTTPNotFound:
+            st = 404
+        check("logo: vaqtinchalik xato — 404, keshlanmaydi", st == 404 and "AAPL" not in webapp._SIMG and not W)
+        async def none(sym): return None
+        webapp._simg_fetch = none
+        try:
+            await webapp.stock_logo(Rq("ZZZZ1"))
+        except _w.HTTPNotFound:
+            pass
+        check("logo: topilmagani bazaga yozilmaydi", not W and webapp._SIMG.get("ZZZZ1") is False)
+        import base64
+        async def ok(sym): return ("image/png", base64.b64encode(b"x" * 400).decode())
+        webapp._simg_fetch = ok
+        r = await webapp.stock_logo(Rq("AAPL"))
+        check("logo: topilgani bazaga yoziladi", r.status == 200 and W == ["simg:AAPL"])
+    finally:
+        db.get_setting, db.set_setting, webapp._simg_fetch = o
+
+
 async def tickers_test():
     """656: «SPX@ix» — indeks narxi (MEXC'dagi SPX6900 tangasi emas)."""
     import exchange, idx, xex
@@ -154,6 +192,7 @@ async def tickers_test():
 asyncio.run(stream_test())
 asyncio.run(tickers_test())
 asyncio.run(notify2_test())
+asyncio.run(logo_test())
 asyncio.run(notify_test())
 print("backend:", "OK" if not FAIL else f"XATO {len(FAIL)}")
 sys.exit(1 if FAIL else 0)
