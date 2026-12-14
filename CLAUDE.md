@@ -32,6 +32,12 @@ MEXC Spot public API (kripto) · Twelve Data (forex, ixtiyoriy) · matplotlib
 > **Har relizdan oldin MAJBURIY:** `bash tests/run.sh` → oxirida «HAMMASI O'TDI» bo'lishi shart (Python/JS sintaksis,
 > Binance oqimi va bildirishnomalar — soxta Binance bilan, ilova brauzer smoke testlari — mobil va kompyuter). Yangi tuzatish
 > qilinganda unga mos test `tests/` ga qo'shiladi (xato qaytib kelmasin).
+> **668 (egasi: «1 2 3 4 5 bosqichma-bosqich», 2026-12-14 hodisasidan keyin):** `.githooks/pre-push` — main'ga push faqat:
+> toza ishchi papka, push qilinayotgan commit = checkout qilingan HEAD, `tests/run.sh` «HAMMASI O'TDI», 03:30–04:30 UTC emas,
+> oxirgi relizdan ≥3 soat (shoshilinch tuzatish: `RELEASE_HOTFIX=1`). Har yangi klonda: `git config core.hooksPath .githooks`.
+> Relizdan keyin 10 daqiqa kuzatiladi: deploy SUCCESS, `SELFCHECK YAKUN: ok`, `-1003`/418/«banned», «cex servisiga ulanib bo'lmadi» yo'q.
+> Binance limitiga oid o'zgarish — butun IP yukini (hisob so'rovlari ham) o'lchab, taxmin bilan emas. Bir relizda bitta mavzu.
+> **Barqarorlik davri (2026-12-14 dan ~2 hafta):** yangi funksiya yo'q — faqat xatolar va monitoring hisobotidagi har bir xato turini nolga tushirish.
 
 ---
 

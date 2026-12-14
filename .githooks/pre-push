@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# 668: reliz himoyasi — main'ga (ishlab chiqarish) push faqat:
+#   1) ishchi papka toza (tekshirilgan kod = yuborilayotgan kod),
+#   2) yuborilayotgan commit hozir checkout qilingan HEAD (testlar aynan shu kodda ishlaydi),
+#   3) bash tests/run.sh «HAMMASI O'TDI»,
+#   4) 03:30–04:30 UTC emas (09:00 Toshkent ertalabki yuborish),
+#   5) oxirgi main relizidan 3 soat o'tgan (kuniga kam reliz) — shoshilinch tuzatish: RELEASE_HOTFIX=1.
+# O'rnatish (har yangi klonda bir marta): git config core.hooksPath .githooks
+set -u
+cd "$(git rev-parse --show-toplevel)"
+main=0; sha=""
+while read -r lref lsha rref rsha; do
+  if [ "$rref" = "refs/heads/main" ]; then main=1; sha="$lsha"; fi
+done
+[ "$main" = 1 ] || exit 0
+echo "pre-push: main — reliz tekshiruvi"
+if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
+  echo "RAD: ishchi papkada commit qilinmagan o'zgarishlar bor"; exit 1
+fi
+if [ "$sha" != "$(git rev-parse HEAD)" ]; then
+  echo "RAD: yuborilayotgan commit ($sha) checkout qilingan HEAD emas — avval o'sha commitni checkout qiling"; exit 1
+fi
+hm=$(date -u +%H%M)
+if [ "$hm" -ge 0330 ] && [ "$hm" -le 0430 ]; then
+  echo "RAD: 03:30–04:30 UTC — ertalabki yuborish vaqti"; exit 1
+fi
+last=$(git log -1 --format=%ct origin/main 2>/dev/null || echo 0)
+age=$(( $(date +%s) - last ))
+if [ "$age" -lt 10800 ] && [ "${RELEASE_HOTFIX:-0}" != 1 ]; then
+  echo "RAD: oxirgi relizdan $((age / 60)) daqiqa o'tdi (<3 soat). Shoshilinch tuzatish bo'lsa: RELEASE_HOTFIX=1 git push ..."; exit 1
+fi
+if ! bash tests/run.sh > /tmp/prepush_run.log 2>&1 || ! tail -1 /tmp/prepush_run.log | grep -q "HAMMASI O'TDI"; then
+  grep -E "XATO" /tmp/prepush_run.log | head -10
+  echo "RAD: tests/run.sh o'tmadi (to'liq log: /tmp/prepush_run.log)"; exit 1
+fi
+echo "pre-push: testlar o'tdi — reliz ruxsat"
+exit 0
