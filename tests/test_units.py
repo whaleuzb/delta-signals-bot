@@ -441,6 +441,74 @@ async def cx_sync_auth():
     check("670: kalit almashtirilsa — darhol qayta uriniladi", c3 == c2 + 1)
 
 
+async def upbit_backoff():
+    """670: Upbit 403 — traceback'siz, 3→6→… daqiqa kutish, kutish davrida so'rov yo'q, muvaffaqiyatda tiklanadi."""
+    import listings
+    from datetime import datetime, timezone, timedelta
+    st = {"code": 403, "n": 0}
+    warns = []
+
+    class R:
+        def __init__(self, c): self.status_code, self.headers = c, {"server": "CloudFront", "x-amz-cf-id": "x"}
+        def raise_for_status(self): pass
+        def json(self): return {"data": {"notices": []}}
+
+    class C:
+        def __init__(self, *a, **k): pass
+        async def __aenter__(self): return self
+        async def __aexit__(self, *a): return False
+        async def get(self, url, params=None): st["n"] += 1; return R(st["code"])
+    o = (listings.httpx.AsyncClient, listings.log.warning, listings.time.monotonic)
+    T = {"t": 1000.0}
+    listings.httpx.AsyncClient = C
+    listings.log.warning = lambda *a, **k: warns.append(a[0])
+    listings.time.monotonic = lambda: T["t"]
+    listings._UP.update(n=0, since=0.0, until=0.0, warned=False)
+    since = datetime.now(timezone.utc) - timedelta(hours=24)
+    try:
+        await listings.upbit_scan(since)                       # 403 → 3 daq
+        u1 = listings._UP["until"] - T["t"]
+        T["t"] += 60; await listings.upbit_scan(since)         # kutish ichida — so'rov yo'q
+        n1 = st["n"]
+        T["t"] += 200; await listings.upbit_scan(since)        # 403 → 6 daq
+        u2 = listings._UP["until"] - T["t"]
+        w0 = list(warns)
+        T["t"] += 4000; await listings.upbit_scan(since)       # >1 soat — bitta WARNING
+        w1 = list(warns)
+        T["t"] += 2000; st["code"] = 200; await listings.upbit_scan(since)
+        ok = listings._UP["n"] == 0
+    finally:
+        listings.httpx.AsyncClient, listings.log.warning, listings.time.monotonic = o
+        listings._UP.update(n=0, since=0.0, until=0.0, warned=False)
+    check("670: Upbit 403 — kutish 3 → 6 daqiqa, kutishda so'rov yo'q", u1 == 180 and n1 == 1 and u2 == 360)
+    check("670: Upbit — WARNING faqat 1 soatdan keyin, bir marta", not w0 and len(w1) == 1)
+    check("670: Upbit — muvaffaqiyatda holat tiklanadi", ok)
+
+
+async def df_notlinked():
+    """670: Dip Funded'ga ulanmagan foydalanuvchi bildirishnoma kuzatuvidan chiqariladi (avval kuniga ~400 ming NotLinked)."""
+    import dipfunded, notify, ast
+    sets = []
+
+    async def gs(k): return None
+    async def ss(k, v): sets.append((k, v))
+    async def acc(uid): raise dipfunded.NotLinked("not_linked")
+    o = (db.get_setting, db.set_setting, dipfunded.accounts)
+    db.get_setting, db.set_setting, dipfunded.accounts = gs, ss, acc
+    webapp._DFW.add(77)
+    try:
+        await notify._df_tick(77)
+        err = None
+    except Exception as e:
+        err = e
+    finally:
+        db.get_setting, db.set_setting, dipfunded.accounts = o
+    check("670: NotLinked — kuzatuvdan chiqariladi, xato ko'tarilmaydi", err is None and sets == [("dfw:77", None)] and 77 not in webapp._DFW)
+    src = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "webapp.py"), encoding="utf-8").read()
+    code = ast.unparse(ast.parse(src))
+    check("670: kuzatuvga faqat Dip Funded hisoblari o'qilganda qo'shiladi", "if act == 'dfacc' and ok and (uid not in _DFW):" in code)
+
+
 async def main():
     await candles_live_src()
     await stocks()
@@ -457,6 +525,8 @@ async def main():
     await relay_role_bg()
     await xex_bg_route()
     await cx_sync_auth()
+    await upbit_backoff()
+    await df_notlinked()
 
 
 asyncio.run(main())

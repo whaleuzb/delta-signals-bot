@@ -23,6 +23,8 @@ qarang."""
 import logging
 from datetime import datetime, timezone
 
+import time
+
 import httpx
 
 log = logging.getLogger("listings")
@@ -50,6 +52,9 @@ HEADERS = {
 }
 
 
+_UP = {"n": 0, "since": 0.0, "until": 0.0, "warned": False}   # 670: Upbit cheklov holati
+
+
 async def upbit_scan(since: datetime) -> list[dict]:
     """`since`dan beri chiqqan, listing/savdo-qo'llab-quvvatlash e'loniga
     o'xshagan Upbit bildirishnomalarini qaytaradi.
@@ -58,16 +63,37 @@ async def upbit_scan(since: datetime) -> list[dict]:
     event_at, source_url}` — `news.sec_scan()` bilan bir xil shakl,
     `bot.py`ning umumiy quvuriga o'zgarishsiz qo'shiladi. `symbol` doim
     `None` — tiker `newsai.analyze()` bosqichida aniqlanadi."""
+    # 670: Upbit WAF bizning (Railway umumiy) IP'ni vaqti-vaqti bilan cheklaydi — 403/429 da 3→6→12→…≤30 daqiqa kutish;
+    # avval har 90 s traceback bilan WARNING (kuniga 50–350 ta). Uzluksiz 1 soatdan ortiq ishlamasa — bitta WARNING.
+    now = time.monotonic()
+    if now < _UP["until"]:
+        return []
     try:
         async with httpx.AsyncClient(timeout=15.0, headers=HEADERS) as client:
             r = await client.get(ANNOUNCEMENTS_URL, params={
                 "os": "web", "page": 1, "per_page": 20, "category": "all",
             })
-            r.raise_for_status()
-            data = r.json()
-    except Exception:
-        log.warning("Upbit e'lonlari olinmadi", exc_info=True)
+        if r.status_code in (403, 429, 503):
+            _UP["n"] += 1
+            _UP["since"] = _UP["since"] or now
+            wait = min(1800, 180 * 2 ** (_UP["n"] - 1))
+            _UP["until"] = now + wait
+            who = r.headers.get("server") or "?"
+            if r.headers.get("cf-ray"):
+                who += " cf"
+            if r.headers.get("x-amz-cf-id") or "cloudfront" in str(r.headers.get("via", "")).lower():
+                who += " cloudfront"
+            log.info("Upbit e'lonlari: %s (%s) — %d daqiqa kutiladi", r.status_code, who, wait // 60)
+            if now - _UP["since"] > 3600 and not _UP["warned"]:
+                _UP["warned"] = True
+                log.warning("Upbit e'lonlari 1 soatdan beri olinmayapti (%s, %s) — listing xabarlari kechikadi", r.status_code, who)
+            return []
+        r.raise_for_status()
+        data = r.json()
+    except Exception as e:
+        log.info("Upbit e'lonlari olinmadi: %s", type(e).__name__)
         return []
+    _UP.update(n=0, since=0.0, until=0.0, warned=False)
 
     notices = ((data.get("data") or {}).get("notices")) or []
     out: list[dict] = []

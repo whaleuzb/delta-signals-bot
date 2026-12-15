@@ -312,7 +312,19 @@ async def _df_tick(uid: int):
     import dipfunded
     if await db.get_setting(f"dfoff:{uid}"):
         return
-    data = await dipfunded.accounts(uid)
+    try:
+        data = await dipfunded.accounts(uid)
+    except dipfunded.NotLinked as e:
+        # 670: Dip Funded'ga ulanmagan — kuzatuvdan chiqariladi (avval har 1–2 daqiqada so'ralardi: kuniga ~400 ming
+        # NotLinked va hamkor API'siga keraksiz so'rov). Ulangach Dip Funded bo'limi ochilganda qayta qo'shiladi.
+        await db.set_setting(f"dfw:{uid}", None)
+        try:
+            import webapp
+            webapp._DFW.discard(uid)
+        except Exception:
+            pass
+        log.info("Dip Funded kuzatuvi: uid=%s ulanmagan (%s) — ro'yxatdan chiqarildi", uid, e.code)
+        return
     today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     busy = False
     for a in data.get("accounts") or []:

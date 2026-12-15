@@ -3491,12 +3491,12 @@ async def _ws_act(body, uid: int, act: str):
     if act in ("dfacc", "dfone", "dfstats") and _df_direct():
         # 350: web'da Dip Funded kaliti bor — navbatsiz, to'g'ridan-to'g'ri (2–3 s tezroq)
         lang = i18n.normalize(await db.get_user_lang(uid))
-        if act == "dfacc" and uid not in _DFW:     # 352: bildirishnomalar uchun kuzatuv ro'yxati
-            _DFW.add(uid)
-            await db.set_setting(f"dfw:{uid}", "1")
         ok, res = (await dfapp.accounts(uid, lang) if act == "dfacc" else
                    await dfapp.account(uid, int(arg), lang) if act == "dfone" else
                    await dfapp.stats(uid, int(arg)))
+        if act == "dfacc" and ok and uid not in _DFW:     # 352: bildirishnomalar kuzatuvi; 670: faqat ulangan (hisoblar o'qildi)
+            _DFW.add(uid)
+            await db.set_setting(f"dfw:{uid}", "1")
         return web.json_response({"ok": ok, "msg": res}, headers=NO_CACHE)
     aid = await db.app_action_add(uid, 0, act, arg, args)
     return await _wait_action(aid)
