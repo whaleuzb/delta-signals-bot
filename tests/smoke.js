@@ -202,6 +202,18 @@ const TG = () => { window.Telegram = {WebApp: {initData: 'user=%7B%22id%22%3A5%7
     check(`sham taymeri: shkala surilganda narx yorlig'i ostida (top ${r.top}, kerak ${r.want})`, ok0 && r.disp == 'block' && Math.abs(r.top - r.want) <= 1);
     await ctx.close();
   }
+  // 671: keshga yozish taymeri (0.8 s) ichida juftlik almashsa (g.c=null) — JS xatosi yo'q
+  {
+    const ctx = await b.newContext({...devices['iPhone 13']}); const p = await ctx.newPage(); const errs = [], R = [];
+    p.on('pageerror', e => errs.push(e.message)); await ctx.addInitScript(TG); await route(ctx, R);
+    await p.goto('http://x.test/app'); await p.waitForTimeout(1500);
+    await p.evaluate(() => chTerm('CC')); await p.waitForTimeout(1500);
+    const n0 = errs.length;
+    await p.evaluate(() => { var g = S.page; cSave(g); g.c = null; g.src = null });
+    await p.waitForTimeout(1200);
+    check(`kesh: yozish taymeri ichida juftlik almashsa xato yo'q (${errs.slice(n0).join('; ') || 'ok'})`, errs.length == n0);
+    await ctx.close();
+  }
   await b.close();
   console.log('brauzer:', FAIL ? 'XATO ' + FAIL : 'OK');
   process.exit(FAIL ? 1 : 0);

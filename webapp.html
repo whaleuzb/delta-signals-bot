@@ -1825,7 +1825,7 @@ function chCxChk(){var g=S.page;if(!g||g.id!='term'||!g.ch||g.pend||g.drag||g.cx
 function cKey(g){var b=g.view||g.ch||(g.cx&&g.cx.sym.replace(/(USDT|USDC|FDUSD)$/,''))||(g.df&&g.df.sym),q=cxReq(g)||chCxReq(g);if(q)return'p:'+String(b).toUpperCase()+'|'+g.tf+'|cx2'+(q.mk?'|f':'')+(q.ex?'|'+q.ex:'');return(b?'p:'+String(b).toUpperCase():'s:'+g.sig)+'|'+g.tf+(g.mk=='fut'?'|f':'')+(g.ex?'|'+g.ex+(g.ex=='ix'?'3':''):'')}   /* 601: indeks keshi — eski (tanasiz) shamlar qolmasin */
 /* 636: keshga faqat manbasi ma'lum va to'g'ri tartiblangan shamlar (bo'sh/qisman/aralash ma'lumot saqlanmaydi) */
 function cOk(c){if(!c||!c.length)return false;for(var i=Math.max(1,c.length-300);i<c.length;i++){if(!(c[i][0]>c[i-1][0])||!(+c[i][4]>0))return false}return+c[0][4]>0}
-function cSave(g){if(!g.c||!g.c.length||g.rp||!g.src||!cOk(g.c))return;var k=cKey(g);clearTimeout(g.cST);g.cST=setTimeout(function(){idbPut(k,{c:g.c.slice(-1500),src:g.src||null,at:Date.now()})},800)}
+function cSave(g){if(!g.c||!g.c.length||g.rp||!g.src||!cOk(g.c))return;var k=cKey(g),c=g.c,src=g.src;clearTimeout(g.cST);g.cST=setTimeout(function(){idbPut(k,{c:c.slice(-1500),src:src||null,at:Date.now()})},800)}   /* 671: shamlar taymer qo'yilganda olinadi — 0.8 s ichida juftlik almashsa g.c=null bo'lib taymer yiqilardi (smoke ushladi) */
 function termReq(g,before,since){var a={tf:g.tf};if(before){a.before=before;if(g.src)a.src=g.src}else if(since)a.since=since;
  if(g.mk=='fut')a.mk='fut';   /* 557: futures grafigi */
  if(g.lvOn){a.live=1;if(g.src)a.src=g.src}   /* 576: jonli — oxirgi shamlar, o'sha manbadan */
