@@ -37,6 +37,16 @@ MEXC Spot public API (kripto) · Twelve Data (forex, ixtiyoriy) · matplotlib
 > oxirgi relizdan ≥3 soat (shoshilinch tuzatish: `RELEASE_HOTFIX=1`). Har yangi klonda: `git config core.hooksPath .githooks`.
 > Relizdan keyin 10 daqiqa kuzatiladi: deploy SUCCESS, `SELFCHECK YAKUN: ok`, `-1003`/418/«banned», «cex servisiga ulanib bo'lmadi» yo'q.
 > Binance limitiga oid o'zgarish — butun IP yukini (hisob so'rovlari ham) o'lchab, taxmin bilan emas. Bir relizda bitta mavzu.
+> **Kod yozish tartibi (673, egasi: Ponytail qoidalari — plagin o'rnatilmadi, qoidalar moslab olindi):** eng kichik TO'LIQ yechim.
+> Yozishdan oldin: o'zgarish tegadigan hamma joyni (chaqiruvchilar, testlar, klient/server ikkala tomoni, relay) toping va nima buzilishi
+> mumkinligini (foydalanuvchi ma'lumoti, savdo, Binance limiti) aniqlang. Keyin birinchi ishlaydigan variant: (1) umuman kerakmi —
+> so'ralmagan imkoniyat/sozlama yo'q; (2) kodda allaqachon bormi (yordamchi, naqsh) — o'shani ishlating; (3) standart kutubxona/platforma;
+> (4) o'rnatilgan kutubxona — bir necha qator uchun yangi bog'liqlik qo'shilmaydi; (5) bir qatorda aniq bo'lsa — bir qator; (6) aks holda eng kam kod.
+> Xato tuzatish: avval funksiyaning barcha chaqiruvchilarini grep qiling, ildiz sababni umumiy joyda bir marta tuzating. Ko'chirilgan kod
+> xato ishlovi va tekshiruvlarini saqlaydi. Teng variantlardan chekka holatlarda to'g'risini tanlang. Izoh — faqat kod ko'rsatmaydigan «nega».
+> Ma'lum cheklovli qisqa yo'l: `# shortcut: <cheklov>, <qachon yangilash>`. Hech qachon qisqartirilmaydi: ishonch chegarasidagi tekshiruv,
+> ma'lumot yo'qolishining oldini oluvchi xato ishlovi, xavfsizlik, egasi so'ragan narsa. Har tarmoq/tsikl/parser/pul/xavfsizlik mantig'iga
+> bitta kichik test (`tests/`). Javob oxirida bir-ikki qator: nima tekshirilmadi/o'tkazib yuborildi va qanday xavf bor.
 > **Barqarorlik davri (2026-12-14 dan ~2 hafta):** yangi funksiya yo'q — faqat xatolar va monitoring hisobotidagi har bir xato turini nolga tushirish.
 
 ---
