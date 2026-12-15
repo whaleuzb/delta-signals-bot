@@ -541,6 +541,41 @@ async def pro_tg_only():
     check("675: kompyuter/mobil ilova (desk.) — Stars rad etiladi (tg_only)", d == {"ok": False, "err": "tg_only"})
 
 
+async def nofut_snapshot():
+    """677: fyuchers ruxsati yo'q Binance kaliti — snapshot fapi so'ramaydi, notify fut_open so'ramaydi."""
+    import ast, types
+    calls = []
+    async def spot(_k):
+        calls.append("spot"); return {"USDT": 50.0}
+    async def fut(_k):
+        calls.append("fut"); return (0.0, 0.0)
+    async def pos(_k):
+        calls.append("pos"); return []
+    async def perms(_k):
+        return {}
+    async def px():
+        return {}
+    k = {"key": "kk677", "secret": "ss"}
+    o = (cex._IMPL["binance"], cex._prices, cex.TRADE_PERMS.get("binance"))
+    cex._IMPL["binance"] = (spot, fut, pos, perms)
+    cex._prices = px
+    cex.TRADE_PERMS["binance"] = perms
+    h = cex._us_key(k)
+    cex._US[h] = types.SimpleNamespace(fail=time.time(), k=dict(k), ok=False, at=0, used=time.time(),
+                                       task=types.SimpleNamespace(done=lambda: True))
+    try:
+        out = await cex.snapshot("binance", k)
+    finally:
+        cex._IMPL["binance"], cex._prices = o[0], o[1]
+        cex.TRADE_PERMS["binance"] = o[2]
+        cex._US.pop(h, None)
+    check("677: ruxsatsiz kalit — fyuchers balansi/pozitsiyalari so'ralmaydi, xato belgisi yo'q",
+          calls == ["spot"] and out.get("nofut") == 1 and "pos_err" not in out and "fut_err" not in out and out["fut"] is None)
+    src = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "notify.py"), encoding="utf-8").read()
+    code = ast.unparse(ast.parse(src))
+    check("677: notify — nofut kalitda fut_open so'ralmaydi", "if op == 'fut_open' and (snap or {}).get('nofut'):" in code)
+
+
 async def main():
     await candles_live_src()
     await stocks()
@@ -561,6 +596,7 @@ async def main():
     await df_notlinked()
     await news_live_filter()
     await pro_tg_only()
+    await nofut_snapshot()
 
 
 asyncio.run(main())

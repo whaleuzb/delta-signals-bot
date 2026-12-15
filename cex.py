@@ -431,9 +431,20 @@ async def snapshot(ex: str, k: dict) -> dict:
     """Spot aktivlar ($ bilan), fyuchers balansi va ochiq pozitsiyalar.
     Spot o'qilmasa — xato (kalit ishlamayapti); fyuchers ixtiyoriy."""
     spot_f, fut_f, pos_f, _ = _IMPL[ex]
+    nofut = False
     if ex == "binance":                                # 638: pozitsiyalar oqimdan (tayyor bo'lsa), aks holda oqim ochiladi
         st = _us_live(k)
-        if st is not None:
+        _st = _US.get(_us_key(k))
+        # 677: kalitda fyuchers ruxsati yo'q (oqim aniqlagan, 30 daq) — fyuchers balansi/pozitsiyalari so'ralmaydi.
+        # Avval har 2 daqiqada ruxsatsiz kalit bilan 2 ta fapi so'rov ketardi; umumiy IP band paytida -1003 olardi
+        nofut = bool(_st is not None and _st.fail and time.time() - _st.fail < 1800 and _st.k.get("secret") == k.get("secret"))
+        if nofut:
+            async def fut_f(_k):
+                raise ApiErr("perm", "fyuchers ruxsati yo'q")
+
+            async def pos_f(_k):
+                raise ApiErr("perm", "fyuchers ruxsati yo'q")
+        elif st is not None:
             _p = await _us_marked(st.pos)
 
             async def pos_f(_k, _p=_p):
@@ -473,6 +484,8 @@ async def snapshot(ex: str, k: dict) -> dict:
         log.info("%s pozitsiyalar o'qilmadi: %s", ex, pos_r)
     if isinstance(fut_r, BaseException) and not (isinstance(fut_r, ApiErr) and fut_r.code in ("auth", "perm")):
         out["fut_err"] = 1
+    if nofut:
+        out["nofut"] = 1                           # 677: chaqiruvchi fyuchers orderlarini ham so'ramasin
     if ex in TRADE_EX:
         try:
             out["trade"] = await (TRADE_PERMS.get(ex) or bn_trade_perms)(k)

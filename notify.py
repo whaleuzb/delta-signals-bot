@@ -279,6 +279,8 @@ async def _cex_tick(row):
     if ex in cex.TRADE_EX:
         orders = []
         for op, mkt in (("fut_open", "fut"), ("spot_open", "spot")):
+            if op == "fut_open" and (snap or {}).get("nofut"):
+                continue          # 677: kalitda fyuchers ruxsati yo'q — fyuchers orderlari so'ralmaydi (har 2 daq -1003)
             try:
                 for o in await webapp._cx_call("trade", ex, k, {"op": op, "a": {}}) or []:
                     orders.append(dict(o, mkt=mkt))
