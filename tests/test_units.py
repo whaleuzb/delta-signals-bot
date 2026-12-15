@@ -576,6 +576,29 @@ async def nofut_snapshot():
     check("677: notify — nofut kalitda fut_open so'ralmaydi", "if op == 'fut_open' and (snap or {}).get('nofut'):" in code)
 
 
+async def live_current_candle():
+    """678: jonli so'rov (live=1) eskidan beruvchi manbada ham joriy shamni qaytaradi."""
+    import json
+    async def fake_bn(sym, start, limit=500, tf="1m", end_ms=None):
+        # Binance kabi: startTime dan boshlab, eskisidan, `limit` ta
+        out, t = [], start
+        while t <= end_ms and len(out) < limit:
+            out.append(exchange.Candle(t, 1.0, 1.0, 1.0, 1.0, t + 59_999, 1.0))
+            t += 60_000
+        return out
+    async def body(_r):
+        return {"sym": "LIVEX", "tf": "1m", "live": 1, "src": "binance"}, 5
+    o = (exchange.bn_klines, webapp._body)
+    exchange.bn_klines, webapp._body = fake_bn, body
+    try:
+        webapp._CANDLES.clear()
+        d = json.loads((await webapp.api_dfcandles(None)).text)
+    finally:
+        exchange.bn_klines, webapp._body = o
+    now = int(time.time() * 1000)
+    check("678: jonli javobda joriy (ochiq) sham bor", bool(d["c"]) and d["c"][-1][0] == now - now % 60_000 and len(d["c"]) == 3)
+
+
 async def main():
     await candles_live_src()
     await stocks()
@@ -597,6 +620,7 @@ async def main():
     await news_live_filter()
     await pro_tg_only()
     await nofut_snapshot()
+    await live_current_candle()
 
 
 asyncio.run(main())

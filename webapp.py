@@ -3251,7 +3251,10 @@ async def api_dfcandles(request):
         else:
             now = int(_t.time() * 1000)
             inf = {}
-            cs = await tracker.klines_any(mkt, pair, now - 3 * _TF_MS[tf], tf, now, limit=3, only=src, info=inf)
+            # 678: boshlanish sham chegarasiga tushiriladi — oraliqda 4 ta sham (3 ta yopilgan + joriy). Avval limit=3: eskidan
+            # beruvchi manbalar (Binance spot/perp) joriy shamni tashlab qoldirardi — jonli yangilanish hech narsa o'zgartirmas,
+            # grafik va P&L sahifa yangilanguncha qotib, hisoblagich 00:00 da turardi
+            cs = await tracker.klines_any(mkt, pair, now - 3 * _TF_MS[tf], tf, now, limit=4, only=src, info=inf)
             rows = [[c.open_ms, float(c.open), float(c.high), float(c.low), float(c.close), float(getattr(c, "volume", 0) or 0)]
                     + ([float(c.tb)] if getattr(c, "tb", None) is not None else []) for c in cs][-3:]
             used = inf.get("src")
@@ -4671,7 +4674,7 @@ async def self_check(_app=None):
                         try:
                             # 636b: Binance spot grafigi relay emas, to'g'ridan-to'g'ri (src «binance») — shu yo'l tekshiriladi
                             mkt = ("crypto", "binance") if (ex, mk) == ("bn", "s") else (f"x:{ex}:{mk}", None)
-                            cs = await tracker.klines_any(mkt[0], b + "USDT", now - 5 * 3_600_000, "1h", now, limit=5,
+                            cs = await tracker.klines_any(mkt[0], b + "USDT", now - 5 * 3_600_000, "1h", now, limit=6,   # 678: 6 — joriy sham ham
                                                           only=mkt[1])
                         except Exception:
                             cs = []
