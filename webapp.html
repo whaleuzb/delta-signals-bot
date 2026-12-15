@@ -3723,21 +3723,23 @@ var PROX={uz:{kick:'Order flow',sv:'37% gacha tejash',now:'Hozir: Bepul',fh:'IMK
 /* 542: tanlangan tarif — oylik narxga nisbatan tejash va oyiga narx */
 function proCalc(d,p){var m=(d.plans||[]).filter(function(x){return x.code=='m1'})[0],base=m&&p.code!='life'?m.usd*p.days/30:0,sv=base-p.usd;
  return{pm:p.code=='life'?0:p.usd/(p.days/30),base:sv>.5?base:0,sv:sv>.5?sv:0}}
+/* 675: Telegram Stars faqat Telegram ichida (bot mini-ilovasi); sayt, brauzer, kompyuter/mobil ilovada — faqat USDT (egasi qarori) */
+function proStars(){return!!(tg&&tg.initData)&&!DESK}
 function proPlans(T){var el=document.getElementById('pwpl');if(!el)return;var bx=document.querySelector('#prow .pwb');if(bx)bx.classList.remove('pay');var draw=function(d){el.className='';var P=d.plans||[],p=P.filter(function(x){return x.code==PRO_SEL})[0]||P[P.length>4?4:0];if(!p){el.innerHTML='';return}PRO_SEL=p.code;
-  var nets=d.usdt||[];if(!PRO_M||(PRO_M!='stars'&&nets.indexOf(PRO_M.split(':')[1])<0))PRO_M='stars';var c=proCalc(d,p),f2=function(v){return'$'+(Math.round(v*100)/100).toFixed(2)};
+  var nets=d.usdt||[],ST=proStars();if(!PRO_M||(PRO_M=='stars'&&!ST)||(PRO_M!='stars'&&nets.indexOf(PRO_M.split(':')[1])<0))PRO_M=ST||!nets.length?'stars':'usdt:'+nets[0];var c=proCalc(d,p),f2=function(v){return'$'+(Math.round(v*100)/100).toFixed(2)};
   el.innerHTML=(PRO_OPEN?'<div class="pwr pwo" data-pw="uopen"><b>'+esc(T.u_open)+'</b><span>'+(+PRO_OPEN.amount).toFixed(4)+' USDT · '+esc(PRO_OPEN.net)+'</span><i>'+esc(T.u_txin)+' →</i></div>':'')
    +'<div class="pwtabs">'+P.map(function(x){return'<span class="'+(x.code==p.code?'on':'')+'" data-pw="tab" data-pl="'+esc(x.code)+'">'+esc(x.name)+'</span>'}).join('')+'</div>'
    +'<div class="pwft"><div class="h"><span>'+esc(T.fh)+'</span><i>'+esc(T.fr)+'</i><b>Pro</b></div>'+T.ft.map(function(r){return'<div><span>'+esc(r[0])+'</span><i>'+esc(r[1])+'</i><b>'+esc(r[2])+'</b></div>'}).join('')+'</div>'
    +'<div class="pwsum"><div><b>'+esc(p.name)+'</b><span>'+(p.code=='life'?esc(T.lt):p.days+' '+esc(T.d))+(c.pm?' · '+f2(c.pm)+' / '+esc(T.mo):'')+'</span></div><div class="pr">'+(c.base?'<span><s>'+f2(c.base)+'</s></span>':'')+'<b>$'+p.usd+'</b></div></div>'
-   +'<div class="pwm2'+(PRO_M=='stars'?' on':'')+'" data-pw="meth" data-m="stars">'+(c.sv?'<em class="pwbd">'+esc(T.save)+' '+f2(c.sv)+'</em>':'')+'<div><b>Telegram Stars</b><span>'+esc(T.st_s)+'</span></div><i>★ '+p.stars+'</i></div>'
-   +nets.map(function(n,i){return'<div class="pwm2'+(PRO_M=='usdt:'+n?' on':'')+'" data-pw="meth" data-m="usdt:'+n+'">'+'<div><b>USDT · '+n+'</b><span>'+esc(n=='TRC20'?'Tron':'BNB Smart Chain')+'</span></div><i>$'+p.usd+'</i></div>'}).join('')
+   +(ST?'<div class="pwm2'+(PRO_M=='stars'?' on':'')+'" data-pw="meth" data-m="stars">'+(c.sv?'<em class="pwbd">'+esc(T.save)+' '+f2(c.sv)+'</em>':'')+'<div><b>Telegram Stars</b><span>'+esc(T.st_s)+'</span></div><i>★ '+p.stars+'</i></div>':'')
+   +nets.map(function(n,i){return'<div class="pwm2'+(PRO_M=='usdt:'+n?' on':'')+'" data-pw="meth" data-m="usdt:'+n+'">'+(!ST&&!i&&c.sv?'<em class="pwbd">'+esc(T.save)+' '+f2(c.sv)+'</em>':'')+'<div><b>USDT · '+n+'</b><span>'+esc(n=='TRC20'?'Tron':'BNB Smart Chain')+'</span></div><i>$'+p.usd+'</i></div>'}).join('')
    +'<div class="pwgw"><button class="pwgo" data-pw="go">'+esc(T.go)+'</button><div class="pwnote">'+esc(T.once)+'</div></div>';
   var tb=el.querySelector('.pwtabs'),on=tb&&tb.querySelector('.on');if(on)tb.scrollLeft=on.offsetLeft-(tb.clientWidth-on.offsetWidth)/2};
  var go=function(){if(PRO_D){draw(PRO_D);return}api('pro').then(function(d){S.pro=d;PRO_D=d;draw(d)}).catch(function(){})};
  api('pro',{op:'usdt_open'}).then(function(d){PRO_OPEN=d&&d.ok?d:null;go()}).catch(go)}
 function proPick(code,T,o){var el=document.getElementById('pwpl'),d=PRO_D;if(!el||!d)return;var p=(d.plans||[]).filter(function(x){return x.code==code})[0];if(!p)return;
  el.innerHTML='<div class="pwq"><b>'+esc(p.name)+'</b> · '+(p.code=='life'?esc(T.life):p.days+' '+esc(T.d))+' · $'+p.usd+'</div>'
-  +'<div class="pwr" data-pw="stars" data-pl="'+esc(code)+'"><b>Telegram Stars</b><span>'+esc(T.st_s)+'</span><i>★ '+p.stars+'</i></div>'
+  +(proStars()?'<div class="pwr" data-pw="stars" data-pl="'+esc(code)+'"><b>Telegram Stars</b><span>'+esc(T.st_s)+'</span><i>★ '+p.stars+'</i></div>':'')
   +(d.usdt||[]).map(function(n){return'<div class="pwr" data-pw="usdt" data-pl="'+esc(code)+'" data-net="'+n+'"><b>USDT · '+n+'</b><span>'+esc(n=='TRC20'?'Tron':'BNB Smart Chain')+'</span><i>$'+p.usd+'</i></div>'}).join('')
   +'<button class="pwc" data-pw="back">← '+esc(T.back)+'</button>'}
 function proUsdt(code,net,T,o){var el=document.getElementById('pwpl');if(!el)return;el.innerHTML='<div class="pwe">…</div>';

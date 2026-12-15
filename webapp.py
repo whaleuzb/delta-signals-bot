@@ -750,6 +750,10 @@ async def api_pro(request):
         log.info("USDT to'lovi: uid=%s tarif=%s %s %.4f", uid, inv["plan"], inv["net"], info.get("got") or 0)
         return web.json_response({"ok": True, "st": "ok", "until": int(until.timestamp())}, headers=NO_CACHE)
     if body.get("op") == "buy":
+        # 675: Telegram Stars — faqat Telegram ichida (bot / mini-ilova). Sayt, brauzer va kompyuter/mobil ilova
+        # (`desk.` sessiyasi) — faqat USDT (egasi qarori; do'kon qoidalari ham tashqi raqamli to'lovni cheklaydi)
+        if str(body.get("initData") or "").startswith("desk."):
+            return web.json_response({"ok": False, "err": "tg_only"}, headers=NO_CACHE)
         code = str(body.get("plan") or "")
         if code not in config.PRO_PLANS:
             raise web.HTTPBadRequest()

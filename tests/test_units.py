@@ -526,6 +526,21 @@ async def news_live_filter():
           and "logging.getLogger('apscheduler.scheduler').addFilter(_SkipNewsLive())" in code)
 
 
+async def pro_tg_only():
+    """675: Stars hisob-fakturasi faqat Telegram sessiyasiga; desk. sessiyasi tg_only bilan rad etiladi."""
+    import json
+    o = webapp._body
+    async def fake(_r):
+        return {"op": "buy", "plan": "m1", "initData": "desk.abc"}, 5
+    webapp._body = fake
+    try:
+        r = await webapp.api_pro(None)
+        d = json.loads(r.text)
+    finally:
+        webapp._body = o
+    check("675: kompyuter/mobil ilova (desk.) — Stars rad etiladi (tg_only)", d == {"ok": False, "err": "tg_only"})
+
+
 async def main():
     await candles_live_src()
     await stocks()
@@ -545,6 +560,7 @@ async def main():
     await upbit_backoff()
     await df_notlinked()
     await news_live_filter()
+    await pro_tg_only()
 
 
 asyncio.run(main())

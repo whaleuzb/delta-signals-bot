@@ -36,6 +36,8 @@ async function route(ctx, R) {
         return J({t: {CC: [0.0561, -3], BTC: [90000, 1]}, k, src: {BTC: 'bn'}}) }
       if (op == 'footprint') return J({c: [], err: 'na'});
       if (op == 'me') return J({ws: [], pro: {on: true}, lang: 'uz', bot: 'x'});
+      if (op == 'pro') return J(d.op ? {ok: false} : {on: false, plans: [{code: 'm1', name: '1 oy', days: 30, usd: 10, stars: 700},
+        {code: 'y1', name: '1 yil', days: 365, usd: 80, stars: 5600}], usdt: ['TRC20', 'BEP20']});
       return J({});
     }
     if (u.hostname == 'x.test') return r.fulfill({body: '', contentType: 'text/plain'});
@@ -213,6 +215,20 @@ const TG = () => { window.Telegram = {WebApp: {initData: 'user=%7B%22id%22%3A5%7
     await p.waitForTimeout(1200);
     check(`kesh: yozish taymeri ichida juftlik almashsa xato yo'q (${errs.slice(n0).join('; ') || 'ok'})`, errs.length == n0);
     await ctx.close();
+  }
+  // 675: Telegram Stars faqat Telegram ichida; brauzer/kompyuter ilovasida — faqat USDT
+  {
+    const pro = async (tgOn) => {
+      const ctx = await b.newContext({...devices['iPhone 13']}); const p = await ctx.newPage(); const R = [];
+      if (tgOn) await ctx.addInitScript(TG); else await ctx.addInitScript(() => { try { localStorage.setItem('tc_dsk', 'desk.x') } catch (e) {} });
+      await route(ctx, R); await p.goto('http://x.test/app' + (tgOn ? '' : '?desk=1')); await p.waitForTimeout(1500);
+      await p.evaluate(() => { var a = document.getElementById('adm'); if (a) a.remove(); proWall('x') }); await p.waitForTimeout(1200);
+      const r = await p.evaluate(() => { var el = document.getElementById('pwpl'); return {txt: el ? el.textContent : '', m: PRO_M} });
+      await ctx.close(); return r;
+    };
+    const a = await pro(true), c = await pro(false);
+    check('Pro: Telegram ichida Stars ko\'rinadi', a.txt.indexOf('Telegram Stars') >= 0);
+    check(`Pro: brauzer/ilovada Stars yo'q, USDT tanlangan (${c.m})`, c.txt.indexOf('Telegram Stars') < 0 && c.txt.indexOf('USDT') >= 0 && c.m == 'usdt:TRC20');
   }
   await b.close();
   console.log('brauzer:', FAIL ? 'XATO ' + FAIL : 'OK');
