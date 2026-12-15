@@ -1492,6 +1492,9 @@ function cxItem(g){var ex=g.cx.ex,a=cexAcc(ex)||{},sym=g.cx.sym,base={df:1,cx:1,
  var spot=g.cx.mkt=='spot',p=spot?null:(a.pos||[]).filter(function(x){return x.sym==sym})[0],O=cxOrdList(g).filter(function(o){return o.sym==sym});
  base.price=p&&p.mark?+p.mark:(g.c&&g.c.length?g.c[g.c.length-1][4]:null);
  if(p){var tz=cxPosTpsl(ex,p);base.pos={avg:+p.entry,qty:p.side=='long'?+p.qty:-p.qty,upnl:+p.upnl||0,upnl_pct:cxRoi(p),sl:tz.sl,tp:tz.tp,liq:p.liq,lev:p.lev,ps:p.ps||'BOTH',side:p.side,raw:p};
+  /* 679: P&L yorlig'i grafikning jonli narxidan (avval server upnl — faqat pastki panel ochiq bo'lsa 15 s da yangilanardi, panel yopiq
+     bo'lsa yorliq sahifa yangilanguncha qotib turardi). Grafik manbasi shu birja (chCxL/pxOk) — oxirgi narx; mark'dan biroz farq qiladi */
+  var lp=g.c&&g.c.length?+g.c[g.c.length-1][4]:0,m0=+p.entry*(+p.qty||0)/(+p.lev||1);if(lp>0&&+p.entry>0){base.price=lp;base.pos.upnl=(lp-p.entry)*base.pos.qty;base.pos.upnl_pct=m0?base.pos.upnl/m0*100:0}
   base.status='ACTIVE';base.entry=+p.entry;base.side=p.side=='long'?'LONG':'SHORT';base.lev=p.lev||1;base.sl=tz.sl;base.tps=tz.tp!=null?[tz.tp]:[]}else base.entry=base.price;
  base.orders=O.filter(function(o){return!o.trigger&&o.price&&/limit/.test(o.type)}).map(function(o){return{id:o.id,limit:o.price,side:o.side,qty:o.qty}});return base}
 function cxLines(i,g){var can=cxCan(g),L=dfLines(i,g),om={};i.orders.forEach(function(o){om['o'+o.id]=o});
@@ -4603,7 +4606,7 @@ function lvTick(){var g=LW.g;if(!g||g!==S.page||g.id!='term'||g.rp||document.hid
  if(LW.lvAt&&Date.now()-LW.lvAt<1800)return;LW.lvAt=Date.now();var tf=g.tf,c0=g.c,last=c0[c0.length-1][0],p;LW.lvB=1;g.lvOn=1;try{p=termReq(g,0,last)}finally{g.lvOn=0}
  p.then(function(d){LW.lvB=0;if(S.page!==g||g.tf!==tf||g.c!==c0||!d||!d.c||!d.c.length)return;if((d.src||null)!==(g.src||null)){termFull(g,tf);return}g.lvOk=Date.now();   /* 633: manba noma'lum bo'lsa ham aralashtirilmaydi */var ch=0;
   d.c.forEach(function(x){var n=g.c.length,l=g.c[n-1];if(x[0]===l[0]){if(x[4]!==l[4]||x[2]!==l[2]||x[3]!==l[3]||x[5]!==l[5]){g.c[n-1]=x;ch=1}}else if(x[0]>l[0]){g.c.push(x);ch=1}});
-  if(!ch)return;if(g.ch&&!g.view)g.chi.price=+g.c[g.c.length-1][4];if(LW.g===g)lwData(g);try{var pe=document.querySelector('#lwfsh .px');if(pe)pe.textContent=fp(+g.c[g.c.length-1][4])}catch(e){}}).catch(function(){LW.lvB=0})}
+  if(!ch)return;if(g.ch&&!g.view)g.chi.price=+g.c[g.c.length-1][4];if(LW.g===g){lwData(g);try{if(g.cx||chCxL(g))lwLines()}catch(e){}}   /* 679: pozitsiya P&L yorlig'i jonli */try{var pe=document.querySelector('#lwfsh .px');if(pe)pe.textContent=fp(+g.c[g.c.length-1][4])}catch(e){}}).catch(function(){LW.lvB=0})}
 setInterval(function(){try{lvTick()}catch(e){LW.lvB=0}},2000);
 setInterval(function(){var g=S.page;if(!g||g.id!='term'||g.ch||g.df||g.cx||g.drag||g.pend||document.hidden)return;var w=cur();if(!w)return;
  api('open',{ws:w.id}).then(function(d){if(S.page!==g||g.drag||g.pend)return;S.items=d.items;termRender()}).catch(function(){})},15000);

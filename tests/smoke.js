@@ -66,6 +66,11 @@ const TG = () => { window.Telegram = {WebApp: {initData: 'user=%7B%22id%22%3A5%7
     const last = R.filter(x => x[0] == 'dfcandles').pop()[1];
     check('birja tanlandi: so\'rov aynan Binance perp (mk=fut, ex=bn)', last.mk == 'fut' && last.ex == 'bn');
     check('pozitsiya chiziqlari: mos grafik va narx ≤2% — chiziladi', await p.evaluate(() => !!chCxL(S.page)));
+    // 679: kirish chizig'idagi P&L yorlig'i grafikning jonli narxidan (server upnl eskirgan/yo'q bo'lsa ham)
+    const pl = await p.evaluate(() => { lwLines(true); var e = (LW.L || []).filter(l => l.k == 'entry')[0], a = e ? e.lb : '';
+      var g = S.page, c = g.c[g.c.length - 1]; g.c[g.c.length - 1] = [c[0], c[1], c[2], c[3], 0.0705, c[5]]; lwLines(true);
+      var e2 = (LW.L || []).filter(l => l.k == 'entry')[0]; return [a, e2 ? e2.lb : ''] });
+    check(`pozitsiya yorlig'i: P&L jonli narxdan (${pl.join(' → ')})`, pl[0] != pl[1] && /-?9\.9|−9\.9|9\.9/.test(pl[0]) && /7\.50/.test(pl[1]));
     await p.evaluate(() => { window.cexAcc = () => ({pos: [{sym: 'CCUSDT', side: 'long', qty: 5683, entry: 0.07182, mark: 0.08, lev: 20}]}) });
     check('pozitsiya chiziqlari: narx 12% farq — chizilmaydi', !(await p.evaluate(() => !!chCxL(S.page))));
     await p.evaluate(() => wlGo('CC', null, 'mx')); await p.waitForTimeout(1200);
