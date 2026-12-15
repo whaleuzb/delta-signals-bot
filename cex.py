@@ -3672,6 +3672,7 @@ _US: dict = {}
 _US_NEW: list = []      # oxirgi daqiqada ochilgan oqimlar
 _US_IDLE = 15 * 60          # shuncha vaqt so'ralmasa oqim yopiladi
 _US_RESYNC = 20 * 60
+_US_MIN = 8.0               # 672: hodisadan keyingi qayta o'qishlar orasidagi eng kam oraliq (s)
 BN_WS = "wss://fstream.binance.com/ws/"
 
 
@@ -3710,9 +3711,10 @@ class _BnStream:
                         await self.sync()
                         self.ok, ws_ok, back = True, True, 2
                         last_ka = last_sync = time.time()
+                        due = 0.0               # 672: rejalashtirilgan qayta o'qish vaqti (0 — yo'q)
                         while time.time() - self.used < _US_IDLE:
                             try:
-                                m = await ws.receive(timeout=5)
+                                m = await ws.receive(timeout=max(0.2, min(5.0, due - time.time())) if due else 5)
                             except asyncio.TimeoutError:
                                 m = None
                             if m is not None:
@@ -3727,11 +3729,16 @@ class _BnStream:
                                              "CONDITIONAL_ORDER_TRIGGER_REJECT", "STRATEGY_UPDATE"):
                                         self.dirty.set()
                             now = time.time()
-                            if self.dirty.is_set():
-                                await asyncio.sleep(2)          # bir nechta hodisa ketma-ket keladi
+                            if self.dirty.is_set() and not due:
+                                # 672: ketma-ket qayta o'qishlar orasida ≥ _US_MIN s — faol savdo/bot hodisalarida har 2 s da
+                                # pozitsiya+orderlar REST (≈45+ og'irlik) Binance IP limitini to'ldirardi (-1003, daqiqa oxirida).
+                                # Kutish davomida oqim o'qilaveradi (uzilish darhol seziladi), hodisalar bitta o'qishga yig'iladi
+                                due = max(now + 2.0, last_sync + _US_MIN)
+                            if due and now >= due:
+                                due = 0.0
                                 self.dirty.clear()
                                 await self.sync()
-                                last_sync = now
+                                last_sync = time.time()
                             elif now - last_sync > _US_RESYNC:
                                 await self.sync()
                                 last_sync = now

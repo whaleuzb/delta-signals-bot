@@ -41,6 +41,7 @@ async def stream_test():
     cex.FAPI = "http://127.0.0.1:18777"; cex.BN_WS = "ws://127.0.0.1:18777/ws/"
     import httpx; cex._http = httpx.AsyncClient(trust_env=False)
     k = {"key": "K", "secret": "S"}
+    cex._US_MIN = 2.0                 # eski tez rejim (pastda 672 alohida tekshiriladi)
     s1 = await cex.bn_ustate(k)
     check("oqim: birinchi so'rovda holat tayyor", s1["ok"] and s1["pos"] and s1["pos"][0]["qty"] == 5683)
     check("oqim: PnL joriy mark narxidan qayta hisoblanadi", abs(s1["pos"][0]["upnl"] - (0.07 - 0.07182) * 5683) < 1e-6)
@@ -51,6 +52,16 @@ async def stream_test():
     await WSS[0].send_str(json.dumps({"e": "ACCOUNT_UPDATE"}))
     await asyncio.sleep(3.5)
     check("oqim: hodisa kelganda holat yangilanadi", (await cex.bn_ustate(k))["pos"] == [])
+    # 672: faol savdo — hodisalar ketma-ket kelsa, qayta o'qishlar orasida ≥ _US_MIN s (Binance IP limiti -1003)
+    cex._US_MIN = 6.0
+    n0 = CALLS.count("oo")
+    for _ in range(4):
+        await WSS[0].send_str(json.dumps({"e": "ORDER_TRADE_UPDATE"}))
+        await asyncio.sleep(1.5)
+    await asyncio.sleep(3)
+    nsync = CALLS.count("oo") - n0
+    check(f"oqim: ketma-ket hodisalarda qayta o'qish siyrak ({nsync} marta / 9 s, ≤2)", 1 <= nsync <= 2)
+    cex._US_MIN = 2.0
     await WSS[0].close(); await asyncio.sleep(0.5)
     check("oqim: uzilganda ok=False (soxta «yopildi» yo'q)", not (await cex.bn_ustate(k))["ok"])
     await asyncio.sleep(3)
