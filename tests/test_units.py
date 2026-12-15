@@ -410,6 +410,37 @@ async def xex_bg_route():
     check("669: boshqa turlar (order flow) — asosiy relay", c == [("https://main.x", "of")])
 
 
+async def cx_sync_auth():
+    """670: yaroqsiz kalit (-2015) — savdo tarixi traceback'siz INFO, 6 soat qayta urinilmaydi; kalit almashsa — darhol."""
+    import cex
+    n, warns = {"c": 0}, []
+
+    async def call(op, ex, k, extra=None):
+        n["c"] += 1
+        raise cex.ApiErr("auth", '{"code": -2015, "msg": "Invalid API-key, IP, or permissions for action"}')
+    async def sg(uid, ex): return {}
+    async def sp(uid, ex, st): pass
+    o = (webapp._cx_call, db.cex_sync_get, db.cex_sync_put, webapp._cex_keys, webapp.log.warning)
+    webapp._cx_call, db.cex_sync_get, db.cex_sync_put = call, sg, sp
+    webapp._cex_keys = lambda r: {"key": "k", "secret": "s"}
+    webapp.log.warning = lambda *a, **k: warns.append(a[0])
+    webapp._CX_AUTH.clear()
+    try:
+        row = {"user_id": 1, "exchange": "binance", "key_enc": "A"}
+        await webapp._cx_sync(1, "binance", row)
+        c1 = n["c"]
+        await webapp._cx_sync(1, "binance", row)
+        c2 = n["c"]
+        await webapp._cx_sync(1, "binance", dict(row, key_enc="B"))
+        c3 = n["c"]
+    finally:
+        webapp._cx_call, db.cex_sync_get, db.cex_sync_put, webapp._cex_keys, webapp.log.warning = o
+        webapp._CX_AUTH.clear()
+    check("670: yaroqsiz kalit — WARNING/traceback yo'q", not warns and c1 == 1)
+    check("670: yaroqsiz kalit 6 soat qayta so'ralmaydi", c2 == c1)
+    check("670: kalit almashtirilsa — darhol qayta uriniladi", c3 == c2 + 1)
+
+
 async def main():
     await candles_live_src()
     await stocks()
@@ -425,6 +456,7 @@ async def main():
     await bg_relay_route()
     await relay_role_bg()
     await xex_bg_route()
+    await cx_sync_auth()
 
 
 asyncio.run(main())

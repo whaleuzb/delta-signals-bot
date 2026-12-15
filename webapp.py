@@ -4993,10 +4993,18 @@ def _inc_rows(lst: list) -> list:
             for x in lst if x.get("t")]
 
 
+_CX_AUTH: dict = {}      # 670: (uid, birja) -> kalit yaroqsiz (auth/perm) aniqlangan vaqt
+
+
 async def _cx_sync(uid: int, ex: str, row) -> None:
     """Binance savdo tarixini bazaga: futures income (so'nggi ~85 kun oddiy API, undan eski —
     yil boshigacha asinxron CSV) va spot fill'lari (juftlik kursorlari bilan)."""
     if (uid, ex) in _CX_SYNC_RUN:
+        return
+    # 670: kalit yaroqsiz (masalan -2015: IP/ruxsat) — 6 soat qayta urinilmaydi; foydalanuvchi ilovada kalit xatosini ko'radi
+    # (birja sahifasi «✕ …» + IP ko'rsatmasi). Kalit almashtirilsa (`row["key_enc"]` o'zgaradi) — darhol qayta.
+    ka = _CX_AUTH.get((uid, ex))
+    if ka and ka[1] == str(row.get("key_enc") if hasattr(row, "get") else "") and time.time() - ka[0] < 6 * 3600:
         return
     _CX_SYNC_RUN.add((uid, ex))
     try:
@@ -5080,8 +5088,14 @@ async def _cx_sync(uid: int, ex: str, row) -> None:
             st["spot_err"] = _cx_msg(e.text) or e.code
         st["synced_at"] = int(time.time() * 1000)
         await db.cex_sync_put(uid, ex, st)
-    except Exception:
-        log.warning("Savdo tarixi sinxronlanmadi (%s uid=%s)", ex, uid, exc_info=True)
+        _CX_AUTH.pop((uid, ex), None)
+    except Exception as e:
+        if isinstance(e, cex_mod().ApiErr) and e.code in ("auth", "perm"):
+            # 670: foydalanuvchi kaliti muammosi — server xatosi emas (avval har soat traceback bilan WARNING)
+            _CX_AUTH[(uid, ex)] = (time.time(), str(row.get("key_enc") if hasattr(row, "get") else ""))
+            log.info("Savdo tarixi: %s kaliti yaroqsiz (uid=%s): %s — 6 soat qayta urinilmaydi", ex, uid, (e.text or e.code)[:120])
+        else:
+            log.warning("Savdo tarixi sinxronlanmadi (%s uid=%s)", ex, uid, exc_info=True)
     finally:
         _CX_SYNC_RUN.discard((uid, ex))
 
