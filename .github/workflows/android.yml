@@ -34,11 +34,12 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      - uses: android-actions/setup-android@v3
-
+      # runner'da Android SDK bor (ANDROID_HOME); setup-android amali yangi cmdline-tools bilan yiqiladi
       - name: SDK / NDK
         run: |
-          sdkmanager --install "platforms;android-34" "build-tools;34.0.0" "ndk;$NDK_VER" >/dev/null
+          SM=$(ls "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | sort -V | tail -1)
+          yes | "$SM" --licenses >/dev/null || true
+          "$SM" --install "platforms;android-34" "build-tools;34.0.0" "ndk;$NDK_VER" >/dev/null
           echo "NDK_HOME=$ANDROID_HOME/ndk/$NDK_VER" >> "$GITHUB_ENV"
 
       - uses: actions/setup-node@v4
