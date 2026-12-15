@@ -509,6 +509,23 @@ async def df_notlinked():
     check("670: kuzatuvga faqat Dip Funded hisoblari o'qilganda qo'shiladi", "if act == 'dfacc' and ok and (uid not in _DFW):" in code)
 
 
+async def news_live_filter():
+    """674: news_live_job «skipped» ogohlantirishi filtrlanadi, boshqa ishlarniki qoladi; aylanish alohida funksiyada."""
+    import ast, logging
+    src = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "bot.py"), encoding="utf-8").read()
+    tree = ast.parse(src)
+    cls = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == "_SkipNewsLive")
+    ns = {"logging": logging}
+    exec(compile(ast.Module([cls], []), "bot.py", "exec"), ns)
+    f = ns["_SkipNewsLive"]()
+    mk = lambda m: logging.LogRecord("apscheduler.scheduler", logging.WARNING, "", 0, m, None, None)
+    a = f.filter(mk('Execution of job "news_live_job (trigger: interval[0:00:04])" skipped: maximum number of running instances reached (1)'))
+    b = f.filter(mk('Execution of job "news_scan_job (trigger: interval[0:01:30])" skipped: maximum number of running instances reached (1)'))
+    code = ast.unparse(tree)
+    check("674: news_live_job «skipped» filtrlanadi, boshqa ishlar ogohlantirishi qoladi", not a and b
+          and "logging.getLogger('apscheduler.scheduler').addFilter(_SkipNewsLive())" in code)
+
+
 async def main():
     await candles_live_src()
     await stocks()
@@ -527,6 +544,7 @@ async def main():
     await cx_sync_auth()
     await upbit_backoff()
     await df_notlinked()
+    await news_live_filter()
 
 
 asyncio.run(main())

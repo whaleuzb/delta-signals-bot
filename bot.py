@@ -10812,6 +10812,18 @@ async def _paced_media_edit(bot_, chat_id, message_id: int, photo: io.BytesIO,
 # ishga tushsa ham, yangi konteyner shunchaki keyingi tikda xuddi shu
 # so'rovni bazadan qayta qiladi va DAVOM ETADI (hech narsa yo'qolmaydi).
 
+_NL = {"at": 0.0}   # 674: news_live_job sekin aylanishi haqida oxirgi log vaqti
+
+
+class _SkipNewsLive(logging.Filter):
+    """674: apscheduler «news_live_job … skipped: maximum number of running instances» — zararsiz (oldingi aylanish
+    tugamagan, navbatdagisi o'tkazib yuboriladi), lekin har 4 s da WARNING logni to'ldirardi. Boshqa ishlar ogohlantirishi qoladi."""
+
+    def filter(self, r: logging.LogRecord) -> bool:
+        m = r.getMessage()
+        return not ("news_live_job" in m and "maximum number of running instances" in m)
+
+
 async def news_live_job(ctx: ContextTypes.DEFAULT_TYPE) -> None:
     if not config.NEWS_CHANNEL_ID:
         return
@@ -10821,6 +10833,18 @@ async def news_live_job(ctx: ContextTypes.DEFAULT_TYPE) -> None:
     except Exception:
         log.exception("Jonli hodisalar ro'yxati olinmadi")
         return
+    t0 = time.monotonic()
+    try:
+        await _news_live_rows(ctx, rows, now)
+    finally:
+        el = time.monotonic() - t0
+        if el > 15 and time.monotonic() - _NL["at"] > 600:      # 674: haqiqiy yukni ko'rish uchun (10 daqiqada bir)
+            _NL["at"] = time.monotonic()
+            log.info("Jonli yangiliklar: %d ta post %.0f s da yangilandi (oraliq %d s)", len(rows), el,
+                     config.NEWS_REFRESH_SECONDS)
+
+
+async def _news_live_rows(ctx: ContextTypes.DEFAULT_TYPE, rows, now) -> None:
 
     for row in rows:
         deadline = row["event_at"] + timedelta(minutes=config.NEWS_LIVE_MINUTES)
@@ -13129,6 +13153,7 @@ def main() -> None:
     app.job_queue.run_repeating(binance_listing_job, interval=90, first=60)
     # Jonli yangilanish — bazadan qayta o'qib yangilaydi (Railway deploy
     # qilsa ham davom etadi, `news_live_job` yuqoridagi izohiga qarang).
+    logging.getLogger("apscheduler.scheduler").addFilter(_SkipNewsLive())     # 674
     app.job_queue.run_repeating(news_live_job, interval=config.NEWS_REFRESH_SECONDS, first=15)
     # Iqtisodiy taqvim: 15 daqiqalik eslatma oynasini o'tkazib yubormaslik
     # uchun 60 soniyada bir tekshiradi (digest kunda bir marta, eslatma
