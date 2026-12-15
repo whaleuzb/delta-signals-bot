@@ -230,6 +230,14 @@ const TG = () => { window.Telegram = {WebApp: {initData: 'user=%7B%22id%22%3A5%7
     check('Pro: Telegram ichida Stars ko\'rinadi', a.txt.indexOf('Telegram Stars') >= 0);
     check(`Pro: brauzer/ilovada Stars yo'q, USDT tanlangan (${c.m})`, c.txt.indexOf('Telegram Stars') < 0 && c.txt.indexOf('USDT') >= 0 && c.m == 'usdt:TRC20');
   }
+  // 676: Android ilovasi (__TC_MOBILE) — keng ekranda ham tablar qobig'i (/desk) emas, mobil ko'rinish
+  {
+    const ctx = await b.newContext({viewport: {width: 1200, height: 900}}); const p = await ctx.newPage(); const R = [];
+    await route(ctx, R); await p.goto('http://x.test/app?desk=1&m=1'); await p.waitForTimeout(800);
+    const r = await p.evaluate(() => { var a = []; window.__TC_DESKTOP = 1; a.push(deskHome()); window.__TC_MOBILE = 1; a.push(deskHome()); return a });
+    await ctx.close();
+    check(`Android ilova: mobil ko'rinish, kompyuter ilovasi — /desk (${r.join(', ')})`, r[0] == '/desk' && r[1] == '/app?desk=1&m=1');
+  }
   await b.close();
   console.log('brauzer:', FAIL ? 'XATO ' + FAIL : 'OK');
   process.exit(FAIL ? 1 : 0);

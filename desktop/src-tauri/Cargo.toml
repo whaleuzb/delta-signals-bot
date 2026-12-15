@@ -1,8 +1,13 @@
 [package]
 name = "trade-controller"
-version = "0.1.3"
+version = "0.1.4"
 description = "Trade Controller — kompyuter ilovasi"
 edition = "2021"
+
+# 676: Android uchun kutubxona ham kerak (mobil kirish nuqtasi)
+[lib]
+name = "trade_controller_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
@@ -10,6 +15,9 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 tauri = { version = "2", features = [] }
 tauri-plugin-opener = "2"
+
+# bitta nusxa — faqat kompyuterda
+[target.'cfg(any(target_os = "macos", windows, target_os = "linux"))'.dependencies]
 tauri-plugin-single-instance = "2"
 
 [profile.release]
