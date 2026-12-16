@@ -784,6 +784,58 @@ async def legal_pages():
           and 'href="/privacy?lang=__LANG__"' in land and 'href="/terms?lang=__LANG__"' in land)
 
 
+async def support_flow():
+    """689: murojaat — /support so'raydi, keyingi xabar adminlarga (sarlavha + nusxa), admin reply — foydalanuvchiga; /cancel 12 ga tegmaydi."""
+    import ast, html as _html, re as _re, types
+    src = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "bot.py"), encoding="utf-8").read()
+    tree = ast.parse(src)
+    want = {"_sup_uid", "sup_ask", "sup_capture"}
+    nodes = [n for n in tree.body if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.name in want]
+    class Stop(Exception):
+        pass
+    sent = []
+    class Bot:
+        mid = 100
+        async def send_message(self, chat, text, parse_mode=None):
+            Bot.mid += 1; sent.append(("msg", chat, text)); return types.SimpleNamespace(message_id=Bot.mid)
+        async def copy_message(self, chat, from_chat, mid, reply_to_message_id=None):
+            Bot.mid += 1; sent.append(("copy", chat, from_chat, mid)); return types.SimpleNamespace(message_id=Bot.mid)
+    async def ul(uid): return "uz"
+    import i18n
+    ns = {"time": time, "re": _re, "html": _html, "i18n": i18n, "user_lang": ul, "ApplicationHandlerStop": Stop,
+          "ParseMode": types.SimpleNamespace(HTML="HTML"), "config": types.SimpleNamespace(ADMIN_IDS=[900]),
+          "log": types.SimpleNamespace(warning=lambda *a, **k: None), "_SUP_MAP": {}, "SUP_WAIT": 900,
+          "Update": object, "ContextTypes": types.SimpleNamespace(DEFAULT_TYPE=object)}
+    exec(compile(ast.Module(nodes, []), "bot.py", "exec"), ns)
+    replies = []
+    def mk(uid, text=None, reply_to=None, chat=None, mid=1):
+        m = types.SimpleNamespace(text=text, caption=None, chat_id=chat or uid, message_id=mid, reply_to_message=reply_to)
+        async def rt(x, **k): replies.append((uid, x))
+        m.reply_text = rt
+        u = types.SimpleNamespace(id=uid, full_name="Ali Vali", username="ali")
+        return types.SimpleNamespace(effective_message=m, effective_user=u)
+    ctx = types.SimpleNamespace(user_data={}, bot=Bot())
+    async def run(upd, c=ctx):
+        try:
+            await ns["sup_capture"](upd, c); return "pass"
+        except Stop:
+            return "stop"
+    r1 = await run(mk(5, "/support"))
+    r2 = await run(mk(5, "Kirisholmayapman", mid=7))
+    hdr = [x for x in sent if x[0] == "msg" and x[1] == 900]
+    cp = [x for x in sent if x[0] == "copy" and x[1] == 900]
+    head_mid = next(k[1] for k, v in ns["_SUP_MAP"].items() if v == 5)
+    admin_ctx = types.SimpleNamespace(user_data={}, bot=ctx.bot)
+    r3 = await run(mk(900, "Qayta kiring", reply_to=types.SimpleNamespace(chat_id=900, message_id=head_mid, text="", caption=None), mid=50), admin_ctx)
+    to_user = [x for x in sent if x[1] == 5]
+    ctx2 = types.SimpleNamespace(user_data={"sup": time.time()}, bot=ctx.bot)
+    r4 = await run(mk(6, "/cancel 12"), ctx2)
+    r5 = await run(mk(6, "salom"), ctx2)
+    check("689: murojaat — so'rov, adminga sarlavha+nusxa, admin reply foydalanuvchiga, «/cancel 12» signalga qoladi",
+          (r1, r2, r3, r4, r5) == ("stop", "stop", "stop", "pass", "pass") and hdr and "#u5" in hdr[0][2] and cp and cp[0][3] == 7
+          and any(x[0] == "copy" and x[3] == 50 for x in to_user) and "sup" not in ctx2.user_data)
+
+
 async def main():
     await candles_live_src()
     await stocks()
@@ -810,6 +862,7 @@ async def main():
     await passkey_api()
     await google_testing()
     await legal_pages()
+    await support_flow()
 
 
 asyncio.run(main())

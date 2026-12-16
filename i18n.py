@@ -1241,6 +1241,20 @@ STRINGS: dict[str, dict[str, str]] = {
         "uz": "🖼 Rasmli yo'riqnoma", "ru": "🖼 Инструкция в картинках",
         "en": "🖼 Illustrated guide",
     },
+    # 689: murojaat (qo'llab-quvvatlash) — foydalanuvchi yozadi, admin reply bilan javob beradi
+    "sup.btn": {"uz": "✉️ Murojaat", "ru": "✉️ Написать в поддержку", "en": "✉️ Contact support"},
+    "sup.ask": {
+        "uz": "✉️ Murojaatingizni bitta xabarda yozing (matn, rasm yoki fayl). Javob shu yerga keladi.\nBekor qilish: /cancel",
+        "ru": "✉️ Напишите обращение одним сообщением (текст, фото или файл). Ответ придёт сюда.\nОтмена: /cancel",
+        "en": "✉️ Write your request in one message (text, photo or file). The reply will come here.\nCancel: /cancel",
+    },
+    "sup.ok": {
+        "uz": "✅ Murojaatingiz qabul qilindi — javob shu yerga keladi.",
+        "ru": "✅ Обращение принято — ответ придёт сюда.",
+        "en": "✅ Your request has been received — the reply will come here.",
+    },
+    "sup.reply": {"uz": "💬 Qo'llab-quvvatlash javobi:", "ru": "💬 Ответ поддержки:", "en": "💬 Support reply:"},
+    "sup.cancel": {"uz": "Murojaat bekor qilindi.", "ru": "Обращение отменено.", "en": "Request cancelled."},
     "help.btn_guide": {
         "uz": "📘 To'liq qo'llanma (maqola)", "ru": "📘 Полное руководство (статья)",
         "en": "📘 Full guide (article)",
@@ -4190,6 +4204,7 @@ BOT_COMMANDS: list[tuple[str, dict[str, str]]] = [
     ("yordam", {"uz": "Yo'riqnoma: guruh ulash, signal kiritish",
                 "ru": "Инструкция: подключение группы, ввод сигнала",
                 "en": "Guide: connecting a group, entering signals"}),
+    ("support", {"uz": "Murojaat — qo'llab-quvvatlashga yozish", "ru": "Написать в поддержку", "en": "Contact support"}),
     ("month", {"uz": "Oylik natijalar", "ru": "Результаты за месяц", "en": "Monthly results"}),
     ("year", {"uz": "Yillik natijalar", "ru": "Результаты за год", "en": "Yearly results"}),
     ("depozit", {"uz": "Depozitni ko'rish/belgilash", "ru": "Посмотреть/задать депозит",

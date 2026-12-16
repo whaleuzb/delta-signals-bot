@@ -2991,8 +2991,93 @@ def help_menu_kb(lang: str | None = None) -> InlineKeyboardMarkup:
     if config.guide_url(lang):
         rows.append([InlineKeyboardButton(i18n.t("help.btn_guide", lang),
                                            url=config.guide_url(lang))])
+    rows.append([InlineKeyboardButton(i18n.t("sup.btn", lang), callback_data="sup:ask")])   # 689
     rows.append(back_row(lang))
     return InlineKeyboardMarkup(rows)
+
+
+# ===== 689: murojaat (qo'llab-quvvatlash) =====
+# Foydalanuvchi: /support, /start support (saytdan, maxfiylik sahifasidagi havola) yoki /help → «Murojaat» — bot keyingi
+# shaxsiy xabarni (matn/rasm/fayl, 15 daqiqa ichida) barcha adminlarga yuboradi: sarlavha (ism, @username, ID) + xabar nusxasi.
+# Admin shu xabarlardan biriga reply qilsa — javob foydalanuvchiga ketadi. Handler majburiy obuna tekshiruvidan (gate) oldin
+# ishlaydi (obuna bo'lmagan ham yoza oladi); murojaat/javob bo'lmagan xabarlarga tegmaydi.
+SUP_WAIT = 900
+_SUP_MAP: dict = {}       # adminga yuborilgan xabar (chat_id, message_id) -> foydalanuvchi ID
+
+
+def _sup_uid(msg) -> int | None:
+    r = msg.reply_to_message if msg else None
+    if not r:
+        return None
+    uid = _SUP_MAP.get((r.chat_id, r.message_id))
+    if uid:
+        return uid
+    m = re.search(r"#u(\d{4,20})", (r.text or r.caption or ""))
+    return int(m.group(1)) if m else None
+
+
+async def sup_ask(update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
+    ctx.user_data["sup"] = time.time()
+    lang = await user_lang(update.effective_user.id)
+    await ctx.bot.send_message(update.effective_user.id, i18n.t("sup.ask", lang))
+
+
+async def on_sup_btn(update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
+    await update.callback_query.answer()
+    await sup_ask(update, ctx)
+
+
+async def sup_capture(update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
+    msg, u = update.effective_message, update.effective_user
+    if not msg or not u:
+        return
+    txt = (msg.text or "").strip()
+    cmd = txt.split()[0].split("@")[0].lower() if txt.startswith("/") else ""
+    if cmd == "/support" or (cmd == "/start" and txt.split()[1:2] == ["support"]):
+        await sup_ask(update, ctx)
+        raise ApplicationHandlerStop
+    if u.id in config.ADMIN_IDS and msg.reply_to_message and not cmd:
+        uid = _sup_uid(msg)
+        if uid:
+            lang = await user_lang(uid)
+            try:
+                await ctx.bot.send_message(uid, i18n.t("sup.reply", lang))
+                await ctx.bot.copy_message(uid, msg.chat_id, msg.message_id)
+                await msg.reply_text("✅ Yuborildi")
+            except Exception as e:
+                await msg.reply_text(f"❌ Yuborilmadi: {type(e).__name__}")
+            raise ApplicationHandlerStop
+    t0 = ctx.user_data.get("sup")
+    if not t0:
+        return
+    if cmd:
+        ctx.user_data.pop("sup", None)
+        if cmd == "/cancel" and len(txt.split()) == 1:          # «/cancel 12» — signalni bekor qilish, unga tegmaymiz
+            lang = await user_lang(u.id)
+            await msg.reply_text(i18n.t("sup.cancel", lang))
+            raise ApplicationHandlerStop
+        return
+    ctx.user_data.pop("sup", None)
+    if time.time() - t0 > SUP_WAIT:
+        return
+    head = (f"📩 <b>Murojaat</b>\n👤 {html.escape(u.full_name or '')}"
+            + (f" @{html.escape(u.username)}" if u.username else "") + f"\n#u{u.id}\n<i>Javob berish: shu xabarga reply qiling</i>")
+    sent = 0
+    for aid in config.ADMIN_IDS:
+        try:
+            h = await ctx.bot.send_message(aid, head, parse_mode=ParseMode.HTML)
+            c = await ctx.bot.copy_message(aid, msg.chat_id, msg.message_id, reply_to_message_id=h.message_id)
+            _SUP_MAP[(aid, h.message_id)] = u.id
+            _SUP_MAP[(aid, c.message_id)] = u.id
+            sent += 1
+        except Exception:
+            log.warning("Murojaat adminga yuborilmadi (%s)", aid, exc_info=True)
+    if len(_SUP_MAP) > 5000:
+        for k in list(_SUP_MAP)[:2500]:
+            _SUP_MAP.pop(k, None)
+    lang = await user_lang(u.id)
+    await msg.reply_text(i18n.t("sup.ok", lang) if sent else "⚠️ Hozir yuborib bo'lmadi — keyinroq urinib ko'ring.")
+    raise ApplicationHandlerStop
 
 
 async def cmd_help(update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
@@ -12947,6 +13032,9 @@ def main() -> None:
     app.add_handler(MessageHandler(filters.ChatType.PRIVATE & ~filters.COMMAND,
                                    bc_capture), group=-2)
     app.add_handler(PreCheckoutQueryHandler(on_pro_precheckout), group=-3)   # 532: Pro to'lovi (Stars)
+    # 689: murojaat — majburiy obuna tekshiruvidan oldin (o'z guruhi; to'lov xabarlariga tegmaydi)
+    app.add_handler(MessageHandler(filters.ChatType.PRIVATE & ~filters.SUCCESSFUL_PAYMENT, sup_capture), group=-4)
+    app.add_handler(CallbackQueryHandler(on_sup_btn, pattern=r"^sup:ask$"), group=-4)
     app.add_handler(MessageHandler(filters.SUCCESSFUL_PAYMENT, on_pro_paid), group=-3)
     app.add_handler(TypeHandler(Update, on_widget_update), group=-2)     # 363: widjet so'rovlari
     app.add_handler(TypeHandler(Update, gate), group=-1)

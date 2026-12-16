@@ -87,7 +87,7 @@ def render(kind: str, lang: str, bot: str = "") -> str:
     email = os.getenv("CONTACT_EMAIL", "").strip()
     cont = []
     if bot:
-        cont.append(f'{e(ui[2])}: <a href="https://t.me/{e(bot)}">@{e(bot)}</a>')
+        cont.append(f'{e(ui[2])}: <a href="https://t.me/{e(bot)}?start=support">@{e(bot)}</a> — /support')   # 689
     if email:
         cont.append(f'Email: <a href="mailto:{e(email)}">{e(email)}</a>')
     langs = " · ".join(f'<a href="/{kind}?lang={k}"{" class=on" if k == lang else ""}>{k.upper()}</a>' for k in ("uz", "ru", "en"))
