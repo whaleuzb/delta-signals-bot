@@ -836,6 +836,39 @@ async def support_flow():
           and any(x[0] == "copy" and x[3] == 50 for x in to_user) and "sup" not in ctx2.user_data)
 
 
+async def android_download():
+    """690: saytda va /desktop'da Android APK (android-v* reliz) — Android telefonda birinchi; reliz bo'lmasa — «off»."""
+    apk = {"name": "TradeController-0.1.4.apk", "size": 8608510, "browser_download_url": "https://x/TradeController-0.1.4.apk"}
+    async def fake_rel():
+        webapp._DESK_C["and"] = {"tag_name": "android-v0.1.4", "assets": [apk]}
+        return {"tag_name": "desktop-v0.1.4", "assets": [{"name": "a_x64-setup.exe", "size": 1, "browser_download_url": "https://x/a.exe"}]}
+    o = (webapp._desk_release, dict(webapp._DESK_C))
+    webapp._desk_release = fake_rel
+    webapp._LAND_C.clear()
+    class R:
+        def __init__(self, ua): self.headers = {"User-Agent": ua, "Accept-Encoding": ""}
+        query = {}
+        path = "/site"
+        host = "tradecontroller.app"
+        app = {"bot_username": "b"}
+    try:
+        land = await webapp.landing_page(R("x"))
+        dsk = await webapp.desktop_page(R("Mozilla/5.0 (Linux; Android 14)"))
+    finally:
+        webapp._desk_release = o[0]
+        webapp._DESK_C.clear(); webapp._DESK_C.update(o[1])
+        webapp._LAND_C.clear()
+    import gzip
+    body = land.body if isinstance(land.body, bytes) else b""
+    if land.headers.get("Content-Encoding") == "gzip":
+        body = gzip.decompress(body)
+    lt = body.decode("utf-8", "ignore") or land.text
+    dt = dsk.text
+    check("690: Android APK — saytda havola va data-and, /desktop'da Android telefonda birinchi",
+          'href="https://x/TradeController-0.1.4.apk"' in lt and 'data-and="https://x/TradeController-0.1.4.apk"' in lt
+          and "__AND" not in lt and dt.find("Android (APK)") < dt.find("Windows 10 / 11") and "8.2 MB" in dt)
+
+
 async def main():
     await candles_live_src()
     await stocks()
@@ -863,6 +896,7 @@ async def main():
     await google_testing()
     await legal_pages()
     await support_flow()
+    await android_download()
 
 
 asyncio.run(main())

@@ -4462,8 +4462,12 @@ async def _desk_release():
             async with s.get(f"https://api.github.com/repos/{_DESK_REPO}/releases?per_page=20",
                              headers={"Accept": "application/vnd.github+json", "User-Agent": "trade-controller"}) as r:
                 if r.status == 200:
-                    rel = next((x for x in await r.json() if str(x.get("tag_name", "")).startswith("desktop-v")
+                    js = await r.json()
+                    rel = next((x for x in js if str(x.get("tag_name", "")).startswith("desktop-v")
                                 and not x.get("draft")), None) or {}
+                    # 690: Android APK (android-v*) — o'sha ro'yxatdan, alohida so'rovsiz
+                    _DESK_C["and"] = next((x for x in js if str(x.get("tag_name", "")).startswith("android-v")
+                                           and not x.get("draft")), None) or {}
     except Exception:
         log.warning("Desktop reliz ro'yxati olinmadi", exc_info=True)
     _DESK_C.update(at=time.time(), rel=rel if rel is not None else {})
@@ -4540,6 +4544,7 @@ async def landing_page(request):
         rel = await _desk_release() or {}
         A = rel.get("assets") or []
         win, mac = _desk_pick(A, "-setup.exe", ".exe"), _desk_pick(A, "universal.dmg", ".dmg")
+        apk = _desk_pick((_DESK_C.get("and") or {}).get("assets") or [], ".apk")     # 690
         sz = lambda a: f"{_h.escape(a['name'])} · {a.get('size', 0) / 1048576:.1f} MB" if a else "tayyorlanmoqda…"
         bot = request.app.get("bot_username") or ""
         with open(p, "r", encoding="utf-8") as fh:
@@ -4548,6 +4553,7 @@ async def landing_page(request):
         rep = {"__TG__": f"https://t.me/{bot}" if bot else "#", "__VER__": _h.escape(str(rel.get("tag_name", "")).replace("desktop-v", "v")),
                "__WIN__": _h.escape(win["browser_download_url"]) if win else "#", "__WINC__": "" if win else "off", "__WINS__": sz(win),
                "__MAC__": _h.escape(mac["browser_download_url"]) if mac else "#", "__MACC__": "" if mac else "off", "__MACS__": sz(mac),
+               "__AND__": _h.escape(apk["browser_download_url"]) if apk else "#", "__ANDC__": "" if apk else "off", "__ANDS__": sz(apk),
                "__CXL__": (PAGE[i:j] + "var CXN=0;") if 0 <= i < j else "",
                "__NEX__": str(len(re.findall(r"\[\s*'([a-z0-9]+)'", PAGE[i:PAGE.find("];", i)])) if i >= 0 else 9),
                "__LANG__": lang, "__TITLE__": _h.escape(_SEO[lang][0]), "__DESC__": _h.escape(_SEO[lang][1]),
@@ -4608,9 +4614,10 @@ async def desktop_page(request):
     rel = await _desk_release() or {}
     A = rel.get("assets") or []
     ua = request.headers.get("User-Agent", "")
-    me = "mac" if "Mac OS" in ua or "Macintosh" in ua else "win"      # 481: faqat Windows va macOS
+    me = "and" if "Android" in ua else "mac" if "Mac OS" in ua or "Macintosh" in ua else "win"      # 481; 690: Android
     rows = [("win", "Windows 10 / 11", _desk_pick(A, "-setup.exe", ".exe", ".msi")),
-            ("mac", "macOS (Intel + Apple Silicon)", _desk_pick(A, "universal.dmg", ".dmg"))]
+            ("mac", "macOS (Intel + Apple Silicon)", _desk_pick(A, "universal.dmg", ".dmg")),
+            ("and", "Android (APK)", _desk_pick((_DESK_C.get("and") or {}).get("assets") or [], ".apk"))]
     rows.sort(key=lambda r: r[0] != me)
     ver = _h.escape(str(rel.get("tag_name", "")).replace("desktop-v", "v"))
     btn = "".join(
@@ -4629,6 +4636,7 @@ body{{margin:0;min-height:100vh;display:grid;place-items:center;background:radia
 <div class="n"><p><b>Kirish:</b> ilovani oching → «Telegram orqali kirish» → Telegram'da botda «Start» bosing. Ilova o'zi ochiladi.</p>
 <p><b>Windows:</b> «Windows protected your PC» chiqsa — «More info» → «Run anyway» (ilova hali raqamli imzolanmagan).</p>
 <p><b>macOS:</b> birinchi marta Finder'da ilovani o'ng tugma → «Open» bilan oching. «Damaged» desa, Terminal'da:<br><code>xattr -cr "/Applications/Trade Controller.app"</code></p>
+<p><b>Android:</b> APK'ni oching → «noma'lum manbalardan o'rnatish»ga ruxsat bering → Install. Play Protect ogohlantirsa — «Baribir o'rnatish».</p>
 <p><b>Yangilanishlar</b> — interfeys serverdan yuklanadi, shuning uchun yangi funksiyalar qayta o'rnatmasdan keladi.</p></div></div></body></html>"""
     return web.Response(text=page, content_type="text/html", headers={"Cache-Control": "no-cache"})
 
