@@ -740,6 +740,26 @@ async def passkey_api():
           and r2.get("ok") and calls.get("used") == 7 and r3.get("err") == "chal")
 
 
+async def google_testing():
+    """687: GOOGLE_TESTING=1 — Google havolasi faqat gt belgili so'rovga; o'chiq bo'lsa hammaga; Client ID yo'q — hech kimga."""
+    o = (os.environ.get("GOOGLE_CLIENT_ID"), os.environ.get("GOOGLE_TESTING"))
+    try:
+        os.environ["GOOGLE_CLIENT_ID"] = "cid"
+        os.environ["GOOGLE_TESTING"] = "1"
+        a, b = webapp._gon({}), webapp._gon({"gt": 1})
+        os.environ["GOOGLE_TESTING"] = ""
+        c = webapp._gon({})
+        os.environ["GOOGLE_CLIENT_ID"] = ""
+        d = webapp._gon({"gt": 1})
+    finally:
+        for k, v in zip(("GOOGLE_CLIENT_ID", "GOOGLE_TESTING"), o):
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+    check("687: Google sinov rejimi — faqat ?gt=1 qurilmada; o'chiq — hammaga; ID yo'q — hech kimga", (a, b, c, d) == (False, True, True, False))
+
+
 async def main():
     await candles_live_src()
     await stocks()
@@ -764,6 +784,7 @@ async def main():
     await live_current_candle()
     await google_auth()
     await passkey_api()
+    await google_testing()
 
 
 asyncio.run(main())

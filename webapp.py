@@ -2673,6 +2673,12 @@ def _gcid() -> str:
     return os.getenv("GOOGLE_CLIENT_ID", "").strip()
 
 
+def _gon(body) -> bool:
+    """687: Google tugmasi ko'rinadimi. GOOGLE_TESTING=1 (Google ilovasi «Testing» — faqat test foydalanuvchilar kira oladi)
+    bo'lsa faqat ?gt=1 bilan belgilangan qurilmada; aks holda boshqalar Google'ning «Access blocked» xatosini ko'rardi."""
+    return bool(_gcid()) and (os.getenv("GOOGLE_TESTING", "") != "1" or bool(body.get("gt")))
+
+
 def _hm(msg: str) -> str:
     import hashlib as _hl
     import hmac as _hmac
@@ -2933,7 +2939,7 @@ async def api_desk(request):
         import hashlib as _hl
         code = f"{int(_hl.sha256(tok.encode()).hexdigest()[:8], 16) % 10000:04d}"     # 482: botdagi kod bilan bir xil
         out = {"tok": tok, "code": code, "url": f"https://t.me/{bot}?start=desk_{tok}"}
-        if _gcid():
+        if _gon(body):
             out["g"] = _gurl(request, "t." + tok)        # 683: Google orqali kirish — o'sha tok bilan (poll bir xil)
         return web.json_response(out, headers=NO_CACHE)
     if op == "poll":
@@ -3033,7 +3039,7 @@ async def api_desk(request):
         if op == "auths":
             g = [r["email"] or "Google" for r in await db.auth_of(uid) if r["provider"] == "google"]
             return web.json_response({"ext": ext, "tg": (not ext) or uid in _w.EXT2TG, "google": g[0] if g else None,
-                                      "gon": bool(_gcid()), "pk": len(await db.pk_of(uid))}, headers=NO_CACHE)
+                                      "gon": _gon(body), "pk": len(await db.pk_of(uid))}, headers=NO_CACHE)
         if op == "glink":
             if not _gcid():
                 raise web.HTTPServiceUnavailable()

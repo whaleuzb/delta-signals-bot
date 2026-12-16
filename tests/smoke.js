@@ -171,6 +171,8 @@ const TG = () => { window.Telegram = {WebApp: {initData: 'user=%7B%22id%22%3A5%7
     const vis = await p.evaluate(() => { var g = document.getElementById('dskg'); return !!g && !g.hidden && /Google/.test(g.textContent) });
     await p.click('#dskg'); await p.waitForTimeout(5000);
     let stored = null; try { stored = await p.evaluate(() => localStorage.getItem('tc_dsk')) } catch (e) {}
+    const gt = await p.evaluate(() => { history.replaceState(null, '', '/app?desk=1&gt=1'); var a = gtOn(); history.replaceState(null, '', '/app?desk=1'); var b = gtOn(); history.replaceState(null, '', '/app?desk=1&gt=0'); var c = gtOn(); return [a, b, c].join('') });
+    check(`Google sinov belgisi: ?gt=1 eslab qolinadi, ?gt=0 o'chiradi (${gt})`, gt == '110');
     check(`Google kirish: tugma ko'rinadi, Google ochiladi, kirish tugaydi (${vis}, ${(opened || '-').slice(0, 30)}, ${polls})`, vis && (opened || '').indexOf('accounts.google.com') >= 0 && polls >= 2 && !!stored && errs.length == 0);
     await ctx.close();
   }
