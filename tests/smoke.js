@@ -210,6 +210,22 @@ const TG = () => { window.Telegram = {WebApp: {initData: 'user=%7B%22id%22%3A5%7
     check(`passkey: kirish oynasida, ro'yxat + kirish brauzerda, server tekshiruvi (${has}, ${out})`, has && /^PK OK/.test(out) && errs.length == 0);
     await ctx.close();
   }
+  // 685: ekranga o'rnatilgan ilova (iPhone) — Telegram'ga o'tilganda sahifa qayta yuklanadi; qaytganda kirish o'zi tugashi kerak
+  {
+    const ctx = await b.newContext({...devices['iPhone 13']}); const p = await ctx.newPage(); const errs = [], R = []; let ok = false, polls = 0;
+    p.on('pageerror', e => errs.push(e.message)); await route(ctx, R);
+    await ctx.route('**/api/app/desk', r => { const d = JSON.parse(r.request().postData() || '{}'); const J = o => r.fulfill({body: JSON.stringify(o), contentType: 'application/json'});
+      if (d.op == 'start') return J({tok: 'R'.repeat(24), code: '4321', url: 'https://t.me/x_bot?start=desk_' + 'R'.repeat(24)});
+      if (d.op == 'poll') { polls++; return J(ok && d.tok == 'R'.repeat(24) ? {ok: true, sid: 'desk.5.1.x', user: {id: 5}} : {ok: false}) }
+      return J({}) });
+    ctx.on('page', np => np.close().catch(() => {}));
+    await p.goto('http://x.test/app?desk=1'); await p.waitForTimeout(1500);
+    await p.click('#dskb'); await p.waitForTimeout(800);
+    ok = true; await p.reload(); await p.waitForTimeout(3500);   // tasdiqlandi, ilova qayta yuklandi
+    let stored = null; try { stored = await p.evaluate(() => localStorage.getItem('tc_dsk')) } catch (e) {}
+    check(`o'rnatilgan ilova: qayta yuklangandan keyin kirish o'zi tugaydi (${polls}, ${!!stored})`, !!stored && errs.length == 0);
+    await ctx.close();
+  }
   // 655: kompyuter yon ro'yxati / tab — ?sym=USDTD@ix (solo) → indeks (LW.g kutilmaydi)
   {
     const ctx = await b.newContext({viewport: {width: 1440, height: 900}}); const p = await ctx.newPage(); const errs = [], R = [];
