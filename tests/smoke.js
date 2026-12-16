@@ -74,6 +74,10 @@ const TG = () => { window.Telegram = {WebApp: {initData: 'user=%7B%22id%22%3A5%7
     const bx = await p.evaluate(() => { var R = LW.rt, i = R.length - 6, s = drSec(), t = R[i] + s * 0.95;
       var xb = typeof drBarX == 'function' ? drBarX(t) : null; return [xb, drX(R[i]), drX(R[i + 1])] });
     check(`pufakcha: o'z shami ustida (${bx.map(v => v == null ? '-' : Math.round(v)).join(', ')})`, bx[0] != null && Math.abs(bx[0] - bx[1]) < 0.5 && Math.abs(bx[0] - bx[2]) > 1);
+    // 681: TF almashganda (shamlar hali yuklanmagan) eski TF pufakcha/footprint/delta ma'lumoti darhol tozalanadi
+    const tfc = await p.evaluate(() => { var g = S.page; bubNeed({}); fpNeed(); dcNeed(); LW.bbD = {b: [[1, 1, 1, .5]]}; LW.fpD = {c: []}; LW.dbD = {c: []};
+      var o = g.tf, oc = g.c, n = o == '4h' ? '1h' : '4h'; g.tf = n; g.c = null; bubNeed({}); fpNeed(); dcNeed(); var r = [LW.bbD, LW.fpD, LW.dbD].map(v => v === null); g.tf = o; g.c = oc; return r });
+    check(`TF almashganda eski pufakcha/footprint/delta qolmaydi (${tfc.join(',')})`, tfc.every(Boolean));
     check(`pozitsiya yorlig'i: P&L jonli narxdan (${pl.join(' → ')})`, pl[0] != pl[1] && /-?9\.9|−9\.9|9\.9/.test(pl[0]) && /7\.50/.test(pl[1]));
     await p.evaluate(() => { window.cexAcc = () => ({pos: [{sym: 'CCUSDT', side: 'long', qty: 5683, entry: 0.07182, mark: 0.08, lev: 20}]}) });
     check('pozitsiya chiziqlari: narx 12% farq — chizilmaydi', !(await p.evaluate(() => !!chCxL(S.page))));

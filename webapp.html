@@ -2402,7 +2402,8 @@ function ofSrcNa(d,pf){if(!d||d.err!='na')return false;LW[pf+'D']=null;LW.dv=(LW
 function ofOn(t){if(t=='fp')return ctS().t=='fp'?{p:{up:'#22c55e',dn:'#ef4444'}}:null;   /* 501: footprint — grafik turi (ctS) */
  return indList().filter(function(z){return z.on&&z.t==t})[0]||null}
 function ofKey(){var g=LW.g;if(!g)return null;var k=alKey(g);return k?k.s+'|'+g.tf:null}
-function fpNeed(){var g=LW.g,k=alKey(g||{});if(!g||!k||ofNa(k,1,'fp'))return;if(!g.c||!g.c.length)return;var key=k.s+'|'+g.tf+'|'+(g.src||'');if(LW.fpK===key&&LW.fpT&&Date.now()-LW.fpT<30000)return;if(LW.fpK!==key)LW.fpD=null;LW.fpK=key;LW.fpT=Date.now();
+function fpNeed(){var g=LW.g,k=alKey(g||{}),key=g&&k?k.s+'|'+g.tf+'|'+(g.src||''):'';if(LW.fpK!==key){LW.fpD=null;LW.fpK=key;LW.fpT=0}   /* 681: TF/juftlik almashsa eski ma'lumot darhol tozalanadi (shamlar hali yuklanmagan bo'lsa ham) */
+ if(!key||ofNa(k,1,'fp'))return;if(!g.c||!g.c.length)return;if(LW.fpT&&Date.now()-LW.fpT<30000)return;LW.fpT=Date.now();
  api('footprint',{sym:k.s,tf:g.tf,n:dw()?90:50,ix:k.m=='ix'?1:0,src:g.src||''}).then(function(d){if(LW.fpK!==key)return;if(ofSrcNa(d,'fp'))return;LW.fpD=d;LW.dv=(LW.dv||0)+1;drDraw()}).catch(function(){LW.fpT=Date.now()-20000})}
 function hmNeed(){var g=LW.g,k=alKey(g||{});if(!g||!k||ofNa(k,0,'hm'))return;var key=k.s+'|'+g.tf;if(LW.hmK===key&&LW.hmT&&Date.now()-LW.hmT<45000)return;if(LW.hmK!==key)LW.hmD=null;LW.hmK=key;LW.hmT=Date.now();
  api('heatmap',{sym:k.s,tf:g.tf,sp:1}).then(function(d){if(LW.hmK!==key)return;LW.hmD=d;LW.dv=(LW.dv||0)+1;drDraw()}).catch(function(){LW.hmT=Date.now()-35000})}
@@ -2443,7 +2444,8 @@ function tpoPaint(x,P,p){var D=LW.tpD,se=LW.se;if(!D||!se)return;var L=gxL();if(
   x.textBaseline='alphabetic';x.textAlign='left'})}
 function tpoNice(v){if(!(v>0))return 1;var e=Math.pow(10,Math.floor(Math.log10(v))),m=[1,2,2.5,5,10];for(var i=0;i<m.length;i++)if(v<=m[i]*e)return m[i]*e;return 10*e}
 /* ===== 502: Bubbles — katta hajmli daqiqalar (kichik TF shamlari) doira bo'lib: o'lcham ∝ √hajm, rang — xarid/sotuv ustunligi ===== */
-function bubNeed(p){var g=LW.g,k=alKey(g||{});if(!g||!k||ofNa(k,1,'bb'))return;if(!g.c||!g.c.length)return;var thr=Math.max(1.5,+p.thr||3),key=k.s+'|'+g.tf+'|'+thr+'|'+(g.src||'');if(LW.bbK===key&&LW.bbT&&Date.now()-LW.bbT<30000)return;if(LW.bbK!==key)LW.bbD=null;LW.bbK=key;LW.bbT=Date.now();
+function bubNeed(p){var g=LW.g,k=alKey(g||{}),thr=Math.max(1.5,+p.thr||3),key=g&&k?k.s+'|'+g.tf+'|'+thr+'|'+(g.src||''):'';if(LW.bbK!==key){LW.bbD=null;LW.bbK=key;LW.bbT=0}   /* 681: avval shamlar yo'q paytda (TF almashganda g.c=null) chiqib ketardi — eski TF pufakchalari qolardi */
+ if(!key||ofNa(k,1,'bb'))return;if(!g.c||!g.c.length)return;if(LW.bbT&&Date.now()-LW.bbT<30000)return;LW.bbT=Date.now();
  api('bubbles',{sym:k.s,tf:g.tf,thr:thr,n:dw()?200:120,ix:k.m=='ix'?1:0,src:g.src||''}).then(function(d){if(LW.bbK!==key)return;if(ofSrcNa(d,'bb'))return;LW.bbD=d;if(d&&d.pro===false&&!LW.bbW&&!MCF){LW.bbW=1;proWall('bub')}LW.dv=(LW.dv||0)+1;drDraw()}).catch(function(){LW.bbT=Date.now()-20000})}
 function bubPaint(x,P,p){var D=LW.bbD,se=LW.se;if(!D||!se)return;var L=gxL();
  if(D.pro===false){x.font='600 10.5px sans-serif';x.textAlign='left';x.fillStyle='rgba(232,236,223,.6)';x.fillText(['Bubbles — Pro','Bubbles — Pro','Bubbles — Pro'][L],10,P.h-38);return}   /* 575 */
@@ -3596,7 +3598,8 @@ function cmpNeed(p){var g=LW.g;if(!g)return;var s0=cmpSym(p);if(!s0)return;var k
  LW.cmpK[key]=0;clearTimeout(LW.cmpTm);LW.cmpTm=setTimeout(function(){if(LW.cmpK[key]||!indList().some(function(x){return x.on&&x.t=='cmp'&&cmpSym(x.p)==s0}))return;LW.cmpK[key]=1;
   api('dfcandles',{sym:s0,tf:g.tf}).then(function(d){LW.cmpD[key]=d.c||[];if(!(d.c||[]).length)toast(esc(s0+': '+stl('cmp_na')));indApply(true)}).catch(function(){LW.cmpK[key]=0})},500)}
 /* 494: delta shamlari uchun bar ichidagi maks/min delta (server, kichik TF); kelmagan barlar — shamning o'z taker buy ulushidan */
-function dcNeed(){var g=LW.g,k=alKey(g||{});if(!g||!k||ofNa(k,1,'db'))return;if(!g.c||!g.c.length)return;var key=k.s+'|'+g.tf+'|'+(g.src||'');if(LW.dbK===key&&LW.dbT&&Date.now()-LW.dbT<30000)return;if(LW.dbK!==key)LW.dbD=null;LW.dbK=key;LW.dbT=Date.now();
+function dcNeed(){var g=LW.g,k=alKey(g||{}),key=g&&k?k.s+'|'+g.tf+'|'+(g.src||''):'';if(LW.dbK!==key){LW.dbD=null;LW.dbK=key;LW.dbT=0}   /* 681 */
+ if(!key||ofNa(k,1,'db'))return;if(!g.c||!g.c.length)return;if(LW.dbT&&Date.now()-LW.dbT<30000)return;LW.dbT=Date.now();
  api('deltabars',{sym:k.s,tf:g.tf,ix:k.m=='ix'?1:0,src:g.src||''}).then(function(d){if(LW.dbK!==key)return;if(ofSrcNa(d,'db'))return;var M={};(d.d||[]).forEach(function(r){M[Math.floor(r[0]/1000)]=[r[1],r[2],r[3]]});LW.dbD=M;indApply(true)}).catch(function(){LW.dbT=Date.now()-20000})}
 function ofNeed(t){var g=LW.g;if(!g)return;var k=alKey(g);if(!k||k.m!='crypto'){LW.of=LW.of||{};LW.of[t]=[];return}var key=k.s+'|'+g.tf;LW.ofK=LW.ofK||{};if(LW.ofK[t]===key)return;LW.ofK[t]=key;
  api('orderflow',{kind:t,sym:k.s,tf:g.tf}).then(function(d){if(LW.ofK[t]!==key)return;LW.of=LW.of||{};LW.of[t]=d.d||[];if(d.err)LW.ofK[t]=null;indApply(true)}).catch(function(){LW.ofK[t]=null})}
