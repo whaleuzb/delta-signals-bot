@@ -45,7 +45,12 @@ pub fn run() {
                     if own || matches!(u.scheme(), "about" | "data" | "blob" | "tauri") {
                         return true;
                     }
-                    let _ = h.opener().open_url(u.as_str(), None::<&str>);
+                    // 692: Android'da bu chaqiruv UI oqimida; opener plagini javobni shu oqimda kutadi → qulf (ANR).
+                    // Shuning uchun tashqi havola alohida oqimda ochiladi.
+                    let (h, s) = (h.clone(), u.to_string());
+                    std::thread::spawn(move || {
+                        let _ = h.opener().open_url(s, None::<&str>);
+                    });
                     false
                 });
             #[cfg(desktop)]

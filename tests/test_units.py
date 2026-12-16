@@ -904,6 +904,14 @@ async def mexc_nosym():
           (a, b, c, d) == ([], [], [], []) and calls == {"s": 1, "f": 1} and not warns)
 
 
+async def android_nav_anr():
+    """692: tashqi havola UI oqimida ochilmasin (Android'da opener javobini kutib qulf → ANR)."""
+    src = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "desktop", "src-tauri", "src", "lib.rs"), encoding="utf-8").read()
+    i = src.index("on_navigation"); body = src[i:src.index("false\n", i)]
+    sp = body.find("std::thread::spawn"); op = body.find("open_url")
+    check("692: Android — tashqi havola alohida oqimda ochiladi (UI oqimi bloklanmaydi)", sp != -1 and op > sp)
+
+
 async def main():
     await candles_live_src()
     await stocks()
@@ -933,6 +941,7 @@ async def main():
     await support_flow()
     await android_download()
     await mexc_nosym()
+    await android_nav_anr()
 
 
 asyncio.run(main())
