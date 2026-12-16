@@ -79,6 +79,13 @@ const TG = () => { window.Telegram = {WebApp: {initData: 'user=%7B%22id%22%3A5%7
       var o = g.tf, oc = g.c, n = o == '4h' ? '1h' : '4h'; g.tf = n; g.c = null; bubNeed({}); fpNeed(); dcNeed(); var r = [LW.bbD, LW.fpD, LW.dbD].map(v => v === null); g.tf = o; g.c = oc; return r });
     check(`TF almashganda eski pufakcha/footprint/delta qolmaydi (${tfc.join(',')})`, tfc.every(Boolean));
     check(`pozitsiya yorlig'i: P&L jonli narxdan (${pl.join(' → ')})`, pl[0] != pl[1] && /-?9\.9|−9\.9|9\.9/.test(pl[0]) && /7\.50/.test(pl[1]));
+    // 682: pastki panel yopiq — birjada yopilgan pozitsiya chizig'i hisob yangilanishida (15 s) yo'qoladi
+    const cl = await p.evaluate(async () => { var P0 = {sym: 'CCUSDT', side: 'long', qty: 5683, entry: 0.07182, mark: 0.0699, liq: 0.0642, lev: 20};
+      window.cexAcc = ex => ((S.cex || {}).acc || []).filter(x => x.ex == ex)[0] || null; S.cex = {acc: [{ex: 'binance', pos: [P0]}]}; BP.open = 0; S.cexL = 0;
+      lwLines(true); var a = (LW.L || []).some(l => l.k == 'entry'); var o = window.api;
+      window.api = (q, b) => q == 'cex' ? Promise.resolve({acc: [{ex: 'binance', pos: []}]}) : o(q, b);
+      var st = typeof cxLinePoll == 'function' ? cxLinePoll() : false; await new Promise(r => setTimeout(r, 300)); window.api = o; var b = (LW.L || []).some(l => l.k == 'entry'); return [a, st, b] });
+    check(`pozitsiya yopildi (panel yopiq): chiziq yo'qoladi (${cl.join(',')})`, cl[0] === true && cl[1] === true && cl[2] === false);
     await p.evaluate(() => { window.cexAcc = () => ({pos: [{sym: 'CCUSDT', side: 'long', qty: 5683, entry: 0.07182, mark: 0.08, lev: 20}]}) });
     check('pozitsiya chiziqlari: narx 12% farq — chizilmaydi', !(await p.evaluate(() => !!chCxL(S.page))));
     await p.evaluate(() => wlGo('CC', null, 'mx')); await p.waitForTimeout(1200);
