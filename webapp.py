@@ -4482,6 +4482,39 @@ def _desk_pick(assets, *ends):
     return None
 
 
+# 693: ilovalar (Android/kompyuter) yangilanish xabari — ilova versiyasini (__TC_VER) oxirgi reliz bilan solishtiradi.
+# __TC_VER 0.1.6 dan boshlab bor; undan eskisida yo'q → 0.1.5 deb olinadi. Faqat ilovaning yuqori oynasida (iframe emas).
+UPD_JS = r"""(function(){try{if(!window.__TC_DESKTOP||window.top!==window)return}catch(e){return}
+var v=window.__TC_VER||'0.1.5',m=window.__TC_MOBILE?1:0;
+function cmp(a,b){a=String(a).split('.');b=String(b).split('.');for(var i=0;i<3;i++){var x=+a[i]||0,y=+b[i]||0;if(x!=y)return x>y?1:-1}return 0}
+fetch('/api/app/ver').then(function(r){return r.json()}).then(function(d){var n=m?d.a:d.d;if(!n||!n.v||cmp(n.v,v)<=0)return;
+var u=!m&&/Mac/i.test(navigator.platform||'')?n.mac:n.u;if(!u)return;var k='tc_upd_'+n.v;try{if(sessionStorage.getItem(k))return}catch(e){}
+var L='uz';try{L=localStorage.getItem('tc_lang')||L}catch(e){}
+var T=({uz:['Yangi versiya mavjud','Yangilash'],ru:['Доступна новая версия','Обновить'],en:['A new version is available','Update']})[L]||['A new version is available','Update'];
+var b=document.createElement('div');b.id='tcupd';b.setAttribute('style','position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:2147483000;display:flex;align-items:center;gap:10px;padding:10px 10px 10px 14px;border-radius:14px;background:rgba(20,22,28,.96);border:1px solid rgba(255,255,255,.14);color:#fff;font:500 14px/1.3 system-ui,sans-serif;box-shadow:0 8px 30px rgba(0,0,0,.5);max-width:calc(100vw - 24px)');
+b.innerHTML='<span></span><button style="border:0;border-radius:10px;padding:8px 14px;background:#fff;color:#000;font:600 14px system-ui,sans-serif;cursor:pointer"></button><button aria-label="x" style="border:0;background:none;color:#aaa;font-size:20px;line-height:1;cursor:pointer;padding:0 4px">×</button>';
+b.children[0].textContent=T[0]+' · v'+n.v;b.children[1].textContent=T[1];
+b.children[1].onclick=function(){location.href=u};b.children[2].onclick=function(){try{sessionStorage.setItem(k,'1')}catch(e){}b.remove()};
+document.body.appendChild(b)}).catch(function(){})})();"""
+
+
+async def upd_js(request):
+    return web.Response(text=UPD_JS, content_type="application/javascript", headers={"Cache-Control": "no-cache"})
+
+
+async def api_app_ver(request):
+    """693: oxirgi ilova versiyalari va yuklab olish havolalari (GitHub reliz, 10 daq kesh)."""
+    rel = await _desk_release() or {}
+    A = rel.get("assets") or []
+    win, mac = _desk_pick(A, "-setup.exe", ".exe"), _desk_pick(A, "universal.dmg", ".dmg")
+    an = _DESK_C.get("and") or {}
+    apk = _desk_pick(an.get("assets") or [], ".apk")
+    u = lambda a: a["browser_download_url"] if a else ""
+    d = {"v": str(rel.get("tag_name", "")).replace("desktop-v", ""), "u": u(win), "mac": u(mac)} if win or mac else {}
+    a = {"v": str(an.get("tag_name", "")).replace("android-v", ""), "u": u(apk)} if apk else {}
+    return web.json_response({"d": d, "a": a}, headers={"Cache-Control": "public, max-age=300"})
+
+
 _LAND_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "landing")
 _LAND_C: dict = {}
 LAND_HOSTS = ("tradecontroller.app", "www.tradecontroller.app")
@@ -5919,6 +5952,8 @@ def routes() -> list:
         web.get("/robots.txt", robots_txt),
         web.get("/sitemap.xml", sitemap_xml),
         web.get("/desk", desk_page),
+        web.get("/upd.js", upd_js),
+        web.get("/api/app/ver", api_app_ver),
         web.get("/web", web_entry),
         web.get("/manifest.webmanifest", pwa_manifest),
         web.get("/pwa/{name}.png", pwa_icon),

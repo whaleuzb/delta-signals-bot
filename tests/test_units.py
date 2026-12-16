@@ -912,6 +912,28 @@ async def android_nav_anr():
     check("692: Android — tashqi havola alohida oqimda ochiladi (UI oqimi bloklanmaydi)", sp != -1 and op > sp)
 
 
+async def app_ver():
+    """693: /api/app/ver — oxirgi desktop/android versiya va havolalar; ilova sahifalarida /upd.js ulangan."""
+    async def fake_rel():
+        webapp._DESK_C["and"] = {"tag_name": "android-v0.1.6", "assets": [{"name": "T-0.1.6.apk", "browser_download_url": "https://x/a.apk"}]}
+        return {"tag_name": "desktop-v0.1.6", "assets": [{"name": "a_x64-setup.exe", "browser_download_url": "https://x/a.exe"},
+                                                        {"name": "a_universal.dmg", "browser_download_url": "https://x/a.dmg"}]}
+    o = (webapp._desk_release, dict(webapp._DESK_C))
+    webapp._desk_release = fake_rel
+    try:
+        r = await webapp.api_app_ver(None)
+    finally:
+        webapp._desk_release = o[0]
+        webapp._DESK_C.clear(); webapp._DESK_C.update(o[1])
+    d = json.loads(r.text)
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    inc = all('<script src="/upd.js"' in open(os.path.join(root, f), encoding="utf-8").read() for f in ("webapp.html", "desk.html"))
+    rs = open(os.path.join(root, "desktop", "src-tauri", "src", "lib.rs"), encoding="utf-8").read()
+    check("693: /api/app/ver — versiyalar va havolalar; sahifalarda /upd.js; ilova __TC_VER beradi",
+          d == {"d": {"v": "0.1.6", "u": "https://x/a.exe", "mac": "https://x/a.dmg"}, "a": {"v": "0.1.6", "u": "https://x/a.apk"}}
+          and inc and rs.count("window.__TC_VER = ") == 2)
+
+
 async def main():
     await candles_live_src()
     await stocks()
@@ -942,6 +964,7 @@ async def main():
     await android_download()
     await mexc_nosym()
     await android_nav_anr()
+    await app_ver()
 
 
 asyncio.run(main())

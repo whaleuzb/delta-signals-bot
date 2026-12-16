@@ -8,6 +8,8 @@ const ROOT = path.join(__dirname, '..');
 const PAGE = fs.readFileSync(process.argv[2], 'utf8');
 const LWC = fs.readFileSync(path.join(ROOT, 'static/vendor/lightweight-charts/lightweight-charts-4.2.3.js'));
 const DESK = fs.readFileSync(process.argv[2] + '.desk.html', 'utf8');
+// 693: yangilanish xabari skripti webapp.py dagi UPD_JS dan
+const UPD = (/UPD_JS = r"""([\s\S]*?)"""/.exec(fs.readFileSync(path.join(ROOT, 'webapp.py'), 'utf8')) || [])[1] || '';
 let FAIL = 0;
 const check = (n, c) => { console.log((c ? '  ok   ' : '  XATO ') + n); if (!c) FAIL++; };
 
@@ -27,6 +29,7 @@ async function route(ctx, R) {
     const J = o => r.fulfill({body: JSON.stringify(o), contentType: 'application/json'});
     if (u.pathname == '/app') return r.fulfill({body: PAGE, contentType: 'text/html'});
     if (u.pathname == '/desk') return r.fulfill({body: DESK, contentType: 'text/html'});
+    if (u.pathname == '/upd.js') return r.fulfill({body: UPD, contentType: 'application/javascript'});
     if (u.pathname == '/lwc.js') return r.fulfill({body: LWC, contentType: 'application/javascript'});
     if (u.pathname.startsWith('/api/app/')) {
       let d = {}; try { d = JSON.parse(r.request().postData() || '{}') } catch (e) {}
@@ -34,6 +37,7 @@ async function route(ctx, R) {
       if (op == 'dfcandles') return J(candles(d));
       if (op == 'tickers') { const k = {}; (d.keys || []).forEach(x => { if (x == 'CC.P@bn') k[x] = [0.0695, 1.2]; if (x == 'BTC') k[x] = [90100, 1.1] });
         return J({t: {CC: [0.0561, -3], BTC: [90000, 1]}, k, src: {BTC: 'bn'}}) }
+      if (op == 'ver') return J({d: {v: '0.1.6', u: 'http://x.test/a.exe', mac: ''}, a: {v: '0.1.6', u: 'http://x.test/a.apk'}});
       if (op == 'footprint') return J({c: [], err: 'na'});
       if (op == 'me') return J({ws: [], pro: {on: true}, lang: 'uz', bot: 'x'});
       if (op == 'pro') return J(d.op ? {ok: false} : {on: false, plans: [{code: 'm1', name: '1 oy', days: 30, usd: 10, stars: 700},
@@ -333,6 +337,20 @@ const TG = () => { window.Telegram = {WebApp: {initData: 'user=%7B%22id%22%3A5%7
     const r = await p.evaluate(() => { var a = []; window.__TC_DESKTOP = 1; a.push(deskHome()); window.__TC_MOBILE = 1; a.push(deskHome()); return a });
     await ctx.close();
     check(`Android ilova: mobil ko'rinish, kompyuter ilovasi — /desk (${r.join(', ')})`, r[0] == '/desk' && r[1] == '/app?desk=1&m=1');
+  }
+  // 693: ilovada yangilanish xabari — eski ilova (__TC_VER yo'q → 0.1.5) ko'radi, yangisi va brauzer ko'rmaydi; tugma APK'ga olib boradi
+  {
+    const run = async (init) => { const ctx = await b.newContext({...devices['iPhone 13']}); const p = await ctx.newPage(); const R = [], nav = [];
+      p.on('request', q => { if (q.url().endsWith('.apk')) nav.push(q.url()) });
+      if (init) await ctx.addInitScript(init); await route(ctx, R); await p.goto('http://x.test/app?desk=1&m=1'); await p.waitForTimeout(1200);
+      const t = await p.evaluate(() => { var e = document.getElementById('tcupd'); return e ? e.textContent : '' });
+      if (t) { await p.click('#tcupd button'); await p.waitForTimeout(500) }
+      await ctx.close(); return {t, nav} };
+    const old = await run(() => { window.__TC_DESKTOP = 1; window.__TC_MOBILE = 1 });
+    const cur = await run(() => { window.__TC_DESKTOP = 1; window.__TC_MOBILE = 1; window.__TC_VER = '0.1.6' });
+    const web = await run(null);
+    check(`693: yangilanish xabari — eski ilovada bor (${old.t}), tugma APK'ni ochadi, yangisida va brauzerda yo'q`,
+      old.t.indexOf('v0.1.6') >= 0 && old.nav.length > 0 && !cur.t && !web.t);
   }
   await b.close();
   console.log('brauzer:', FAIL ? 'XATO ' + FAIL : 'OK');

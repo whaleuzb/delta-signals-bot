@@ -18,11 +18,12 @@ const START: &str = "/app?desk=1";
 const START: &str = "/app?desk=1&m=1";
 
 // 471: sahifa ilova ichida ekanini bilsin — tashqi havolalar tizim brauzerida ochiladi.
+// 693: __TC_VER — ilova versiyasi (yangilanish xabari uchun)
 // 676: __TC_MOBILE — telefonda tablar qobig'i (/desk) emas, mobil ko'rinish
 #[cfg(desktop)]
-const INIT: &str = "window.__TC_DESKTOP = 1;";
+const INIT: &str = concat!("window.__TC_DESKTOP = 1; window.__TC_VER = \"", env!("CARGO_PKG_VERSION"), "\";");
 #[cfg(mobile)]
-const INIT: &str = "window.__TC_DESKTOP = 1; window.__TC_MOBILE = 1;";
+const INIT: &str = concat!("window.__TC_DESKTOP = 1; window.__TC_MOBILE = 1; window.__TC_VER = \"", env!("CARGO_PKG_VERSION"), "\";");
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
