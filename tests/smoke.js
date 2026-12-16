@@ -70,6 +70,10 @@ const TG = () => { window.Telegram = {WebApp: {initData: 'user=%7B%22id%22%3A5%7
     const pl = await p.evaluate(() => { lwLines(true); var e = (LW.L || []).filter(l => l.k == 'entry')[0], a = e ? e.lb : '';
       var g = S.page, c = g.c[g.c.length - 1]; g.c[g.c.length - 1] = [c[0], c[1], c[2], c[3], 0.0705, c[5]]; lwLines(true);
       var e2 = (LW.L || []).filter(l => l.k == 'entry')[0]; return [a, e2 ? e2.lb : ''] });
+    // 680: sham ichidagi hodisa (pufakcha) — o'z shami ustida, keyingi sham tomon surilmaydi
+    const bx = await p.evaluate(() => { var R = LW.rt, i = R.length - 6, s = drSec(), t = R[i] + s * 0.95;
+      var xb = typeof drBarX == 'function' ? drBarX(t) : null; return [xb, drX(R[i]), drX(R[i + 1])] });
+    check(`pufakcha: o'z shami ustida (${bx.map(v => v == null ? '-' : Math.round(v)).join(', ')})`, bx[0] != null && Math.abs(bx[0] - bx[1]) < 0.5 && Math.abs(bx[0] - bx[2]) > 1);
     check(`pozitsiya yorlig'i: P&L jonli narxdan (${pl.join(' → ')})`, pl[0] != pl[1] && /-?9\.9|−9\.9|9\.9/.test(pl[0]) && /7\.50/.test(pl[1]));
     await p.evaluate(() => { window.cexAcc = () => ({pos: [{sym: 'CCUSDT', side: 'long', qty: 5683, entry: 0.07182, mark: 0.08, lev: 20}]}) });
     check('pozitsiya chiziqlari: narx 12% farq — chizilmaydi', !(await p.evaluate(() => !!chCxL(S.page))));
