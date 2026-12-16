@@ -68,6 +68,7 @@ async def resolve(raw: str) -> str | None:
 
 
 _nodata_logged: dict[tuple, float] = {}
+_NOCON: dict = {}        # 691: MEXC fyuchers'da yo'q kontrakt -> aniqlangan vaqt
 
 
 async def klines(symbol: str, start_ms: int, limit: int = 500,
@@ -80,6 +81,8 @@ async def klines(symbol: str, start_ms: int, limit: int = 500,
     limit = min(limit, 2000)
     last_allowed = start_ms + limit * dur
     end = min(end_ms, last_allowed) if end_ms is not None else last_allowed
+    if time.time() - _NOCON.get(symbol, -1e9) < 600:
+        return []                       # 691: MEXC'da bunday fyuchers kontrakt yo'q (yaqinda aytgan) — qayta so'ralmaydi
     params = {"interval": interval, "start": start_ms // 1000, "end": end // 1000}
     r = await _client.get(f"/api/v1/contract/kline/{api_symbol(symbol)}", params=params)
     if r.status_code == 429:
@@ -96,6 +99,13 @@ async def klines(symbol: str, start_ms: int, limit: int = 500,
     body = r.json()
     d = body.get("data") or {}
     if not body.get("success", True) or not isinstance(d, dict):
+        if "not exist" in str(body.get("message") or "").lower():
+            # 691: «Contract not exist» — kontrakt yo'q (GOLDUSDT…): kutilgan holat. 10 daqiqa qayta so'ralmaydi, soatiga bir INFO
+            _NOCON[symbol] = time.time()
+            if time.time() - _nodata_logged.get((symbol, "nc"), 0) > 3600:
+                _nodata_logged[(symbol, "nc")] = time.time()
+                log.info("MEXC fyuchers'da %s kontrakti yo'q — 10 daqiqa so'ralmaydi", symbol)
+            return []
         log.warning("MEXC fyuchers %s: kutilmagan javob (%s)", symbol, str(body)[:200])
         return []
     t, o, h, lo, c = (d.get(k) or [] for k in ("time", "open", "high", "low", "close"))

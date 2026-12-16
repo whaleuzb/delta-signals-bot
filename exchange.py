@@ -13,6 +13,9 @@ import httpx
 import config
 
 log = logging.getLogger(__name__)
+_NOSYM: dict = {}       # 691: MEXC spot'da yo'q juftlik -> aniqlangan vaqt
+_NOLOG: dict = {}
+NOSYM_TTL = 600
 _client = httpx.AsyncClient(base_url=config.EXCHANGE_BASE, timeout=15)
 # Faqat `volume_ticker_24hr()` uchun — Binance Futures (fapi.binance.com)
 # ilgari Railway hududini 451 bilan bloklagan edi (yuqoridagi izohga
@@ -248,6 +251,8 @@ async def klines(symbol: str, start_ms: int, limit: int = 500,
             out.extend(c for c in part if not out or c.open_ms > out[-1].open_ms)
             cur = ce + 1
         return out[:limit]
+    if time.time() - _NOSYM.get(symbol, -1e9) < NOSYM_TTL:
+        return []                       # 691: MEXC'da bunday juftlik yo'q (yaqinda aytgan) — qayta so'ralmaydi
     params = {"symbol": symbol, "interval": interval, "startTime": start_ms,
               "limit": limit}
     if end_ms is not None:
@@ -260,7 +265,18 @@ async def klines(symbol: str, start_ms: int, limit: int = 500,
         # Odatda juftlik ro'yxatdan chiqarilgan yoki nomi o'zgargan. Bu xato
         # emas, ma'lumot yo'q — traceback ko'tarish o'rniga bo'sh ro'yxat
         # qaytaramiz. Chaqiruvchilar buni allaqachon to'g'ri ishlatadi.
-        log.warning("MEXC %s: %s %s uchun ma'lumot yo'q", r.status_code, symbol, interval)
+        # 691: «Invalid symbol» — juftlik MEXC'da yo'q (GOLDUSDT, XAUUSDT…): kutilgan holat, xato emas. 10 daqiqa qayta
+        # so'ralmaydi, soatiga bir marta INFO. Avval har grafik/jonli so'rovda WARNING (30 daqiqada 50+) va keraksiz so'rov edi
+        if "invalid symbol" in r.text.lower():
+            _NOSYM[symbol] = time.time()
+            if time.time() - _NOLOG.get(symbol, 0) > 3600:
+                _NOLOG[symbol] = time.time()
+                log.info("MEXC spot'da %s yo'q — %d daqiqa so'ralmaydi", symbol, NOSYM_TTL // 60)
+            return []
+        k = (symbol, interval)
+        if time.time() - _NOLOG.get(k, 0) > 3600:
+            _NOLOG[k] = time.time()
+            log.warning("MEXC %s: %s %s uchun ma'lumot yo'q", r.status_code, symbol, interval)
         return []
     r.raise_for_status()
     out = []

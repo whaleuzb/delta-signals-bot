@@ -869,6 +869,41 @@ async def android_download():
           and "__AND" not in lt and dt.find("Android (APK)") < dt.find("Windows 10 / 11") and "8.2 MB" in dt)
 
 
+async def mexc_nosym():
+    """691: MEXC'da yo'q juftlik (spot «Invalid symbol», fyuchers «Contract not exist») — 10 daq qayta so'ralmaydi, WARNING yo'q."""
+    import logging, types
+    import futures
+    calls = {"s": 0, "f": 0}
+    class S:
+        async def get(self, url, params=None):
+            calls["s"] += 1
+            return types.SimpleNamespace(status_code=400, text='{"code":-1121,"msg":"Invalid symbol."}')
+    class F:
+        async def get(self, url, params=None):
+            calls["f"] += 1
+            return types.SimpleNamespace(status_code=200, json=lambda: {"success": False, "code": 1001, "message": "Contract not exist!"},
+                                         raise_for_status=lambda: None)
+    o = (exchange._client, futures._client)
+    exchange._client, futures._client = S(), F()
+    exchange._NOSYM.pop("NOPEUSDT", None); futures._NOCON.pop("NOPE_USDT", None); futures._NOCON.pop("NOPEUSDT", None)
+    warns = []
+    h = logging.Handler(); h.emit = lambda r: warns.append(r) if r.levelno >= logging.WARNING else None
+    for lg in (exchange.log, futures.log):
+        lg.addHandler(h)
+    try:
+        a = await exchange.klines("NOPEUSDT", 0, limit=5, tf="1m")
+        b = await exchange.klines("NOPEUSDT", 0, limit=5, tf="1h")
+        c = await futures.klines("NOPEUSDT", 0, limit=5, tf="1m")
+        d = await futures.klines("NOPEUSDT", 0, limit=5, tf="15m")
+    finally:
+        exchange._client, futures._client = o
+        for lg in (exchange.log, futures.log):
+            lg.removeHandler(h)
+        exchange._NOSYM.pop("NOPEUSDT", None); futures._NOCON.pop("NOPEUSDT", None)
+    check("691: MEXC'da yo'q juftlik — bitta so'rov, keyin 10 daq so'ralmaydi, WARNING yo'q",
+          (a, b, c, d) == ([], [], [], []) and calls == {"s": 1, "f": 1} and not warns)
+
+
 async def main():
     await candles_live_src()
     await stocks()
@@ -897,6 +932,7 @@ async def main():
     await legal_pages()
     await support_flow()
     await android_download()
+    await mexc_nosym()
 
 
 asyncio.run(main())
