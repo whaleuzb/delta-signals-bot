@@ -681,6 +681,65 @@ async def google_auth():
     check("683: Telegram ulanmagan hisobga bildirishnoma yuborilmaydi", sent is False)
 
 
+async def passkey_api():
+    """684: passkey — RS256 (Windows Hello) ro'yxat va kirish; API: noto'g'ri challenge rad, yangi hisob, kirish."""
+    import base64, hashlib, json as _j
+    from cryptography.hazmat.primitives import hashes
+    from cryptography.hazmat.primitives.asymmetric import padding, rsa
+    import web as W
+    def ce(v):                                   # minimal CBOR kodlovchi (test uchun)
+        def hd(mt, n):
+            if n < 24: return bytes([mt << 5 | n])
+            for ai, k in ((24, 1), (25, 2), (26, 4), (27, 8)):
+                if n < 1 << (8 * k): return bytes([mt << 5 | ai]) + n.to_bytes(k, "big")
+        if isinstance(v, bool): return bytes([0xF5 if v else 0xF4])
+        if isinstance(v, int): return hd(0, v) if v >= 0 else hd(1, -1 - v)
+        if isinstance(v, bytes): return hd(2, len(v)) + v
+        if isinstance(v, str): return hd(3, len(v.encode())) + v.encode()
+        if isinstance(v, dict): return hd(5, len(v)) + b"".join(ce(k) + ce(x) for k, x in v.items())
+        if isinstance(v, list): return hd(4, len(v)) + b"".join(ce(x) for x in v)
+    b64 = lambda b: base64.urlsafe_b64encode(b).rstrip(b"=").decode()
+    host, key = "x.test", rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    pn = key.public_key().public_numbers()
+    i2b = lambda i: i.to_bytes((i.bit_length() + 7) // 8, "big")
+    cid = b"cred-rs256-1"
+    rph = hashlib.sha256(host.encode()).digest()
+    ad_reg = rph + bytes([0x45]) + (0).to_bytes(4, "big") + bytes(16) + len(cid).to_bytes(2, "big") + cid + ce({1: 3, 3: -257, -1: i2b(pn.n), -2: i2b(pn.e)})
+    att = ce({"fmt": "none", "attStmt": {}, "authData": ad_reg})
+    store, calls = {}, {}
+    o = (db.ext_new, db.pk_add, db.pk_get, db.pk_used, db.user_name)
+    async def en(n): calls["new"] = 1; return W.EXT_BASE + 5
+    async def pa(c, u, pub, alg, cnt): store[c] = {"cred_id": c, "user_id": u, "pub": pub, "alg": alg, "sign_cnt": cnt}; return True
+    async def pg(c): return store.get(c)
+    async def pu(c, n): calls["used"] = n
+    async def un(u): return {"first_name": "Trader", "username": None}
+    db.ext_new, db.pk_add, db.pk_get, db.pk_used, db.user_name = en, pa, pg, pu, un
+    ds0, webapp.DESK_SIGN = webapp.DESK_SIGN, W.desk_sign
+    def Q(body):
+        class R:
+            app = {"bot_username": "b"}
+            host = "x.test"
+            async def json(self): return body
+        return R()
+    try:
+        o1 = _j.loads((await webapp.api_desk(Q({"op": "pkopts", "mode": "reg"}))).text)
+        bad = _j.loads((await webapp.api_desk(Q({"op": "pkreg", "mode": "reg", "chal": "nope", "cd": "", "att": ""}))).text)
+        cd = _j.dumps({"type": "webauthn.create", "challenge": o1["challenge"], "origin": "https://x.test"}).encode()
+        r1 = _j.loads((await webapp.api_desk(Q({"op": "pkreg", "mode": "reg", "chal": o1["challenge"], "cd": b64(cd), "att": b64(att)}))).text)
+        o2 = _j.loads((await webapp.api_desk(Q({"op": "pkopts", "mode": "login"}))).text)
+        cd2 = _j.dumps({"type": "webauthn.get", "challenge": o2["challenge"], "origin": "https://x.test"}).encode()
+        ad2 = rph + bytes([0x05]) + (7).to_bytes(4, "big")
+        sig = key.sign(ad2 + hashlib.sha256(cd2).digest(), padding.PKCS1v15(), hashes.SHA256())
+        r2 = _j.loads((await webapp.api_desk(Q({"op": "pklogin", "chal": o2["challenge"], "id": b64(cid), "cd": b64(cd2), "ad": b64(ad2), "sig": b64(sig)}))).text)
+        r3 = _j.loads((await webapp.api_desk(Q({"op": "pklogin", "chal": o2["challenge"], "id": b64(cid), "cd": b64(cd2), "ad": b64(ad2), "sig": b64(sig)}))).text)
+    finally:
+        db.ext_new, db.pk_add, db.pk_get, db.pk_used, db.user_name = o
+        webapp.DESK_SIGN = ds0
+    check("684: passkey API — noto'g'ri challenge rad, RS256 ro'yxat yangi hisob, kirish, challenge bir martalik",
+          bad.get("err") == "chal" and r1.get("ok") and r1["user"]["id"] == W.EXT_BASE + 5 and str(W.EXT_BASE + 5) in r1["sid"]
+          and r2.get("ok") and calls.get("used") == 7 and r3.get("err") == "chal")
+
+
 async def main():
     await candles_live_src()
     await stocks()
@@ -704,6 +763,7 @@ async def main():
     await nofut_snapshot()
     await live_current_candle()
     await google_auth()
+    await passkey_api()
 
 
 asyncio.run(main())

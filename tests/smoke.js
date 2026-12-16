@@ -185,6 +185,31 @@ const TG = () => { window.Telegram = {WebApp: {initData: 'user=%7B%22id%22%3A5%7
     check(`profil: kirish usullari (Google ulangan, Telegram «Ulash») (${ab.slice(0, 60)})`, /a@b\.c/.test(ab) && /Telegram/.test(ab) && /Ulash/.test(ab) && errs.length == 0);
     await ctx.close();
   }
+  // 684: passkey — virtual autentifikator: yangi hisob (ro'yxat) va kirish; yuborilgan ma'lumot serverning o'z funksiyalari bilan tekshiriladi
+  {
+    const ctx = await b.newContext(); const p = await ctx.newPage(); const errs = [], R = [], PK = {host: 'x.test'};
+    p.on('pageerror', e => errs.push(e.message)); await route(ctx, R);
+    const cdp = await ctx.newCDPSession(p); await cdp.send('WebAuthn.enable');
+    await cdp.send('WebAuthn.addVirtualAuthenticator', {options: {protocol: 'ctap2', transport: 'internal', hasResidentKey: true,
+      hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true}});
+    await ctx.route('**/api/app/desk', r => { const d = JSON.parse(r.request().postData() || '{}'); const J = o => r.fulfill({body: JSON.stringify(o), contentType: 'application/json'});
+      if (d.op == 'start') return J({tok: 'T'.repeat(24), code: '1', url: 'https://t.me/x'});
+      if (d.op == 'pkopts') return J(d.mode == 'login' ? {challenge: 'bG9naW5jaGFsbGVuZ2Vsb2dpbmNoYWxsZW5nZTEyMw', rpId: 'x.test'}
+        : {challenge: 'cmVnY2hhbGxlbmdlcmVnY2hhbGxlbmdlMTIzNDU2Nzg', rpId: 'x.test', user: {id: 'dXNlcjE', name: 'Trade Controller', displayName: 'Trade Controller'}});
+      if (d.op == 'pkreg') { PK.reg = {chal: d.chal, cd: d.cd, att: d.att}; return J({ok: true, sid: 'desk.8000000000000001.1.x', user: {id: 8000000000000001}}) }
+      if (d.op == 'pklogin') { PK.login = {chal: d.chal, id: d.id, cd: d.cd, ad: d.ad, sig: d.sig}; return J({ok: true, sid: 'desk.8000000000000001.1.x', user: {id: 8000000000000001}}) }
+      return J({}) });
+    await p.goto('https://x.test/app?desk=1'); await p.waitForTimeout(1500);
+    const has = await p.evaluate(() => !!document.getElementById('dskpk') && !!document.getElementById('dskpr'));
+    await p.click('#dskpr'); await p.waitForTimeout(2500);
+    await p.goto('https://x.test/app?desk=1&m=1'); await p.waitForTimeout(1200);
+    await p.evaluate(() => pkGo('login')).catch(() => {}); await p.waitForTimeout(2500);
+    let out = 'yo\'q';
+    if (PK.reg && PK.login) { const f = path.join(require('os').tmpdir(), 'pk' + Date.now() + '.json'); fs.writeFileSync(f, JSON.stringify(PK));
+      try { out = require('child_process').execFileSync('python3', [path.join(ROOT, 'tests/pk_check.py'), f], {cwd: ROOT, encoding: 'utf8'}).trim().split('\n').pop() } catch (e) { out = String(e.stdout || e.message).trim().split('\n').pop() } }
+    check(`passkey: kirish oynasida, ro'yxat + kirish brauzerda, server tekshiruvi (${has}, ${out})`, has && /^PK OK/.test(out) && errs.length == 0);
+    await ctx.close();
+  }
   // 655: kompyuter yon ro'yxati / tab — ?sym=USDTD@ix (solo) → indeks (LW.g kutilmaydi)
   {
     const ctx = await b.newContext({viewport: {width: 1440, height: 900}}); const p = await ctx.newPage(); const errs = [], R = [];

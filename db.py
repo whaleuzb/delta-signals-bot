@@ -816,6 +816,17 @@ CREATE TABLE IF NOT EXISTS auth_ids (
 );
 CREATE INDEX IF NOT EXISTS auth_ids_u ON auth_ids (user_id);
 CREATE SEQUENCE IF NOT EXISTS ext_uid_seq START 8000000000000001;
+-- 684: passkey (WebAuthn) — kalit ID (base64url) -> hisob, ochiq kalit (SPKI DER), algoritm
+CREATE TABLE IF NOT EXISTS passkeys (
+    cred_id  TEXT PRIMARY KEY,
+    user_id  BIGINT NOT NULL,
+    pub      BYTEA NOT NULL,
+    alg      INT NOT NULL,
+    sign_cnt BIGINT NOT NULL DEFAULT 0,
+    at       TIMESTAMPTZ NOT NULL DEFAULT now(),
+    used_at  TIMESTAMPTZ
+);
+CREATE INDEX IF NOT EXISTS passkeys_u ON passkeys (user_id);
 -- 452: kompyuter ilovasiga kirish — ilova tok yaratadi, bot /start desk_<tok> da user_id yozadi, ilova so'rab sessiya oladi
 CREATE TABLE IF NOT EXISTS desk_login (
     tok     TEXT PRIMARY KEY,
@@ -3649,6 +3660,33 @@ async def ext_new(name: str | None) -> int:
         await c.execute("INSERT INTO users (user_id, username, first_name, dm_ok) VALUES ($1, NULL, $2, FALSE) "
                         "ON CONFLICT (user_id) DO NOTHING", uid, (name or "")[:64] or None)
         return uid
+
+
+async def pk_add(cred_id: str, uid: int, pub: bytes, alg: int, cnt: int) -> bool:
+    async with pool().acquire() as c:
+        r = await c.execute("INSERT INTO passkeys (cred_id, user_id, pub, alg, sign_cnt) VALUES ($1,$2,$3,$4,$5) "
+                            "ON CONFLICT (cred_id) DO NOTHING", cred_id, uid, pub, alg, cnt)
+        return r.endswith(" 1")
+
+
+async def pk_get(cred_id: str):
+    async with pool().acquire() as c:
+        return await c.fetchrow("SELECT cred_id, user_id, pub, alg, sign_cnt FROM passkeys WHERE cred_id=$1", cred_id)
+
+
+async def pk_used(cred_id: str, cnt: int) -> None:
+    async with pool().acquire() as c:
+        await c.execute("UPDATE passkeys SET sign_cnt=$2, used_at=now() WHERE cred_id=$1", cred_id, cnt)
+
+
+async def pk_of(uid: int) -> list:
+    async with pool().acquire() as c:
+        return await c.fetch("SELECT cred_id, at, used_at FROM passkeys WHERE user_id=$1 ORDER BY at", uid)
+
+
+async def user_name(uid: int):
+    async with pool().acquire() as c:
+        return await c.fetchrow("SELECT first_name, username FROM users WHERE user_id=$1", uid)
 
 
 async def user_first_seen(uid: int):

@@ -2768,6 +2768,142 @@ async def auth_google_cb(request):
     return _apage(False, "Havola yaroqsiz. / Invalid link.")
 
 
+# ===== 684: passkey (WebAuthn) — tekin, tashqi xizmatsiz. Attestation 'none' (qurilma tasdig'i talab qilinmaydi),
+# kalit qurilmada/hisob menejerida (iCloud, Google) sinxron. rpId — so'rov domeni (passkey shu domenda ishlaydi).
+# Tekshiruv: challenge (bir martalik, 5 daq), origin == https://<domen>, rpIdHash, UP bayrog'i; kirishda imzo
+# authData || sha256(clientDataJSON) ustida saqlangan ochiq kalit bilan (ES256 / RS256). Yangi kutubxonasiz (cryptography).
+_PKC: dict = {}           # challenge -> (maqsad, hisob|None, vaqt)
+
+
+def cbor(b: bytes, i: int = 0):
+    """Minimal CBOR (WebAuthn attestationObject / COSE kalit uchun): butun, bayt, matn, massiv, map, true/false/null."""
+    ib = b[i]
+    mt, ai = ib >> 5, ib & 31
+    i += 1
+    if ai < 24:
+        n = ai
+    elif ai in (24, 25, 26, 27):
+        k = 1 << (ai - 24)
+        n = int.from_bytes(b[i:i + k], "big")
+        i += k
+    else:
+        raise ValueError("cbor")
+    if mt == 0:
+        return n, i
+    if mt == 1:
+        return -1 - n, i
+    if mt == 2:
+        return b[i:i + n], i + n
+    if mt == 3:
+        return b[i:i + n].decode(), i + n
+    if mt == 4:
+        out = []
+        for _ in range(n):
+            v, i = cbor(b, i)
+            out.append(v)
+        return out, i
+    if mt == 5:
+        out = {}
+        for _ in range(n):
+            k_, i = cbor(b, i)
+            v, i = cbor(b, i)
+            out[k_] = v
+        return out, i
+    if mt == 7 and ai in (20, 21, 22):
+        return {20: False, 21: True, 22: None}[ai], i
+    raise ValueError("cbor")
+
+
+def _b64e(b: bytes) -> str:
+    import base64
+    return base64.urlsafe_b64encode(b).rstrip(b"=").decode()
+
+
+def pk_cose(cose: dict):
+    """COSE kalit -> (SPKI DER, alg). ES256 (-7) va RS256 (-257)."""
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric import ec, rsa
+    alg = cose.get(3)
+    if alg == -7 and cose.get(1) == 2 and cose.get(-1) == 1:
+        k = ec.EllipticCurvePublicNumbers(int.from_bytes(cose[-2], "big"), int.from_bytes(cose[-3], "big"), ec.SECP256R1()).public_key()
+    elif alg == -257 and cose.get(1) == 3:
+        k = rsa.RSAPublicNumbers(int.from_bytes(cose[-2], "big"), int.from_bytes(cose[-1], "big")).public_key()
+    else:
+        raise ValueError("alg")
+    return k.public_bytes(serialization.Encoding.DER, serialization.PublicFormat.SubjectPublicKeyInfo), alg
+
+
+def _pk_cd(cdj: bytes, typ: str, host: str) -> str | None:
+    """clientDataJSON — tur, origin; challenge qaytariladi (tekshiruv chaqiruvchida)."""
+    try:
+        cd = json.loads(cdj)
+    except Exception:
+        return None
+    if cd.get("type") != typ or cd.get("origin") != f"https://{host}":
+        return None
+    return str(cd.get("challenge") or "")
+
+
+def pk_reg_verify(cdj: bytes, att: bytes, host: str, chal: str):
+    """Ro'yxat: (cred_id b64url, SPKI DER, alg, signCount) yoki None."""
+    import hashlib as _hl
+    if _pk_cd(cdj, "webauthn.create", host) != chal:
+        return None
+    try:
+        ao, _ = cbor(att)
+        ad = ao["authData"]
+        if ad[:32] != _hl.sha256(host.encode()).digest() or not ad[32] & 0x01 or not ad[32] & 0x40:
+            return None
+        cnt = int.from_bytes(ad[33:37], "big")
+        ln = int.from_bytes(ad[53:55], "big")
+        cid = ad[55:55 + ln]
+        cose, _ = cbor(ad, 55 + ln)
+        pub, alg = pk_cose(cose)
+    except Exception:
+        return None
+    return _b64e(cid), pub, alg, cnt
+
+
+def pk_login_verify(cdj: bytes, ad: bytes, sig: bytes, host: str, chal: str, pub: bytes, alg: int):
+    """Kirish: imzo to'g'ri bo'lsa signCount, aks holda None."""
+    import hashlib as _hl
+    from cryptography.hazmat.primitives import hashes, serialization
+    from cryptography.hazmat.primitives.asymmetric import ec, padding
+    if _pk_cd(cdj, "webauthn.get", host) != chal or len(ad) < 37:
+        return None
+    if ad[:32] != _hl.sha256(host.encode()).digest() or not ad[32] & 0x01:
+        return None
+    try:
+        k = serialization.load_der_public_key(pub)
+        msg = ad + _hl.sha256(cdj).digest()
+        if alg == -7:
+            k.verify(sig, msg, ec.ECDSA(hashes.SHA256()))
+        else:
+            k.verify(sig, msg, padding.PKCS1v15(), hashes.SHA256())
+    except Exception:
+        return None
+    return int.from_bytes(ad[33:37], "big")
+
+
+def _pk_chal(purpose: str, uid=None) -> str:
+    import secrets
+    now = time.time()
+    for k in [k for k, v in _PKC.items() if now - v[2] > 300]:
+        _PKC.pop(k, None)
+    if len(_PKC) > 5000:
+        _PKC.clear()
+    c = _b64e(secrets.token_bytes(32))
+    _PKC[c] = (purpose, uid, now)
+    return c
+
+
+def _pk_take(c: str, purpose: str):
+    v = _PKC.pop(c, None)
+    if not v or v[0] != purpose or time.time() - v[2] > 300:
+        return False, None
+    return True, v[1]
+
+
 async def auth_warm(_app=None):
     """683: Telegram -> Telegram'siz hisob xaritasi (initData tekshiruvi va bildirishnomalar uchun)."""
     import web as _w
@@ -2823,6 +2959,69 @@ async def api_desk(request):
         _w.DESK_REV[uid] = await db.desk_revoke(uid)
         sid = DESK_SIGN(uid) if (DESK_SIGN and idata.startswith("desk.") and body.get("keep") is not False) else None
         return web.json_response({"ok": True, "sid": sid}, headers=NO_CACHE)
+    if op in ("pkopts", "pkreg", "pklogin"):
+        # 684: passkey — kirish (login), yangi Telegram'siz hisob (reg), mavjud hisobga qo'shish (add, kirgan bo'lish kerak)
+        import base64
+        host = request.host.split(":")[0]
+        mode = str(body.get("mode") or "login")
+        uid = None
+        if mode == "add" or (op == "pkreg" and mode == "add"):
+            await desk_rev_sync()
+            uid = _verify(str(body.get("initData") or ""))
+            if uid is None:
+                raise web.HTTPForbidden()
+        d64 = lambda k: base64.urlsafe_b64decode(str(body.get(k) or "") + "=" * (-len(str(body.get(k) or "")) % 4))
+        if op == "pkopts":
+            if mode not in ("login", "reg", "add"):
+                raise web.HTTPBadRequest()
+            out = {"challenge": _pk_chal(mode, uid), "rpId": host}
+            if mode != "login":
+                import secrets
+                out["user"] = {"id": _b64e(str(uid).encode() if uid else secrets.token_bytes(16)),
+                               "name": "Trade Controller", "displayName": "Trade Controller"}
+                if uid:
+                    out["exclude"] = [r["cred_id"] for r in await db.pk_of(uid)]
+            return web.json_response(out, headers=NO_CACHE)
+        chal = str(body.get("chal") or "")
+        try:
+            cdj = d64("cd")
+        except Exception:
+            raise web.HTTPBadRequest()
+        if op == "pkreg":
+            ok, cuid = _pk_take(chal, mode)
+            if not ok or (mode == "add" and cuid != uid) or mode not in ("reg", "add"):
+                return web.json_response({"ok": False, "err": "chal"}, headers=NO_CACHE)
+            try:
+                rv = pk_reg_verify(cdj, d64("att"), host, chal)
+            except Exception:
+                rv = None
+            if not rv:
+                return web.json_response({"ok": False, "err": "verify"}, headers=NO_CACHE)
+            cid, pub, alg, cnt = rv
+            if mode == "reg":
+                uid = await db.ext_new("Trader")
+                log.info("Passkey: yangi hisob %s", uid)
+            if not await db.pk_add(cid, uid, pub, alg, cnt):
+                return web.json_response({"ok": False, "err": "dup"}, headers=NO_CACHE)
+            if mode == "add":
+                return web.json_response({"ok": True}, headers=NO_CACHE)
+            return web.json_response({"ok": True, "sid": DESK_SIGN(uid), "user": {"id": uid, "first_name": "Trader", "username": ""}},
+                                     headers=NO_CACHE)
+        ok, _ = _pk_take(chal, "login")
+        row = await db.pk_get(str(body.get("id") or "")) if ok else None
+        if not row:
+            return web.json_response({"ok": False, "err": "unknown" if ok else "chal"}, headers=NO_CACHE)
+        try:
+            cnt = pk_login_verify(cdj, d64("ad"), d64("sig"), host, chal, bytes(row["pub"]), row["alg"])
+        except Exception:
+            cnt = None
+        if cnt is None:
+            return web.json_response({"ok": False, "err": "verify"}, headers=NO_CACHE)
+        await db.pk_used(row["cred_id"], cnt)
+        uid = row["user_id"]
+        nm = await db.user_name(uid)
+        return web.json_response({"ok": True, "sid": DESK_SIGN(uid), "user": {"id": uid, "first_name": (nm and nm["first_name"]) or "Trader",
+                                                                              "username": (nm and nm["username"]) or ""}}, headers=NO_CACHE)
     if op in ("auths", "glink", "tglink", "tglinkpoll"):
         # 683: kirish usullari — holat, Google'ni ulash, Telegram'siz hisobga Telegram'ni ulash
         await desk_rev_sync()
@@ -2834,7 +3033,7 @@ async def api_desk(request):
         if op == "auths":
             g = [r["email"] or "Google" for r in await db.auth_of(uid) if r["provider"] == "google"]
             return web.json_response({"ext": ext, "tg": (not ext) or uid in _w.EXT2TG, "google": g[0] if g else None,
-                                      "gon": bool(_gcid())}, headers=NO_CACHE)
+                                      "gon": bool(_gcid()), "pk": len(await db.pk_of(uid))}, headers=NO_CACHE)
         if op == "glink":
             if not _gcid():
                 raise web.HTTPServiceUnavailable()
