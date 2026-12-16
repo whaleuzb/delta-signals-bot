@@ -200,6 +200,11 @@ def text(ev: tuple, src: str, lang: str) -> str:
 
 async def send(uid: int, msg: str, lang: str, path: str = "/app") -> bool:
     import httpx
+    import web as _w
+    if uid >= _w.EXT_BASE:              # 683: Telegram'siz hisob — ulangan Telegram'ga, ulanmagan bo'lsa yuborilmaydi
+        uid = _w.EXT2TG.get(uid)
+        if not uid:
+            return False
     kb = {"inline_keyboard": [[{"text": i18n.t("ntf.btn", lang), "web_app": {"url": config.WEB_URL + path}}]]}
     try:
         async with httpx.AsyncClient(timeout=15) as c:

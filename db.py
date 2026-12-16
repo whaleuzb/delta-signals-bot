@@ -804,6 +804,18 @@ CREATE TABLE IF NOT EXISTS paper_hist (
     at      TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS paper_hist_u ON paper_hist (user_id, at DESC);
+-- 683: tashqi kirish usullari — (provayder, uning ID'si) -> hisob. provider: 'google' | 'tg' (Telegram'siz hisobga ulangan Telegram).
+-- Telegram'siz hisoblar ID'si 8·10^15 dan (Telegram foydalanuvchi/guruh ID'lari bilan to'qnashmaydi, JS'da aniq: < 2^53)
+CREATE TABLE IF NOT EXISTS auth_ids (
+    provider TEXT NOT NULL,
+    sub      TEXT NOT NULL,
+    user_id  BIGINT NOT NULL,
+    email    TEXT,
+    at       TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (provider, sub)
+);
+CREATE INDEX IF NOT EXISTS auth_ids_u ON auth_ids (user_id);
+CREATE SEQUENCE IF NOT EXISTS ext_uid_seq START 8000000000000001;
 -- 452: kompyuter ilovasiga kirish — ilova tok yaratadi, bot /start desk_<tok> da user_id yozadi, ilova so'rab sessiya oladi
 CREATE TABLE IF NOT EXISTS desk_login (
     tok     TEXT PRIMARY KEY,
@@ -3603,6 +3615,45 @@ async def desk_confirm(tok: str, uid: int, name: str, uname: str) -> bool:
         r = await c.execute("UPDATE desk_login SET user_id=$2, name=$3, uname=$4 WHERE tok=$1 AND user_id IS NULL "
                             "AND at > now() - interval '15 minutes'", tok, uid, name[:64], uname[:64])
         return r.endswith(" 1")
+
+
+async def auth_find(provider: str, sub: str) -> int | None:
+    """683: tashqi kirish usuli qaysi hisobga ulangan."""
+    async with pool().acquire() as c:
+        return await c.fetchval("SELECT user_id FROM auth_ids WHERE provider=$1 AND sub=$2", provider, sub)
+
+
+async def auth_link(provider: str, sub: str, uid: int, email: str | None = None) -> bool:
+    """683: ulash; boshqa hisobga ulangan bo'lsa — False (o'zgartirilmaydi)."""
+    async with pool().acquire() as c:
+        cur = await c.fetchval("INSERT INTO auth_ids (provider, sub, user_id, email) VALUES ($1,$2,$3,$4) "
+                               "ON CONFLICT (provider, sub) DO UPDATE SET email=COALESCE(EXCLUDED.email, auth_ids.email) "
+                               "RETURNING user_id", provider, sub, uid, (email or None) and email[:200])
+        return cur == uid
+
+
+async def auth_of(uid: int) -> list:
+    async with pool().acquire() as c:
+        return await c.fetch("SELECT provider, sub, email FROM auth_ids WHERE user_id=$1", uid)
+
+
+async def auth_tg_all() -> list:
+    async with pool().acquire() as c:
+        return await c.fetch("SELECT sub, user_id FROM auth_ids WHERE provider='tg'")
+
+
+async def ext_new(name: str | None) -> int:
+    """683: Telegram'siz yangi hisob (bot unga yoza olmaydi — dm_ok FALSE, broadcast ro'yxatiga kirmaydi)."""
+    async with pool().acquire() as c:
+        uid = await c.fetchval("SELECT nextval('ext_uid_seq')")
+        await c.execute("INSERT INTO users (user_id, username, first_name, dm_ok) VALUES ($1, NULL, $2, FALSE) "
+                        "ON CONFLICT (user_id) DO NOTHING", uid, (name or "")[:64] or None)
+        return uid
+
+
+async def user_first_seen(uid: int):
+    async with pool().acquire() as c:
+        return await c.fetchval("SELECT first_seen FROM users WHERE user_id=$1", uid)
 
 
 async def desk_take(tok: str):

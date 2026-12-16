@@ -599,6 +599,88 @@ async def live_current_candle():
     check("678: jonli javobda joriy (ochiq) sham bor", bool(d["c"]) and d["c"][-1][0] == now - now % 60_000 and len(d["c"]) == 3)
 
 
+async def google_auth():
+    """683: Google ID token tekshiruvi, Google bilan yangi hisob, Telegram ulash qoidasi, initData xaritasi, bildirishnoma himoyasi."""
+    import base64, json as _j, types
+    from datetime import datetime, timezone
+    from cryptography.hazmat.primitives import hashes
+    from cryptography.hazmat.primitives.asymmetric import padding, rsa
+    import web as W
+    import notify
+    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    pn = key.public_key().public_numbers()
+    b64 = lambda b: base64.urlsafe_b64encode(b).rstrip(b"=").decode()
+    i2b = lambda i: i.to_bytes((i.bit_length() + 7) // 8, "big")
+    jwk = {"kid": "k1", "n": b64(i2b(pn.n)), "e": b64(i2b(pn.e))}
+    def mk(**c):
+        cl = {"iss": "https://accounts.google.com", "aud": "cid", "exp": time.time() + 600, "nonce": "N", "sub": "g123",
+              "email": "a@b.c", "name": "Ali"}
+        cl.update(c)
+        h = b64(_j.dumps({"alg": "RS256", "kid": "k1"}).encode()) + "." + b64(_j.dumps(cl).encode())
+        return h + "." + b64(key.sign(h.encode(), padding.PKCS1v15(), hashes.SHA256()))
+    ok = webapp.gverify(mk(), jwk, "cid", "N")
+    bad = [webapp.gverify(mk(aud="x"), jwk, "cid", "N"), webapp.gverify(mk(nonce="z"), jwk, "cid", "N"),
+           webapp.gverify(mk(exp=time.time() - 900), jwk, "cid", "N"), webapp.gverify(mk(iss="evil"), jwk, "cid", "N"),
+           webapp.gverify(mk()[:-4] + "AAAA", jwk, "cid", "N")]
+    check("683: Google token — to'g'risi qabul, aud/nonce/muddat/iss/imzo xatosi rad", bool(ok) and ok["sub"] == "g123" and not any(bad))
+    # Google bilan kirish — yangi Telegram'siz hisob, desk_login qatori shu hisobga
+    calls = {}
+    o = (db.auth_find, db.ext_new, db.auth_link, db.desk_confirm, webapp._gkeys, os.environ.get("GOOGLE_CLIENT_ID"))
+    async def af(p, s): return None
+    async def en(n): calls["new"] = n; return W.EXT_BASE + 7
+    async def al(p, s, u, e=None): calls["link"] = (p, s, u); return True
+    async def dc(t, u, n, un): calls["conf"] = (t, u); return True
+    async def gk(k): return jwk
+    db.auth_find, db.ext_new, db.auth_link, db.desk_confirm, webapp._gkeys = af, en, al, dc, gk
+    os.environ["GOOGLE_CLIENT_ID"] = "cid"
+    try:
+        st = "t.tokABC"
+        class R:
+            async def post(self): return {"state": st, "id_token": mk(nonce=webapp._hm("n" + st))}
+        r = await webapp.auth_google_cb(R())
+    finally:
+        db.auth_find, db.ext_new, db.auth_link, db.desk_confirm, webapp._gkeys = o[:5]
+        if o[5] is None:
+            os.environ.pop("GOOGLE_CLIENT_ID", None)
+        else:
+            os.environ["GOOGLE_CLIENT_ID"] = o[5]
+    check("683: Google bilan kirish — yangi hisob (≥8e15), Google ulanadi, kirish kodi tasdiqlanadi",
+          "✓" in r.text and calls.get("new") == "Ali" and calls.get("link") == ("google", "g123", W.EXT_BASE + 7)
+          and calls.get("conf") == ("tokABC", W.EXT_BASE + 7))
+    # Telegram ulash: botdan avval foydalangan Telegram — rad; yangi — ulanadi
+    ext = W.EXT_BASE + 9
+    o2 = (webapp._verify, db.desk_take, db.user_first_seen, db.auth_link, webapp.desk_rev_sync)
+    async def nop(): return None
+    res = []
+    for fs in (datetime(2020, 1, 1, tzinfo=timezone.utc), datetime.now(timezone.utc)):
+        webapp._TGL["tk"] = (ext, time.time())
+        async def dt(t): return {"user_id": 555}
+        async def ufs(u, fs=fs): return fs
+        async def al2(*a, **k): return True
+        webapp._verify, db.desk_take, db.user_first_seen, db.auth_link, webapp.desk_rev_sync = (lambda i: ext), dt, ufs, al2, nop
+        class Q:
+            app = {"bot_username": "b"}
+            async def json(self): return {"op": "tglinkpoll", "tok": "tk", "initData": "x"}
+        try:
+            res.append(_j.loads((await webapp.api_desk(Q())).text))
+        finally:
+            webapp._verify, db.desk_take, db.user_first_seen, db.auth_link, webapp.desk_rev_sync = o2
+    mapped = W.TG2EXT.get(555) == ext and W.EXT2TG.get(ext) == 555
+    check("683: Telegram ulash — oldin hisobi bor Telegram rad, yangisi ulanadi", res[0] == {"ok": False, "err": "tg_exists"} and res[1] == {"ok": True} and mapped)
+    # Telegram ichida (initData) — ulangan Telegram o'z Telegram'siz hisobiga kiradi
+    import hashlib, hmac as _hm2
+    from urllib.parse import urlencode
+    pr = {"auth_date": str(int(time.time())), "user": _j.dumps({"id": 555})}
+    chk = "\n".join(f"{k}={pr[k]}" for k in sorted(pr))
+    sec = _hm2.new(b"WebAppData", b"1:x", hashlib.sha256).digest()
+    idata = urlencode({**pr, "hash": _hm2.new(sec, chk.encode(), hashlib.sha256).hexdigest()})
+    check("683: Telegram ichida — ulangan Telegram o'z hisobiga (initData xaritasi)", W.verify_init_data(idata, "1:x") == ext)
+    # bildirishnoma: Telegram ulanmagan Telegram'siz hisobga — yuborilmaydi (HTTP so'rovsiz)
+    sent = await notify.send(W.EXT_BASE + 99, "x", "uz")
+    W.TG2EXT.pop(555, None); W.EXT2TG.pop(ext, None)
+    check("683: Telegram ulanmagan hisobga bildirishnoma yuborilmaydi", sent is False)
+
+
 async def main():
     await candles_live_src()
     await stocks()
@@ -621,6 +703,7 @@ async def main():
     await pro_tg_only()
     await nofut_snapshot()
     await live_current_candle()
+    await google_auth()
 
 
 asyncio.run(main())

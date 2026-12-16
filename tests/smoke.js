@@ -157,6 +157,34 @@ const TG = () => { window.Telegram = {WebApp: {initData: 'user=%7B%22id%22%3A5%7
     check('web kirish: Telegram yangi oynada ochiladi, sahifa joyida qolib kutadi va kirish tugaydi', !!opened && polls >= 2 && !!stored && errs.length == 0);
     await ctx.close();
   }
+  // 683: Google orqali kirish — tugma faqat server Google havolasini bersa; bosilganda Google ochiladi, o'sha kod bilan kirish tugaydi
+  {
+    const ctx = await b.newContext({...devices['iPhone 13']}); const p = await ctx.newPage(); const errs = [], R = [];
+    p.on('pageerror', e => errs.push(e.message)); await route(ctx, R); let polls = 0, opened = null;
+    const G = 'https://accounts.google.com/o/oauth2/v2/auth?state=t.' + 'T'.repeat(24);
+    await ctx.route('**/api/app/desk', r => { const d = JSON.parse(r.request().postData() || '{}');
+      if (d.op == 'start') return r.fulfill({body: JSON.stringify({tok: 'T'.repeat(24), code: '1234', url: 'https://t.me/x_bot?start=desk_x', g: G}), contentType: 'application/json'});
+      if (d.op == 'poll') { polls++; return r.fulfill({body: JSON.stringify(polls >= 2 ? {ok: true, sid: 'desk.8000000000000001.1.x', user: {id: 8000000000000001, first_name: 'Ali'}} : {ok: false}), contentType: 'application/json'}) }
+      return r.fulfill({body: '{}', contentType: 'application/json'}) });
+    ctx.on('request', rq => { if (rq.url().indexOf('accounts.google.com') >= 0) opened = rq.url() });
+    await p.goto('http://x.test/app?desk=1'); await p.waitForTimeout(1500);
+    const vis = await p.evaluate(() => { var g = document.getElementById('dskg'); return !!g && !g.hidden && /Google/.test(g.textContent) });
+    await p.click('#dskg'); await p.waitForTimeout(5000);
+    let stored = null; try { stored = await p.evaluate(() => localStorage.getItem('tc_dsk')) } catch (e) {}
+    check(`Google kirish: tugma ko'rinadi, Google ochiladi, kirish tugaydi (${vis}, ${(opened || '-').slice(0, 30)}, ${polls})`, vis && (opened || '').indexOf('accounts.google.com') >= 0 && polls >= 2 && !!stored && errs.length == 0);
+    await ctx.close();
+  }
+  // 683: profil — kirish usullari: Telegram'siz hisob, Google ulangan, Telegram ulanmagan → «Ulash»
+  {
+    const ctx = await b.newContext({...devices['iPhone 13']}); const p = await ctx.newPage(); const errs = [], R = [];
+    p.on('pageerror', e => errs.push(e.message)); await ctx.addInitScript(TG); await route(ctx, R);
+    await ctx.route('**/api/app/desk', r => r.fulfill({body: JSON.stringify({ext: true, tg: false, google: 'a@b.c', gon: true}), contentType: 'application/json'}));
+    await p.goto('http://x.test/app'); await p.waitForTimeout(1500);
+    await p.evaluate(() => { var a = document.getElementById('adm'); if (a) a.remove(); go('profile') }); await p.waitForTimeout(1200);
+    const ab = await p.evaluate(() => { var b = document.getElementById('authbox'); return b ? b.textContent : '' });
+    check(`profil: kirish usullari (Google ulangan, Telegram «Ulash») (${ab.slice(0, 60)})`, /a@b\.c/.test(ab) && /Telegram/.test(ab) && /Ulash/.test(ab) && errs.length == 0);
+    await ctx.close();
+  }
   // 655: kompyuter yon ro'yxati / tab — ?sym=USDTD@ix (solo) → indeks (LW.g kutilmaydi)
   {
     const ctx = await b.newContext({viewport: {width: 1440, height: 900}}); const p = await ctx.newPage(); const errs = [], R = [];

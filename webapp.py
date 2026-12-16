@@ -752,7 +752,9 @@ async def api_pro(request):
     if body.get("op") == "buy":
         # 675: Telegram Stars — faqat Telegram ichida (bot / mini-ilova). Sayt, brauzer va kompyuter/mobil ilova
         # (`desk.` sessiyasi) — faqat USDT (egasi qarori; do'kon qoidalari ham tashqi raqamli to'lovni cheklaydi)
-        if str(body.get("initData") or "").startswith("desk."):
+        import web as _w
+        # 683: Telegram'siz hisob (Telegram ulangan bo'lsa ham) — Stars to'lovini bot Telegram ID'ga yozadi, hisobga emas
+        if str(body.get("initData") or "").startswith("desk.") or uid >= _w.EXT_BASE:
             return web.json_response({"ok": False, "err": "tg_only"}, headers=NO_CACHE)
         code = str(body.get("plan") or "")
         if code not in config.PRO_PLANS:
@@ -775,7 +777,7 @@ async def api_pro(request):
         return web.json_response({"ok": bool(j.get("ok")), "url": j.get("result")}, headers=NO_CACHE)
     st = await pro_status(uid, fresh=bool(body.get("fresh")))
     return web.json_response({**st, "ind_max": FREE_IND_MAX, "dom_days": FREE_DOM_DAYS, "alert_max": config.FREE_ALERT_MAX,
-                              "plans": plans, "usdt": nets}, headers=NO_CACHE)
+                              "plans": plans, "usdt": nets, "nost": uid >= _EXT0}, headers=NO_CACHE)
 
 
 async def api_me(request):
@@ -2657,6 +2659,126 @@ async def api_liqmap(request):
 _PUB_KEY = re.compile(r"^[A-Za-z0-9_-]{4,40}$")
 
 
+# ===== 683: Google orqali kirish / ulash; Telegram'siz hisoblar =====
+# Tugma to'g'ridan-to'g'ri accounts.google.com ni ochadi (OAuth, response_type=id_token, response_mode=form_post) — boshqa
+# domen bo'lgani uchun kompyuter/Android ilovasi uni tizim brauzerida ochadi (Google ilova ichidagi webview'da kirishni
+# bloklaydi). Google natijani /auth/google/cb ga POST qiladi; kirishda state="t.<tok>" — desk_login qatori to'ldiriladi
+# va ilova Telegram kirishidagi kabi op=poll bilan sessiya oladi; ulashda state="l.<uid>.<exp>.<sig>". Client secret kerak emas.
+_GJ = {"at": 0.0, "k": {}}
+_EXT0 = 8_000_000_000_000_000   # = web.EXT_BASE (webapp web'ni import qilmaydi)
+_TGL: dict = {}          # Telegram ulash: tok -> (hisob, yaratilgan vaqt)
+
+
+def _gcid() -> str:
+    return os.getenv("GOOGLE_CLIENT_ID", "").strip()
+
+
+def _hm(msg: str) -> str:
+    import hashlib as _hl
+    import hmac as _hmac
+    return _hmac.new(_hl.sha256(b"auth683" + config.BOT_TOKEN.encode()).digest(), msg.encode(), _hl.sha256).hexdigest()[:32]
+
+
+def _gurl(request, state: str) -> str:
+    from urllib.parse import urlencode
+    q = {"client_id": _gcid(), "redirect_uri": f"https://{request.host}/auth/google/cb", "response_type": "id_token",
+         "response_mode": "form_post", "scope": "openid email profile", "state": state, "nonce": _hm("n" + state),
+         "prompt": "select_account"}
+    return "https://accounts.google.com/o/oauth2/v2/auth?" + urlencode(q)
+
+
+def _b64u(x: str) -> bytes:
+    import base64
+    return base64.urlsafe_b64decode(x + "=" * (-len(x) % 4))
+
+
+async def _gkeys(kid: str) -> dict:
+    if kid not in _GJ["k"] and time.time() - _GJ["at"] > 60:
+        import httpx
+        async with httpx.AsyncClient(timeout=10) as c:
+            r = await c.get("https://www.googleapis.com/oauth2/v3/certs")
+        r.raise_for_status()
+        _GJ["k"], _GJ["at"] = {k["kid"]: k for k in r.json().get("keys") or []}, time.time()
+    return _GJ["k"].get(kid) or {}
+
+
+def gverify(tok: str, jwk: dict, aud: str, nonce: str, now: float | None = None) -> dict | None:
+    """Google ID token (RS256) — imzo, iss, aud, muddat, nonce. To'g'ri bo'lsa claims, aks holda None."""
+    from cryptography.hazmat.primitives import hashes
+    from cryptography.hazmat.primitives.asymmetric import padding, rsa
+    try:
+        h64, p64, s64 = tok.split(".")
+        hd, cl = json.loads(_b64u(h64)), json.loads(_b64u(p64))
+        if hd.get("alg") != "RS256" or not jwk.get("n"):
+            return None
+        pub = rsa.RSAPublicNumbers(int.from_bytes(_b64u(jwk["e"]), "big"), int.from_bytes(_b64u(jwk["n"]), "big")).public_key()
+        pub.verify(_b64u(s64), f"{h64}.{p64}".encode(), padding.PKCS1v15(), hashes.SHA256())
+    except Exception:
+        return None
+    now = time.time() if now is None else now
+    if cl.get("iss") not in ("https://accounts.google.com", "accounts.google.com") or cl.get("aud") != aud \
+            or float(cl.get("exp") or 0) < now - 60 or cl.get("nonce") != nonce or not cl.get("sub"):
+        return None
+    return cl
+
+
+def _apage(ok: bool, msg: str) -> web.Response:
+    import html as _h
+    col = "#c2f23a" if ok else "#ff5c5c"
+    body = (f'<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+            f'<title>Trade Controller</title><body style="margin:0;background:#050506;color:#e8ecdf;font-family:sans-serif;'
+            f'display:grid;place-items:center;min-height:100vh;text-align:center;padding:24px;box-sizing:border-box">'
+            f'<div><div style="font-size:42px;color:{col}">{"✓" if ok else "✕"}</div><p style="font-size:17px;max-width:420px">'
+            f'{_h.escape(msg)}</p></div><script>setTimeout(function(){{try{{window.close()}}catch(e){{}}}},1500)</script>')
+    return web.Response(text=body, content_type="text/html", headers=NO_CACHE)
+
+
+async def auth_google_cb(request):
+    """683: Google javobi (form_post) — kirish (state t.) yoki mavjud hisobga ulash (state l.)."""
+    d = await request.post()
+    st, idt = str(d.get("state") or ""), str(d.get("id_token") or "")
+    ok_t = "Tayyor — ilovaga qayting. / Готово — вернитесь в приложение. / Done — return to the app."
+    if not idt or not _gcid():
+        return _apage(False, "Kirish bekor qilindi. / Вход отменён. / Sign-in cancelled.")
+    try:
+        hd = json.loads(_b64u(idt.split(".")[0]))
+        cl = gverify(idt, await _gkeys(str(hd.get("kid") or "")), _gcid(), _hm("n" + st))
+    except Exception:
+        log.warning("Google kirishi: token tekshirilmadi", exc_info=True)
+        cl = None
+    if not cl:
+        return _apage(False, "Google javobi tasdiqlanmadi — qayta urinib ko'ring. / Try again.")
+    sub, email = str(cl["sub"]), str(cl.get("email") or "")
+    name = str(cl.get("name") or email.split("@")[0] or "Trader")
+    if st.startswith("t."):
+        uid = await db.auth_find("google", sub)
+        if uid is None:
+            uid = await db.ext_new(name)
+            await db.auth_link("google", sub, uid, email)
+            log.info("Google: yangi hisob %s", uid)
+        if not await db.desk_confirm(st[2:], uid, name, ""):
+            return _apage(False, "Kirish kodi eskirdi — ilovada qayta bosing. / The code expired — try again in the app.")
+        return _apage(True, ok_t)
+    p = st.split(".")
+    if len(p) == 4 and p[0] == "l" and p[1].isdigit() and p[2].isdigit() and int(p[2]) > time.time() \
+            and _hm(f"{p[1]}.{p[2]}") == p[3]:
+        if not await db.auth_link("google", sub, int(p[1]), email):
+            return _apage(False, "Bu Google hisobi boshqa hisobga ulangan. / This Google account is linked to another account.")
+        return _apage(True, ok_t)
+    return _apage(False, "Havola yaroqsiz. / Invalid link.")
+
+
+async def auth_warm(_app=None):
+    """683: Telegram -> Telegram'siz hisob xaritasi (initData tekshiruvi va bildirishnomalar uchun)."""
+    import web as _w
+    try:
+        for r in await db.auth_tg_all():
+            _w.TG2EXT[int(r["sub"])] = r["user_id"]
+            _w.EXT2TG[r["user_id"]] = int(r["sub"])
+    except Exception:
+        log.warning("Ulangan Telegram ro'yxati olinmadi", exc_info=True)
+
+
 async def api_desk(request):
     """452: kompyuter ilovasiga Telegram orqali kirish.
     op=start -> {tok, url (t.me/<bot>?start=desk_<tok>)}; op=poll {tok} -> {ok:false} yoki {ok, sid, user}.
@@ -2674,7 +2796,10 @@ async def api_desk(request):
             raise web.HTTPServiceUnavailable()
         import hashlib as _hl
         code = f"{int(_hl.sha256(tok.encode()).hexdigest()[:8], 16) % 10000:04d}"     # 482: botdagi kod bilan bir xil
-        return web.json_response({"tok": tok, "code": code, "url": f"https://t.me/{bot}?start=desk_{tok}"}, headers=NO_CACHE)
+        out = {"tok": tok, "code": code, "url": f"https://t.me/{bot}?start=desk_{tok}"}
+        if _gcid():
+            out["g"] = _gurl(request, "t." + tok)        # 683: Google orqali kirish — o'sha tok bilan (poll bir xil)
+        return web.json_response(out, headers=NO_CACHE)
     if op == "poll":
         tok = str(body.get("tok") or "")
         if not re.fullmatch(r"[A-Za-z0-9_-]{20,40}", tok):
@@ -2682,8 +2807,10 @@ async def api_desk(request):
         r = await db.desk_take(tok)
         if not r or not DESK_SIGN:
             return web.json_response({"ok": False}, headers=NO_CACHE)
-        return web.json_response({"ok": True, "sid": DESK_SIGN(r["user_id"]),
-                                  "user": {"id": r["user_id"], "first_name": r["name"] or "", "username": r["uname"] or ""}},
+        import web as _w
+        uid = _w.TG2EXT.get(r["user_id"], r["user_id"])     # 683: Telegram'siz hisobga ulangan Telegram bilan kirish
+        return web.json_response({"ok": True, "sid": DESK_SIGN(uid),
+                                  "user": {"id": uid, "first_name": r["name"] or "", "username": r["uname"] or ""}},
                                  headers=NO_CACHE)
     if op == "revoke":
         # 483: barcha kompyuter sessiyalarini bekor qilish; chaqirgan kompyuterga yangi sessiya qaytariladi (u chiqib ketmaydi)
@@ -2696,6 +2823,54 @@ async def api_desk(request):
         _w.DESK_REV[uid] = await db.desk_revoke(uid)
         sid = DESK_SIGN(uid) if (DESK_SIGN and idata.startswith("desk.") and body.get("keep") is not False) else None
         return web.json_response({"ok": True, "sid": sid}, headers=NO_CACHE)
+    if op in ("auths", "glink", "tglink", "tglinkpoll"):
+        # 683: kirish usullari — holat, Google'ni ulash, Telegram'siz hisobga Telegram'ni ulash
+        await desk_rev_sync()
+        uid = _verify(str(body.get("initData") or ""))
+        if uid is None:
+            raise web.HTTPForbidden()
+        import web as _w
+        ext = uid >= _w.EXT_BASE
+        if op == "auths":
+            g = [r["email"] or "Google" for r in await db.auth_of(uid) if r["provider"] == "google"]
+            return web.json_response({"ext": ext, "tg": (not ext) or uid in _w.EXT2TG, "google": g[0] if g else None,
+                                      "gon": bool(_gcid())}, headers=NO_CACHE)
+        if op == "glink":
+            if not _gcid():
+                raise web.HTTPServiceUnavailable()
+            exp = int(time.time()) + 900
+            return web.json_response({"url": _gurl(request, f"l.{uid}.{exp}.{_hm(f'{uid}.{exp}')}")}, headers=NO_CACHE)
+        if not ext:
+            raise web.HTTPBadRequest()
+        if op == "tglink":
+            tok = secrets.token_urlsafe(18)
+            if not bot or not await db.desk_new(tok):
+                raise web.HTTPServiceUnavailable()
+            now = time.time()
+            for k in [k for k, v in _TGL.items() if now - v[1] > 1000]:
+                _TGL.pop(k, None)
+            _TGL[tok] = (uid, now)
+            import hashlib as _hl
+            code = f"{int(_hl.sha256(tok.encode()).hexdigest()[:8], 16) % 10000:04d}"
+            return web.json_response({"tok": tok, "code": code, "url": f"https://t.me/{bot}?start=desk_{tok}"}, headers=NO_CACHE)
+        tok = str(body.get("tok") or "")
+        pend = _TGL.get(tok)
+        if not pend or pend[0] != uid:
+            raise web.HTTPBadRequest()
+        r = await db.desk_take(tok)
+        if not r:
+            return web.json_response({"ok": False}, headers=NO_CACHE)
+        _TGL.pop(tok, None)
+        tg = int(r["user_id"])
+        # egasi qarori: shu Telegram'da allaqachon hisob bo'lsa (botdan ulashdan oldin foydalangan) — rad, hisoblar aralashmaydi
+        fs = await db.user_first_seen(tg)
+        if tg in _w.TG2EXT or tg >= _w.EXT_BASE or (fs is not None and fs.timestamp() < pend[1] - 60):
+            return web.json_response({"ok": False, "err": "tg_exists"}, headers=NO_CACHE)
+        if not await db.auth_link("tg", str(tg), uid):
+            return web.json_response({"ok": False, "err": "tg_exists"}, headers=NO_CACHE)
+        _w.TG2EXT[tg], _w.EXT2TG[uid] = uid, tg
+        log.info("Telegram ulandi: hisob %s", uid)
+        return web.json_response({"ok": True}, headers=NO_CACHE)
     if op == "me":
         await desk_rev_sync()
         uid = _verify(str(body.get("initData") or ""))
@@ -5561,6 +5736,7 @@ def routes() -> list:
         web.post("/api/app/chart", api_chart),
         web.post("/api/app/chartpub", api_chartpub),
         web.post("/api/app/desk", api_desk),
+        web.post("/auth/google/cb", auth_google_cb),
         web.post("/api/app/avatar", api_avatar),
         web.post("/api/app/orderflow", api_orderflow),
         web.post("/api/app/dfcandles", api_dfcandles),

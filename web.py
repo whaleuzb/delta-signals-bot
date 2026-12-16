@@ -276,6 +276,10 @@ MEMBER_TTL = 300.0
 
 
 DESK_DAYS = 180
+# 683: Telegram'siz hisoblar (ID ≥ EXT_BASE) va ularga ulangan Telegram: tg_id -> hisob, hisob -> tg_id (ishga tushishda bazadan)
+EXT_BASE = 8_000_000_000_000_000
+TG2EXT: dict = {}
+EXT2TG: dict = {}
 DESK_REV: dict = {}       # 483: user_id -> bekor qilingan vaqt (epoch); webapp.desk_rev_sync yangilaydi
 
 
@@ -328,9 +332,10 @@ def verify_init_data(init_data: str, token: str | None = None) -> int | None:
     try:
         if time.time() - int(pairs.get("auth_date", "0")) > INIT_MAX_AGE:
             return None
-        return int(json.loads(pairs.get("user", "{}"))["id"])
+        tg = int(json.loads(pairs.get("user", "{}"))["id"])
     except (ValueError, KeyError, TypeError):
         return None
+    return TG2EXT.get(tg, tg)          # 683: Telegram'siz hisobga ulangan Telegram — o'sha hisob
 
 
 async def is_member(ws, uid: int) -> bool:
@@ -526,6 +531,7 @@ def build_app() -> web.Application:
     import monitor
     app.on_startup.append(monitor.loop)            # 639: xatolar admin'ga        # 636: ishga tushgach birjalar bo'yicha o'z-o'zini tekshirish (log)
     app.on_startup.append(webapp.cg_map_warm)
+    app.on_startup.append(webapp.auth_warm)        # 683: Telegram -> Telegram'siz hisob xaritasi
     if os.getenv("STAGING") == "1":
         # 636: staging — Telegramga xabar yuboradigan, to'lov/birja hisoblarini o'zgartiradigan fon ishlari o'chiq
         log.warning("STAGING rejimi: xabar/to'lov/birja fon ishlari ishga tushirilmadi")

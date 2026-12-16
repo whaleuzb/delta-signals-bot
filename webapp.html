@@ -192,7 +192,7 @@ h3 small{font-size:12px;color:var(--mut);font-weight:600}
 .acts{display:flex;flex-wrap:wrap;gap:6px}
 /*490*/#dsklog{position:fixed;inset:0;z-index:900;display:grid;place-items:center;padding:16px;background:radial-gradient(ellipse at 50% 30%,rgba(194,242,58,.08),transparent 60%),#050506}
 #dsklog .dl{width:min(380px,100%);padding:30px 26px;border-radius:22px;text-align:center}#dsklog .dlg{display:block;width:220px;height:220px;margin:-40px auto -52px;mix-blend-mode:screen}
-#dsklog h2{margin:0 0 4px;font-size:20px;letter-spacing:-.02em}#dsklog p{font-size:13px;line-height:1.5;color:rgba(232,236,223,.7);margin:16px 0 20px}#dsklog .btn{width:100%;padding:13px;font-size:14px}
+#dsklog h2{margin:0 0 4px;font-size:20px;letter-spacing:-.02em}#dsklog p{font-size:13px;line-height:1.5;color:rgba(232,236,223,.7);margin:16px 0 20px}#dsklog .btn{width:100%;padding:13px;font-size:14px}#dsklog .gbtn{background:#fff;color:#1f1f1f;border:1px solid #dadce0;display:flex;align-items:center;justify-content:center;gap:10px;font-weight:600;margin-bottom:10px}#dsklog .gbtn[hidden]{display:none}
 #dsklog .dkc{font-size:15px;margin-bottom:6px}#dsklog .dkc b{font-size:26px;letter-spacing:.2em;color:#c2f23a;display:block;margin-top:4px}#dsklog .dkh{font-size:12px;color:rgba(232,236,223,.7);margin-bottom:14px}#dsklog .dlw{margin-top:16px;font-size:12px;line-height:1.5}#dsklog code{display:block;margin-top:6px;word-break:break-all;user-select:all;font-size:11px;padding:8px;border-radius:8px;background:rgba(255,255,255,.05)}
 /* 490: kirish ekrani — ikki ustun */
 #dsklog{overflow:auto}#dsklog .dsw{display:grid;grid-template-columns:minmax(0,1.35fr) 380px;gap:44px;align-items:center;width:min(1240px,100%)}
@@ -936,6 +936,8 @@ function adCard(k,L,cls){if(k=='df'&&bfOn()){var bt=BF.t[L]||BF.t.uz;return'<a c
  var a=ADS[k],t=a.t[L]||a.t.uz,dp=k=='dw'&&dwPick();if(dp)t=[t[0],dp.n+(dp.usd?' — $'+dp.usd:''),t[2]];var lg=k=='df'?(typeof dfLogo=='function'?dfLogo(26):''):(k=='bn'||k=='bn2')?bnLogo(24):'<span>Δ</span>';
  return'<a class="adc '+(k=='bn2'?'bn':k)+(cls?' '+cls:'')+'" data-ad="'+k+'" onclick="adGo(\''+k+'\');return false" href="'+a.u+'"><span class="adl">'+lg+'</span><span><b>'+esc(t[0])+'</b><small>'+esc(t[1])+'</small></span><em>'+esc(t[2])+' ›</em></a>'}
 function adGo(k){var u=(k=='df'&&typeof S!='undefined'&&S.df)||(ADS[k]&&ADS[k].u);if(k=='dw')u+='/#catalog-browse';if(!u)return;try{if(typeof extOpen=='function'){extOpen(u);return}}catch(e){}try{if(typeof openLink=='function'){openLink(u);return}}catch(e){}window.open(u,'_blank')}
+/* 683: Google logotipi (rang — Google talabi; egasi kirish tugmalari uchun ruxsat bergan) */
+var GLOGO='<svg width="18" height="18" viewBox="0 0 48 48" style="flex:none"><path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.6-.4-3.9z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.6-.4-3.9z"/></svg>';
 function deskLogin(){var L=S.lang||'uz';try{var sl=localStorage.getItem('tc_lang');if(sl&&T[sl])L=sl}catch(e){}var TX={uz:[deskTau()?(window.__TC_MOBILE?'Android ilova':'Kompyuter uchun ilova'):'Web versiya','Kirish uchun Telegram\'da botni oching va «Start» tugmasini bosing.','Telegram orqali kirish','Telegram\'da tasdiqlanishini kutyapmiz…','Havola ochilmadimi? Uni nusxalab Telegram\'da oching:'],
   ru:[deskTau()?(window.__TC_MOBILE?'Приложение для Android':'Приложение для компьютера'):'Веб-версия','Чтобы войти, откройте бота в Telegram и нажмите «Start».','Войти через Telegram','Ждём подтверждения в Telegram…','Ссылка не открылась? Скопируйте её и откройте в Telegram:'],
   en:[deskTau()?(window.__TC_MOBILE?'Android app':'Desktop app'):'Web version','To sign in, open the bot in Telegram and press “Start”.','Sign in with Telegram','Waiting for confirmation in Telegram…','Link did not open? Copy it and open in Telegram:']}[L]||[];
@@ -950,14 +952,14 @@ function deskLogin(){var L=S.lang||'uz';try{var sl=localStorage.getItem('tc_lang
   +'<div class="dsxd" id="dsxd">'+SI.map(function(n,i){return'<i'+(i?'':' class="on"')+'></i>'}).join('')+'</div>'
   +'<ul class="dsxf">'+SX[2].map(function(t){return'<li>'+esc(t)+'</li>'}).join('')+'</ul>'
   +'<div class="dsxp"><span>'+esc(SX[4])+'</span>'+adCard('df',L)+adCard('dw',L)+adCard('bn',L)+'</div></div>'
-  +'<div class="dl glass"><img class="dlg" src="/desktop/logo.png" alt="Trade Control"><div class="m">'+esc(TX[0])+'</div><p>'+esc(TX[1])+'</p><button class="btn p" id="dskb">'+esc(TX[2])+'</button><div class="m dlw" id="dskw" hidden></div></div></div>';
+  +'<div class="dl glass"><img class="dlg" src="/desktop/logo.png" alt="Trade Control"><div class="m">'+esc(TX[0])+'</div><p>'+esc(TX[1])+'</p><button class="btn gbtn" id="dskg" hidden>'+GLOGO+esc(({uz:'Google orqali kirish',ru:'Войти через Google',en:'Continue with Google'})[L]||'Google')+'</button><button class="btn p" id="dskb">'+esc(TX[2])+'</button><div class="m dlw" id="dskw" hidden></div></div></div>';
  (function(){var k=0;setInterval(function(){var im=m.querySelectorAll('.dsxi img'),dt=m.querySelectorAll('#dsxd i');if(!im.length||!document.body.contains(m))return;k=(k+1)%im.length;im.forEach(function(x,j){x.classList.toggle('on',j==k)});dt.forEach(function(x,j){x.classList.toggle('on',j==k)});var c=document.getElementById('dsxc');if(c)c.textContent=SX[3][k]},5000)})();
  document.body.appendChild(m);var tm=null,end=0;
  /* 654: kirish kodi sahifa ochilishi bilan oldindan olinadi — tugma bosilganda Telegram DARHOL (foydalanuvchi bosishi ichida) ochiladi.
     Avval kod bosgandan keyin so'ralardi: iPhone Safari kechikkan window.open'ni bloklardi, sahifa t.me'ga almashib,
     kutayotgan sahifa yo'qolardi (kirish hech qachon tugamasdi). Brauzerga qaytilganda darhol tekshiriladi. */
  var D0=null,D0at=0,pollOn=false,pollF=null;
- var pre=function(){return fetch('/api/app/desk',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:'start'})}).then(function(r){if(!r.ok)throw r.status;return r.json()}).then(function(d){D0=d;D0at=Date.now();return d})};
+ var pre=function(){return fetch('/api/app/desk',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:'start'})}).then(function(r){if(!r.ok)throw r.status;return r.json()}).then(function(d){D0=d;D0at=Date.now();var gb=document.getElementById('dskg');if(gb)gb.hidden=!d.g;return d})};
  /* 657: server kodi 15 daqiqa yashaydi — ko'rinib turgan sahifada 3 daqiqada yangilanadi (bosilganda ≥11 daqiqa qoladi); fondagi sahifa so'ramaydi */
  var fresh=function(){if(!pollOn&&!document.hidden&&document.body.contains(m)&&Date.now()-D0at>3*60000)pre().catch(function(){})};
  if(!document.hidden)pre().catch(function(){});setInterval(fresh,30000);document.addEventListener('visibilitychange',fresh);
@@ -967,6 +969,10 @@ function deskLogin(){var L=S.lang||'uz';try{var sl=localStorage.getItem('tc_lang
    tm=setInterval(pollF,2000)};
  document.addEventListener('visibilitychange',function(){if(!document.hidden&&pollOn&&pollF)pollF()});
  window.addEventListener('focus',function(){if(pollOn&&pollF)pollF()});
+ /* 683: Google — accounts.google.com tizim brauzerida (ilova ichida Google kirishni bloklaydi); natija serverga, sessiya — o'sha poll */
+ document.getElementById('dskg').onclick=function(){var d=D0;if(!d||!d.g||Date.now()-D0at>11*60000){toast(PI.warn);fresh();return}
+   if(deskTau())extOpen(d.g);else{var w=null;try{w=window.open(d.g,'_blank')}catch(e){}if(!w){location.href=d.g;return}}
+   var ww=document.getElementById('dskw');ww.hidden=false;ww.innerHTML='<div class="dkh">'+esc(({uz:'Brauzerda Google hisobingizni tanlang — keyin bu yerga qayting.',ru:'Выберите аккаунт Google в браузере — затем вернитесь сюда.',en:'Choose your Google account in the browser — then come back here.'})[L]||'')+'</div>';poll(d)};
  document.getElementById('dskb').onclick=function(){var b=this;
    if(D0&&Date.now()-D0at<4*60000){var d=D0;var w=null;try{w=window.open(d.url,'_blank')}catch(e){}if(!w){var a=document.createElement('a');a.href=d.url;a.target='_blank';a.rel='noopener';document.body.appendChild(a);a.click();a.remove()}show(d);poll(d);return}
    b.disabled=true;pre().then(function(d){b.disabled=false;show(d);poll(d)}).catch(function(){b.disabled=false;toast(PI.warn)})}}
@@ -3734,9 +3740,9 @@ var PROX={uz:{kick:'Order flow',sv:'37% gacha tejash',now:'Hozir: Bepul',fh:'IMK
 function proCalc(d,p){var m=(d.plans||[]).filter(function(x){return x.code=='m1'})[0],base=m&&p.code!='life'?m.usd*p.days/30:0,sv=base-p.usd;
  return{pm:p.code=='life'?0:p.usd/(p.days/30),base:sv>.5?base:0,sv:sv>.5?sv:0}}
 /* 675: Telegram Stars faqat Telegram ichida (bot mini-ilovasi); sayt, brauzer, kompyuter/mobil ilovada — faqat USDT (egasi qarori) */
-function proStars(){return!!(tg&&tg.initData)&&!DESK}
+function proStars(){return!!(tg&&tg.initData)&&!DESK&&!S.nost}   /* 683: Telegram'siz hisob (server nost) — Stars yo'q */
 function proPlans(T){var el=document.getElementById('pwpl');if(!el)return;var bx=document.querySelector('#prow .pwb');if(bx)bx.classList.remove('pay');var draw=function(d){el.className='';var P=d.plans||[],p=P.filter(function(x){return x.code==PRO_SEL})[0]||P[P.length>4?4:0];if(!p){el.innerHTML='';return}PRO_SEL=p.code;
-  var nets=d.usdt||[],ST=proStars();if(!PRO_M||(PRO_M=='stars'&&!ST)||(PRO_M!='stars'&&nets.indexOf(PRO_M.split(':')[1])<0))PRO_M=ST||!nets.length?'stars':'usdt:'+nets[0];var c=proCalc(d,p),f2=function(v){return'$'+(Math.round(v*100)/100).toFixed(2)};
+  S.nost=!!d.nost;var nets=d.usdt||[],ST=proStars();if(!PRO_M||(PRO_M=='stars'&&!ST)||(PRO_M!='stars'&&nets.indexOf(PRO_M.split(':')[1])<0))PRO_M=ST||!nets.length?'stars':'usdt:'+nets[0];var c=proCalc(d,p),f2=function(v){return'$'+(Math.round(v*100)/100).toFixed(2)};
   el.innerHTML=(PRO_OPEN?'<div class="pwr pwo" data-pw="uopen"><b>'+esc(T.u_open)+'</b><span>'+(+PRO_OPEN.amount).toFixed(4)+' USDT · '+esc(PRO_OPEN.net)+'</span><i>'+esc(T.u_txin)+' →</i></div>':'')
    +'<div class="pwtabs">'+P.map(function(x){return'<span class="'+(x.code==p.code?'on':'')+'" data-pw="tab" data-pl="'+esc(x.code)+'">'+esc(x.name)+'</span>'}).join('')+'</div>'
    +'<div class="pwft"><div class="h"><span>'+esc(T.fh)+'</span><i>'+esc(T.fr)+'</i><b>Pro</b></div>'+T.ft.map(function(r){return'<div><span>'+esc(r[0])+'</span><i>'+esc(r[1])+'</i><b>'+esc(r[2])+'</b></div>'}).join('')+'</div>'
@@ -4762,8 +4768,28 @@ function profile(v,w){var u=(tg&&tg.initDataUnsafe&&tg.initDataUnsafe.user)||{};
   +'<span class="tag" style="position:static">'+esc(t('open_n',{n:x.open||0}))+'</span></div>'}).join('');
  if(!S.pub)h+='<div class="card glass acc rise" style="min-height:0;margin-top:14px" onclick="openRef()"><h2>'+esc(t('ref_title'))+'</h2><div class="s">'+esc(t('ref_sub'))+'</div><div class="deco">'+ic('gift',40)+'</div></div>';
  h+='<h3 class="rise" style="font-size:15px">'+esc(t('ui_lang'))+'</h3><div class="chips rise">'+[['uz',"O'zbek"],['ru','Русский'],['en','English']].map(function(l){return'<span class="chip glass'+(S.lang==l[0]?' on':'')+'" onclick="setLang(\''+l[0]+'\')">'+l[1]+'</span>'}).join('')+'</div>';
+ if(!S.pub)h+='<div id="authbox"></div>';   /* 683: kirish usullari */
  h+='<button class="btn p full rise" style="width:100%;margin-top:10px;padding:13px;font-size:14px" onclick="toBot()">'+ic('bot',16)+' '+esc(t('back_bot'))+'</button>';
- v.innerHTML=h}
+ v.innerHTML=h;if(!S.pub)authLoad()}
+/* 683: kirish usullari — Google (ulash), Telegram'siz hisobga Telegram (ixtiyoriy). Telegram'da allaqachon hisob bo'lsa — rad (egasi qarori) */
+function authTx(k){var L=S.lang=='ru'?1:S.lang=='en'?2:0;return({h:['Kirish usullari','Способы входа','Sign-in methods'],lk:['Ulash','Привязать','Link'],
+ gs:['Ulangan bo\'lsa, saytda va ilovalarda Google bilan kirasiz','Если привязан — входите через Google на сайте и в приложениях','When linked, sign in with Google on the web and in the apps'],
+ ts:['Telegram ulansa — bot bildirishnomalari va Telegram ichida ochish','Привяжите Telegram — уведомления бота и вход внутри Telegram','Link Telegram — bot notifications and opening inside Telegram'],
+ wait:['Telegram\'da botda «Ha, bu men» ni bosing. Kod: ','В Telegram нажмите в боте «Да, это я». Код: ','In Telegram press “Yes, it\'s me” in the bot. Code: '],
+ ok:['Ulandi','Привязано','Linked'],ex:['Bu Telegram\'da allaqachon hisob bor — u bilan kirib, Sozlamalarda Google\'ni ulang','В этом Telegram уже есть аккаунт — войдите через него и привяжите Google в настройках','This Telegram already has an account — sign in with it and link Google in settings'],
+ gw:['Brauzerda Google hisobingizni tanlang','Выберите аккаунт Google в браузере','Choose your Google account in the browser']})[k][L]}
+function authLoad(){api('desk',{op:'auths'}).then(function(d){S.auths=d;authDraw()}).catch(function(){})}
+function authDraw(){var b=document.getElementById('authbox'),d=S.auths;if(!b||!d)return;if(!d.ext&&!d.gon&&!d.google){b.innerHTML='';return}
+ var row=function(ic0,nm,sub,right){return'<div class="card glass" style="min-height:0;display:flex;align-items:center;gap:12px;padding:12px 14px;margin-top:8px">'+ic0+'<div style="flex:1;min-width:0"><div style="font-weight:700;font-size:14px">'+esc(nm)+'</div><div class="m" style="font-size:11px;overflow:hidden;text-overflow:ellipsis">'+esc(sub)+'</div></div>'+right+'</div>'};
+ var okb='<span class="tag" style="position:static;color:var(--g)">✓ '+esc(authTx('ok'))+'</span>',lb=function(f){return'<button class="btn glass" style="width:auto;padding:7px 14px;font-size:12px;margin:0" onclick="'+f+'()">'+esc(authTx('lk'))+'</button>'};
+ var h='<h3 class="rise" style="font-size:15px">'+esc(authTx('h'))+'</h3>';
+ if(d.gon||d.google)h+=row(GLOGO,'Google',d.google||authTx('gs'),d.google?okb:lb('authG'));
+ h+=row('<span style="color:#2aabee;flex:none">'+ic('bot',18)+'</span>','Telegram',d.tg?'':authTx('ts'),d.tg?okb:lb('authTg'));
+ b.innerHTML=h+'<div class="m" id="authw" style="font-size:12px;margin-top:6px"></div>'}
+function authG(){api('desk',{op:'glink'}).then(function(d){if(!d.url)return;openLink(d.url);var w=document.getElementById('authw');if(w)w.textContent=authTx('gw');var n=0;clearInterval(S.authT);
+  S.authT=setInterval(function(){if(++n>60||!document.getElementById('authbox')){clearInterval(S.authT);return}api('desk',{op:'auths'}).then(function(x){if(x.google){clearInterval(S.authT);S.auths=x;authDraw();toast(esc(authTx('ok')))}}).catch(function(){})},3000)}).catch(function(){toast(PI.warn)})}
+function authTg(){api('desk',{op:'tglink'}).then(function(d){openLink(d.url);var w=document.getElementById('authw');if(w)w.textContent=authTx('wait')+d.code;var n=0;clearInterval(S.authT);
+  S.authT=setInterval(function(){if(++n>440){clearInterval(S.authT);return}api('desk',{op:'tglinkpoll',tok:d.tok}).then(function(x){if(x.ok){clearInterval(S.authT);toast(esc(authTx('ok')));authLoad()}else if(x.err){clearInterval(S.authT);var w2=document.getElementById('authw');if(w2)w2.textContent=authTx('ex')}}).catch(function(){})},2000)}).catch(function(){toast(PI.warn)})}
 
 /* ===== 244: Top, Turnir, guruh sahifasi (ochiq sahifalar ilova ichida) ===== */
 S.top=null;S.topSeg='groups';S.tour=null;S.page=null;
