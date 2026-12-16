@@ -201,6 +201,11 @@ const TG = () => { window.Telegram = {WebApp: {initData: 'user=%7B%22id%22%3A5%7
       return J({}) });
     await p.goto('https://x.test/app?desk=1'); await p.waitForTimeout(1500);
     const has = await p.evaluate(() => !!document.getElementById('dskpk') && !!document.getElementById('dskpr'));
+    // 686: kirish va ro'yxat alohida — boshida faqat «Passkey bilan kirish», tab almashganda faqat ro'yxat tugmasi
+    const s0 = await p.evaluate(() => !document.getElementById('dskpk').hidden && document.getElementById('dskpr').hidden);
+    await p.click('.dltab button[data-lm="up"]', {timeout: 4000}).catch(() => {});   // haqiqiy bosish — ustini hech narsa to'smasin (logotip)
+    const tabs = s0 && await p.evaluate(() => document.getElementById('dskpk').hidden && !document.getElementById('dskpr').hidden && /ro'yxat/i.test(document.getElementById('dskb').textContent));
+    check("kirish oynasi: «Kirish» va «Ro'yxatdan o'tish» tablari alohida tugmalar bilan", tabs);
     await p.click('#dskpr'); await p.waitForTimeout(2500);
     await p.goto('https://x.test/app?desk=1&m=1'); await p.waitForTimeout(1200);
     await p.evaluate(() => pkGo('login')).catch(() => {}); await p.waitForTimeout(2500);
