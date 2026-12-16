@@ -2,7 +2,7 @@
 Izohlar (/* */, <!-- -->, # ...) va CSS selektor ichidagi href naqshi hisobga olinmaydi."""
 import re, sys
 BAD = r'(?i)tradingview|trading view|bookmap|coinglass|exocharts|tradinglite|tensorcharts|coinalyze|hyblock|\batas\b'
-FILES = ['webapp.html', 'desk.html', 'landing/index.html', 'i18n.py', 'bot.py', 'guide.py']
+FILES = ['webapp.html', 'desk.html', 'landing/index.html', 'i18n.py', 'bot.py', 'guide.py', 'legal.py']
 bad = 0
 for f in FILES:
     s = open(f, encoding='utf-8').read()

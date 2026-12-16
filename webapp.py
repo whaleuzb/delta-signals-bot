@@ -5884,6 +5884,16 @@ async def app_page(request):
     return web.Response(body=c[0], content_type="text/html", charset="utf-8", headers=hdr)
 
 
+async def legal_page(request):
+    """688: /privacy va /terms (uz/ru/en; ?lang=). Google kirish ilovasini nashr qilish uchun kerak."""
+    import legal
+    kind = request.path.strip("/")
+    lang = request.query.get("lang") or ("ru" if "ru" in request.headers.get("Accept-Language", "")[:2] else
+                                         "en" if request.headers.get("Accept-Language", "")[:2] == "en" else "uz")
+    return web.Response(text=legal.render(kind, lang, request.app.get("bot_username") or ""), content_type="text/html",
+                        headers={"Cache-Control": "public, max-age=600"})
+
+
 async def api_ver(request):
     return web.json_response({"v": PAGE_VER}, headers=NO_CACHE)
 
@@ -5895,6 +5905,8 @@ def routes() -> list:
         web.get("/invite.jpg", invite_jpg),
         web.get("/desktop", desktop_page),
         web.get("/site", landing_page),
+        web.get("/privacy", legal_page),
+        web.get("/terms", legal_page),
         web.get(r"/l/{name}.{ext:(webp|jpg|mp4)}", landing_file),
         web.get("/robots.txt", robots_txt),
         web.get("/sitemap.xml", sitemap_xml),

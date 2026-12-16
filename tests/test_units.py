@@ -760,6 +760,30 @@ async def google_testing():
     check("687: Google sinov rejimi — faqat ?gt=1 qurilmada; o'chiq — hammaga; ID yo'q — hech kimga", (a, b, c, d) == (False, True, True, False))
 
 
+async def legal_pages():
+    """688: /privacy va /terms — uch tilda, aloqa (bot, CONTACT_EMAIL), sayt pastida havolalar."""
+    import legal
+    o = os.environ.get("CONTACT_EMAIL")
+    os.environ["CONTACT_EMAIL"] = "help@example.org"
+    try:
+        class R:
+            path = "/privacy"
+            query = {"lang": "ru"}
+            headers = {}
+            app = {"bot_username": "tcbot"}
+        r = await webapp.legal_page(R())
+        ok_all = all("<h1>" in legal.render(k, l, "b") for k in ("privacy", "terms") for l in ("uz", "ru", "en"))
+    finally:
+        if o is None:
+            os.environ.pop("CONTACT_EMAIL", None)
+        else:
+            os.environ["CONTACT_EMAIL"] = o
+    land = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "landing", "index.html"), encoding="utf-8").read()
+    check("688: maxfiylik/shartlar sahifalari — 3 til, aloqa (bot + email), saytda havolalar",
+          ok_all and r.status == 200 and "Политика конфиденциальности" in r.text and "@tcbot" in r.text and "help@example.org" in r.text
+          and 'href="/privacy?lang=__LANG__"' in land and 'href="/terms?lang=__LANG__"' in land)
+
+
 async def main():
     await candles_live_src()
     await stocks()
@@ -785,6 +809,7 @@ async def main():
     await google_auth()
     await passkey_api()
     await google_testing()
+    await legal_pages()
 
 
 asyncio.run(main())
