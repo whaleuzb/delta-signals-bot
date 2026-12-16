@@ -277,6 +277,14 @@ async def handle(c: httpx.AsyncClient, url: str, item: dict) -> bool:
     return True
 
 
+def _why(e: Exception) -> str:
+    """695: xato turi + qisqa matn / HTTP kodi (avval faqat tur yozilardi — sababni bilib bo'lmasdi)."""
+    resp = getattr(e, "response", None)
+    if resp is not None:
+        return f"HTTP {resp.status_code}"
+    return f"{type(e).__name__}: {str(e)[:160]}" if str(e) else type(e).__name__
+
+
 async def scan_once() -> int:
     """Yangi bloklarni o'qiydi (bitta aylanish bitta RPC bilan; ishlamasa — keyingisi). Qayta ishlangan o'tkazmalar soni."""
     import db
@@ -317,7 +325,7 @@ async def scan_once() -> int:
                 return n
             except Exception as e:
                 err = e
-                _log.info("BSC RPC %s ishlamadi: %s", url.split("/")[2], type(e).__name__)
+                _log.info("BSC RPC %s ishlamadi: %s", url.split("/")[2], _why(e))
     raise RuntimeError(f"BSC RPC'larning hech biri ishlamadi: {type(err).__name__}")
 
 

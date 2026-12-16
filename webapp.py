@@ -665,24 +665,32 @@ def _usdt_inv_json(inv) -> dict:
             "st": g("status", "pending"), "claim": g("claim_tx")}
 
 
+USDT_SCAN_STALE, USDT_SCAN_SLEEP = 300, 15
+
+
 async def usdt_scan_loop(_app=None):
     """540: BSC skaneri — har 15 s (Dip Funded risk worker kabi). Manzil sozlanmagan bo'lsa ishlamaydi."""
     import usdtpay
 
     async def run():
-        await asyncio.sleep(30)
-        warned = 0.0
+        await asyncio.sleep(USDT_SCAN_SLEEP * 2)
+        warned, ok_at = 0.0, time.time()
         while True:
             if config.USDT_BEP20_ADDR:
                 try:
                     n = await usdtpay.scan_once()
+                    ok_at = time.time()
                     if n:
                         log.info("USDT skaner: %s ta o'tkazma", n)
                 except Exception as e:
-                    if time.time() - warned > 600:
+                    # 695: bitta aylanish yiqilsa keyingisi o'sha bloklarni qayta o'qiydi (to'lov yo'qolmaydi) —
+                    # ogohlantirish faqat 5 daqiqa birorta muvaffaqiyatli aylanish bo'lmasa (to'lovlar kechikmoqda)
+                    if time.time() - ok_at > USDT_SCAN_STALE and time.time() - warned > 600:
                         warned = time.time()
-                        log.warning("USDT skaner: %s", e)
-            await asyncio.sleep(15)
+                        log.warning("USDT skaner: %d daqiqa ishlamayapti — %s", (time.time() - ok_at) // 60, e)
+                    else:
+                        log.info("USDT skaner: %s", e)
+            await asyncio.sleep(USDT_SCAN_SLEEP)
     asyncio.get_running_loop().create_task(run())
 
 

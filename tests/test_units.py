@@ -959,6 +959,39 @@ async def dl_proxy():
           r.status == 200 and body == data and 'filename="TradeController-0.1.6.apk"' in cd and "android.package" in ct and r2.status == 404)
 
 
+async def usdt_scan_quiet():
+    """695: BSC skaneri — vaqti-vaqti bilan yiqilishi WARNING emas (keyingi aylanish qayta o'qiydi); uzoq uzilishda bitta WARNING."""
+    import logging, usdtpay, config
+    async def run(pattern, secs):
+        recs = []
+        class H(logging.Handler):
+            def emit(self, r): recs.append(r)
+        h = H(); webapp.log.addHandler(h)
+        o = (usdtpay.scan_once, config.USDT_BEP20_ADDR, webapp.USDT_SCAN_STALE, webapp.USDT_SCAN_SLEEP)
+        t0 = time.time()
+        async def fake():
+            if pattern(time.time() - t0):
+                raise RuntimeError("BSC RPC'larning hech biri ishlamadi: RuntimeError")
+            return 0
+        usdtpay.scan_once, config.USDT_BEP20_ADDR = fake, "0x" + "1" * 40
+        webapp.USDT_SCAN_STALE, webapp.USDT_SCAN_SLEEP = 0.3, 0.02
+        before = set(asyncio.all_tasks())
+        try:
+            await webapp.usdt_scan_loop()
+            await asyncio.sleep(secs)
+        finally:
+            for t in set(asyncio.all_tasks()) - before:
+                t.cancel()
+            await asyncio.sleep(0)
+            usdtpay.scan_once, config.USDT_BEP20_ADDR, webapp.USDT_SCAN_STALE, webapp.USDT_SCAN_SLEEP = o
+            webapp.log.removeHandler(h)
+        return [r for r in recs if r.levelno >= logging.WARNING and "USDT skaner" in r.getMessage()]
+    flaky = await run(lambda t: int(t * 10) % 2 == 0, 1.0)      # 0.1 s yiqilish / 0.1 s ishlash
+    down = await run(lambda t: True, 1.0)                          # to'liq uzilish
+    check(f"695: USDT skaner — vaqtinchalik yiqilish WARNING emas ({len(flaky)}), uzoq uzilish — bitta WARNING ({len(down)})",
+          len(flaky) == 0 and len(down) == 1 and "ishlamayapti" in down[0].getMessage())
+
+
 async def main():
     await candles_live_src()
     await stocks()
@@ -991,6 +1024,7 @@ async def main():
     await android_nav_anr()
     await app_ver()
     await dl_proxy()
+    await usdt_scan_quiet()
 
 
 asyncio.run(main())
