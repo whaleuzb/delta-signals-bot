@@ -4515,6 +4515,41 @@ async def api_app_ver(request):
     return web.json_response({"d": d, "a": a}, headers={"Cache-Control": "public, max-age=300"})
 
 
+# 694: ilova fayllari o'z domenimizdan (/dl/apk|exe|dmg) — sayt GitHub'ga o'tib ketmaydi. Fayl GitHub relizidan
+# oqim bilan uzatiladi (xotirada saqlanmaydi). Ilova ichidagi yangilanish tugmasi (693) GitHub havolasida qoladi:
+# u baribir tizim brauzerida ochiladi, o'z domenimiz esa ilova oynasida ochilib yuklanmay qolardi.
+_DL_EXT = {"win": "exe", "mac": "dmg", "and": "apk"}
+_DL_CT = {"apk": "application/vnd.android.package-archive", "exe": "application/vnd.microsoft.portable-executable",
+          "dmg": "application/x-apple-diskimage"}
+
+
+async def dl_file(request):
+    import aiohttp
+    k = request.match_info["k"]
+    rel = await _desk_release() or {}
+    A = rel.get("assets") or []
+    a = {"apk": _desk_pick((_DESK_C.get("and") or {}).get("assets") or [], ".apk"),
+         "exe": _desk_pick(A, "-setup.exe", ".exe", ".msi"), "dmg": _desk_pick(A, "universal.dmg", ".dmg")}.get(k)
+    if not a:
+        raise web.HTTPNotFound()
+    name = re.sub(r'[^A-Za-z0-9._+-]', "_", a.get("name") or f"TradeController.{k}")
+    async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=600, sock_connect=15)) as s:
+        async with s.get(a["browser_download_url"], headers={"User-Agent": "trade-controller"}) as r:
+            if r.status != 200:
+                log.warning("dl %s: GitHub %s", k, r.status)
+                raise web.HTTPBadGateway()
+            resp = web.StreamResponse(headers={"Content-Type": _DL_CT.get(k, "application/octet-stream"),
+                                               "Content-Disposition": f'attachment; filename="{name}"',
+                                               "Cache-Control": "no-cache"})
+            if r.content_length:
+                resp.content_length = r.content_length
+            await resp.prepare(request)
+            async for ch in r.content.iter_chunked(65536):
+                await resp.write(ch)
+            await resp.write_eof()
+            return resp
+
+
 _LAND_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "landing")
 _LAND_C: dict = {}
 LAND_HOSTS = ("tradecontroller.app", "www.tradecontroller.app")
@@ -4584,9 +4619,9 @@ async def landing_page(request):
             raw = fh.read()
         i, j = PAGE.find("var CEX=["), PAGE.find("var CXN=0;")
         rep = {"__TG__": f"https://t.me/{bot}" if bot else "#", "__VER__": _h.escape(str(rel.get("tag_name", "")).replace("desktop-v", "v")),
-               "__WIN__": _h.escape(win["browser_download_url"]) if win else "#", "__WINC__": "" if win else "off", "__WINS__": sz(win),
-               "__MAC__": _h.escape(mac["browser_download_url"]) if mac else "#", "__MACC__": "" if mac else "off", "__MACS__": sz(mac),
-               "__AND__": _h.escape(apk["browser_download_url"]) if apk else "#", "__ANDC__": "" if apk else "off", "__ANDS__": sz(apk),
+               "__WIN__": "/dl/exe" if win else "#", "__WINC__": "" if win else "off", "__WINS__": sz(win),
+               "__MAC__": "/dl/dmg" if mac else "#", "__MACC__": "" if mac else "off", "__MACS__": sz(mac),
+               "__AND__": "/dl/apk" if apk else "#", "__ANDC__": "" if apk else "off", "__ANDS__": sz(apk),
                "__CXL__": (PAGE[i:j] + "var CXN=0;") if 0 <= i < j else "",
                "__NEX__": str(len(re.findall(r"\[\s*'([a-z0-9]+)'", PAGE[i:PAGE.find("];", i)])) if i >= 0 else 9),
                "__LANG__": lang, "__TITLE__": _h.escape(_SEO[lang][0]), "__DESC__": _h.escape(_SEO[lang][1]),
@@ -4654,7 +4689,7 @@ async def desktop_page(request):
     rows.sort(key=lambda r: r[0] != me)
     ver = _h.escape(str(rel.get("tag_name", "")).replace("desktop-v", "v"))
     btn = "".join(
-        f'<a class="b{" p" if i == 0 else ""}" href="{_h.escape(a["browser_download_url"])}"><b>{n}</b>'
+        f'<a class="b{" p" if i == 0 else ""}" href="/dl/{_DL_EXT[k]}"><b>{n}</b>'
         f'<span>{_h.escape(a["name"])} · {a.get("size", 0) / 1048576:.1f} MB</span></a>' if a else
         f'<div class="b off"><b>{n}</b><span>tayyorlanmoqda…</span></div>'
         for i, (k, n, a) in enumerate(rows))
@@ -5953,6 +5988,7 @@ def routes() -> list:
         web.get("/sitemap.xml", sitemap_xml),
         web.get("/desk", desk_page),
         web.get("/upd.js", upd_js),
+        web.get(r"/dl/{k:(apk|exe|dmg)}", dl_file),
         web.get("/api/app/ver", api_app_ver),
         web.get("/web", web_entry),
         web.get("/manifest.webmanifest", pwa_manifest),

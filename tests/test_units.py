@@ -865,8 +865,8 @@ async def android_download():
     lt = body.decode("utf-8", "ignore") or land.text
     dt = dsk.text
     check("690: Android APK — saytda havola va data-and, /desktop'da Android telefonda birinchi",
-          'href="https://x/TradeController-0.1.4.apk"' in lt and 'data-and="https://x/TradeController-0.1.4.apk"' in lt
-          and "__AND" not in lt and dt.find("Android (APK)") < dt.find("Windows 10 / 11") and "8.2 MB" in dt)
+          'href="/dl/apk"' in lt and 'data-and="/dl/apk"' in lt
+          and "__AND" not in lt and 'href="/dl/apk"' in dt and dt.find("Android (APK)") < dt.find("Windows 10 / 11") and "8.2 MB" in dt)
 
 
 async def mexc_nosym():
@@ -934,6 +934,31 @@ async def app_ver():
           and inc and rs.count("window.__TC_VER = ") == 2)
 
 
+async def dl_proxy():
+    """694: /dl/apk — fayl o'z domenimizdan (GitHub'dan oqim), attachment nomi bilan; yo'q fayl — 404."""
+    from aiohttp import web as W
+    from aiohttp.test_utils import TestServer, TestClient
+    data = os.urandom(200000)
+    gh = W.Application(); gh.router.add_get("/f.apk", lambda r: W.Response(body=data))
+    gs = TestServer(gh); await gs.start_server()
+    async def fake_rel():
+        webapp._DESK_C["and"] = {"tag_name": "android-v0.1.6", "assets": [{"name": "TradeController-0.1.6.apk", "browser_download_url": str(gs.make_url("/f.apk"))}]}
+        return {"tag_name": "desktop-v0.1.6", "assets": []}
+    o = (webapp._desk_release, dict(webapp._DESK_C))
+    webapp._desk_release = fake_rel
+    app = W.Application(); app.router.add_get(r"/dl/{k:(apk|exe|dmg)}", webapp.dl_file)
+    c = TestClient(TestServer(app)); await c.start_server()
+    try:
+        r = await c.get("/dl/apk"); body = await r.read(); cd = r.headers.get("Content-Disposition", ""); ct = r.headers.get("Content-Type", "")
+        r2 = await c.get("/dl/exe")
+    finally:
+        await c.close(); await gs.close()
+        webapp._desk_release = o[0]
+        webapp._DESK_C.clear(); webapp._DESK_C.update(o[1])
+    check("694: /dl/apk — o'z domenimizdan to'liq fayl, attachment; exe yo'q → 404",
+          r.status == 200 and body == data and 'filename="TradeController-0.1.6.apk"' in cd and "android.package" in ct and r2.status == 404)
+
+
 async def main():
     await candles_live_src()
     await stocks()
@@ -965,6 +990,7 @@ async def main():
     await mexc_nosym()
     await android_nav_anr()
     await app_ver()
+    await dl_proxy()
 
 
 asyncio.run(main())
