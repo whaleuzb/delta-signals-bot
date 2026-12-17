@@ -1,6 +1,6 @@
 [package]
 name = "trade-controller"
-version = "0.1.6"
+version = "0.1.7"
 description = "Trade Controller — kompyuter ilovasi"
 edition = "2021"
 

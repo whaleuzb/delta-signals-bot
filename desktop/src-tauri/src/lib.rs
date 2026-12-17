@@ -43,7 +43,9 @@ pub fn run() {
                 .initialization_script(INIT)
                 .on_navigation(move |u| {
                     let own = u.host_str().map_or(false, |h| HOSTS.contains(&h));
-                    if own || matches!(u.scheme(), "about" | "data" | "blob" | "tauri") {
+                    // 698: `javascript:` — sahifa ichidagi skript (Android'da menyuda `javascript:window.scrollTo(0,0)` keldi),
+                    // tashqi havola emas; avval tizim brauzeriga yuborilib Google qidiruvida ochilardi.
+                    if own || matches!(u.scheme(), "about" | "data" | "blob" | "tauri" | "javascript") {
                         return true;
                     }
                     // 692: Android'da bu chaqiruv UI oqimida; opener plagini javobni shu oqimda kutadi → qulf (ANR).

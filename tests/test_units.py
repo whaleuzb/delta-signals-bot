@@ -910,6 +910,7 @@ async def android_nav_anr():
     i = src.index("on_navigation"); body = src[i:src.index("false\n", i)]
     sp = body.find("std::thread::spawn"); op = body.find("open_url")
     check("692: Android — tashqi havola alohida oqimda ochiladi (UI oqimi bloklanmaydi)", sp != -1 and op > sp)
+    check("698: ilova `javascript:` havolasini tashqi brauzerga yubormaydi", '| "javascript")' in body)
 
 
 async def app_ver():
