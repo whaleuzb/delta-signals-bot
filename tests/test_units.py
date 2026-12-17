@@ -992,6 +992,16 @@ async def usdt_scan_quiet():
           len(flaky) == 0 and len(down) == 1 and "ishlamayapti" in down[0].getMessage())
 
 
+async def bsc_rate_limit():
+    """696: «limit exceeded» (-32005) — chastota chegarasi: bo'lak kichraytirilmaydi; haqiqiy oraliq xatolari — kichraytiriladi."""
+    import usdtpay
+    rl = RuntimeError("eth_getLogs: {'code': -32005, 'message': 'limit exceeded'}")
+    rg = RuntimeError("eth_getLogs: {'code': -32005, 'message': 'query returned more than 10000 results'}")
+    rg2 = RuntimeError("eth_getLogs: {'code': -32602, 'message': 'exceed maximum block range: 5000'}")
+    check("696: BSC «limit exceeded» — keyingi RPC'ga o'tiladi, oraliq xatosida bo'lak kichrayadi",
+          not usdtpay._range_error(rl) and usdtpay._range_error(rg) and usdtpay._range_error(rg2))
+
+
 async def main():
     await candles_live_src()
     await stocks()
@@ -1025,6 +1035,7 @@ async def main():
     await app_ver()
     await dl_proxy()
     await usdt_scan_quiet()
+    await bsc_rate_limit()
 
 
 asyncio.run(main())

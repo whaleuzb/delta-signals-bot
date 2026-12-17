@@ -151,6 +151,10 @@ def _range_error(e: Exception) -> bool:
     if resp is not None and resp.status_code in (400, 403, 413):
         return True
     t = str(e).lower()
+    if "limit exceeded" in t:
+        # 696: bsc-dataseed «-32005 limit exceeded» — so'rovlar chastotasi chegarasi, oraliq emas. Avval bo'lak
+        # kichraytirilardi (500 → 25) va so'rovlar ko'payib chegaraga yana urilardi; endi keyingi RPC'ga o'tiladi.
+        return False
     return any(w in t for w in ("range", "limit", "too many blocks", "-32602", "-32005"))
 
 
