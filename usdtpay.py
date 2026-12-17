@@ -316,6 +316,10 @@ async def scan_once() -> int:
                         logs = await _call(c, url, "eth_getLogs", [{"fromBlock": hex(lo), "toBlock": hex(hi), "address": USDT_BSC,
                                                                      "topics": ["0x" + TRANSFER, None, to_topic]}])
                     except Exception as e:
+                        if "beyond current head" in str(e).lower():
+                            # 697: RPC tugunlari bir xil emas — blok raqamini bergan tugundan loglarni o'qiyotgani orqada.
+                            # Xato emas: o'qilgan joyda to'xtab, keyingi aylanishda (15 s) davom etiladi.
+                            break
                         if size > MIN_CHUNK and _range_error(e):
                             size = _S["chunk"][url] = max(MIN_CHUNK, min(size // 2, 50) if size <= 100 else size // 5)
                             continue

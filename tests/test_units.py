@@ -1002,6 +1002,37 @@ async def bsc_rate_limit():
           not usdtpay._range_error(rl) and usdtpay._range_error(rg) and usdtpay._range_error(rg2))
 
 
+async def bsc_head_lag():
+    """697: «block range extends beyond current head» — tugun orqada: shu RPC'da o'qilgan joyda to'xtaydi, boshqa RPC'ga o'tmaydi."""
+    import usdtpay, config
+    calls, st = [], {}
+    async def fake_call(c, url, method, params):
+        calls.append((url, method))
+        if method == "eth_blockNumber":
+            return hex(10_000)
+        lo = int(params[0]["fromBlock"], 16)
+        if lo > 9_000:
+            raise RuntimeError("eth_getLogs: {'code': -32602, 'message': 'block range extends beyond current head block: requested 9600, head 9590'}")
+        return []
+    async def gs(k): return st.get(k, "8496")
+    async def ss(k, v): st[k] = v
+    o = (usdtpay._call, db.get_setting, db.set_setting, config.USDT_BEP20_ADDR, dict(usdtpay._S), usdtpay.rpc_urls)
+    usdtpay._call, db.get_setting, db.set_setting, config.USDT_BEP20_ADDR = fake_call, gs, ss, "0x" + "1" * 40
+    usdtpay._S.update(pref=0, chunk={})
+    usdtpay.rpc_urls = lambda: ["https://a.test", "https://b.test"]
+    try:
+        n = await usdtpay.scan_once()
+        err = None
+    except Exception as e:
+        n, err = None, e
+    finally:
+        usdtpay._call, db.get_setting, db.set_setting, config.USDT_BEP20_ADDR = o[:4]
+        usdtpay._S.clear(); usdtpay._S.update(o[4]); usdtpay.rpc_urls = o[5]
+    check(f"697: BSC tugun orqada — xatosiz to'xtaydi, holat {st.get(usdtpay.STATE_KEY)}, boshqa RPC'ga o'tilmaydi",
+          err is None and n == 0 and st.get(usdtpay.STATE_KEY) == "9496" and all(u == "https://a.test" for u, _ in calls)
+          and usdtpay._S["chunk"].get("https://a.test", usdtpay.CHUNK) == usdtpay.CHUNK)
+
+
 async def main():
     await candles_live_src()
     await stocks()
@@ -1036,6 +1067,7 @@ async def main():
     await dl_proxy()
     await usdt_scan_quiet()
     await bsc_rate_limit()
+    await bsc_head_lag()
 
 
 asyncio.run(main())
