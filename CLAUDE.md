@@ -51,6 +51,17 @@ MEXC Spot public API (kripto) · Twelve Data (forex, ixtiyoriy) · matplotlib
 
 ---
 
+## Brend va rasmiy sahifalar
+
+- Sayt: `https://tradecontroller.app` (ilova fayllari `/dl/apk|exe|dmg`, `/privacy`, `/terms`).
+- Instagram: `https://instagram.com/trade_controller` (@trade_controller, biznes hisob). Ism qatori:
+  «Terminal | Orderflow | Heatmaps». Bio (ingliz): «All-in-one trading control 📈 / Signals · Order flow ·
+  Exchanges / Web app 24/7 — start free 👇», havola — tradecontroller.app.
+- Logo: belgi — 5 ta sham (eni 70, bo'yi 194; x 295/386/477/568/659, y 443/385/443/385/443) va gorizontal
+  chiziq (x 235–788, y 519) 1024 setkada (`desktop/icon.png`); yozuv «TRADE CONTROL» (asl shrift fayli yo'q,
+  4K nusxalarda Inter Bold). Ilova belgisi — qora yumaloq kvadrat (96–928, rx 176). Profil rasmi uchun
+  belgi doira diametrining ~58% bo'lsin (aks holda qirqiladi).
+
 ## Arxitektura
 
 Bitta process (`python bot.py`) — Telegram polling va kuzatuv sikli bir joyda,
