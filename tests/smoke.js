@@ -375,6 +375,25 @@ const TG = () => { window.Telegram = {WebApp: {initData: 'user=%7B%22id%22%3A5%7
       JSON.stringify(rows) == '[2,2,2]' && pal && pal.rows == 9 && pal.sw == 80 && pal.op && s1.cs.up == '#2962ff' && !s1.open
       && /^rgba\(\d+,\d+,\d+,0\.5\)$/.test(s2.bu || '') && closed && dr && !errs.length);
   }
+  // 702: Dip Funded — hisobda yo'q juftlik o'rniga mavjudiga o'tadi; sotib olish limiti narxdan yuqori bo'lsa so'rov ketmaydi
+  {
+    const ctx = await b.newContext({...devices['iPhone 13']}); const p = await ctx.newPage(); const R = [], errs = [];
+    p.on('pageerror', e => errs.push(e.message)); await ctx.addInitScript(TG); await route(ctx, R);
+    await p.goto('http://x.test/app'); await p.waitForTimeout(800);
+    const r = await p.evaluate(() => {
+      const out = {}; let sent = 0, msg = ''; api = function () { sent++; return Promise.resolve({}) }; toast = function (x) { msg = x };
+      S.dfs = {id: 118, prices: {AAPL: 200, MSFT: 400}, positions: [{symbol: 'MSFT'}]};
+      const g1 = {df: {acc: 118, sym: 'BTC'}}; dfSymFix(g1); out.fix = g1.df.sym;
+      S.dfs = {id: 15, prices: {ETH: 1550, BTC: 45000}, positions: []};
+      document.body.insertAdjacentHTML('beforeend', '<input id="dfb_a" value="100"><input id="dfb_l" value="1552.2">');
+      S.page = {id: 'term', df: {acc: 15, sym: 'ETH'}, bm: 'limit'}; dfBuy(); out.hi = [sent, msg];
+      document.getElementById('dfb_l').value = '1500'; dfBuy(); out.ok = sent;
+      S.page = {id: 'term', df: {acc: 15, sym: 'SOL'}, bm: 'market'}; msg = ''; const s0 = sent; dfBuy(); out.na = [sent - s0, msg];
+      return out });
+    await ctx.close();
+    check(`702: Dip Funded juftlik ${r.fix}, yuqori limit bloklandi (${r.hi[1]}), to'g'ri limit yuborildi, yo'q juftlik bloklandi`,
+      r.fix == 'MSFT' && r.hi[0] == 0 && /1[ ,.]?550/.test(r.hi[1]) && r.ok == 1 && r.na[0] == 0 && /SOL/.test(r.na[1]) && !errs.length);
+  }
   await b.close();
   console.log('brauzer:', FAIL ? 'XATO ' + FAIL : 'OK');
   process.exit(FAIL ? 1 : 0);

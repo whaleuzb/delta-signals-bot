@@ -81,6 +81,36 @@ def state_json(data: dict, lang) -> dict:
             "alloc": st.get("alloc") or {"full": ["BTC", "ETH"], "default": 0.5}}
 
 
+# 702: Dip Funded rad kodlari — ilova tilida (Dip Funded matni uning foydalanuvchi tilida, ko'pincha inglizcha keladi).
+# Raqamli parametrli kodlar (allocation, insufficient, min_notional, too_much) — Dip Funded matni qoladi.
+DF_ERR = {
+    "limit_level": ("Sotib olish limiti joriy narxdan past bo'lishi kerak", "Лимит на покупку должен быть ниже текущей цены",
+                    "A buy limit must be below the current price"),
+    "symbol": ("Bu hisobda bu juftlik bilan savdo qilib bo'lmaydi", "На этом счёте нельзя торговать этой парой",
+               "This pair can't be traded on this account"),
+    "no_price": ("Narx hozircha yo'q — birozdan keyin urinib ko'ring", "Цены пока нет — попробуйте чуть позже",
+                 "No price right now — try again shortly"),
+    "closed": ("Hisob yopilgan — savdo mumkin emas", "Счёт закрыт — торговля недоступна", "The account is closed — trading is unavailable"),
+    "review": ("Hisob tekshiruvda — savdo vaqtincha to'xtatilgan", "Счёт на проверке — торговля приостановлена",
+               "The account is under review — trading is paused"),
+    "sl_level": ("Stop-loss kirish narxidan past bo'lishi kerak", "Стоп-лосс должен быть ниже цены входа", "Stop loss must be below the entry price"),
+    "tp_level": ("Take-profit kirish narxidan yuqori bo'lishi kerak", "Тейк-профит должен быть выше цены входа",
+                 "Take profit must be above the entry price"),
+    "no_order": ("Buyurtma topilmadi — u bajarilgan yoki bekor qilingan", "Ордер не найден — исполнен или отменён",
+                 "Order not found — it was filled or cancelled"),
+    "dlp_halt": ("Kunlik zarar chegarasi — bugun savdo to'xtatilgan", "Дневной лимит убытка — торговля на сегодня остановлена",
+                 "Daily loss limit reached — trading is paused for today"),
+    "amount": ("Summa noto'g'ri", "Неверная сумма", "Invalid amount"),
+}
+
+
+def df_err_text(code: str, text: str, lang) -> str:
+    m = DF_ERR.get(code or "")
+    if not m:
+        return text
+    return {"ru": m[1], "en": m[2]}.get(str(lang or "uz")[:2], m[0])
+
+
 async def trade(uid: int, lang, f: dict) -> tuple[bool, str]:
     """310: Dip Funded savdosi ilova terminalidan — sotib olish (market/limit, SL/TP),
     sotish (ulush), SL/TP, limitni bekor qilish/o'zgartirish. Huquqni Dip Funded o'zi
@@ -115,7 +145,7 @@ async def trade(uid: int, lang, f: dict) -> tuple[bool, str]:
         # 414: rad javoblari ham logga — "TP/SL o'zgartirib, yopib bo'lmayapti" tashxisi uchun
         log.warning("Dip Funded savdosi rad etildi (%s %s #%s %s): %s %s", op, sym, acc,
                     {k: f.get(k) for k in ("sl", "tp", "fraction", "limit", "order_id") if k in f}, e.code, e.text)
-        return False, json.dumps({"code": e.code, "text": e.text})
+        return False, json.dumps({"code": e.code, "text": df_err_text(e.code, e.text, lang)})
     except Exception as e:
         log.warning("Mini App Dip Funded savdosi: %s", e)
         return False, json.dumps({"code": "unavailable"})

@@ -5193,9 +5193,12 @@ function sgGo(){var g=S.sg,x=g&&g.s;if(!x)return;sgKeep();var amt=num(g.amt),D=s
    if(d.ok){haptic('success');var r=d.r||{};toast(PI.ok+' '+esc(t('tr_sent'))+((r.warn||[]).length?'<br><span class="r" style="font-size:12px">'+esc(r.warn.join('; '))+'</span>':''));sheetClose();cexLoad(1)}
    else{haptic('error');toast(esc(cexErr(d.err))+(d.msg?'<br><span style="opacity:.7;font-size:12px">'+esc(d.msg)+'</span>':''))}}).catch(function(e){toast(esc(t(e==429?'cx_e_rate':'cx_e_net')))})})}
 /* ===== 310: Dip Funded terminali — botdan chiqmay savdo (grafik signal terminalidan) ===== */
-function dfTerm(acc,sym){tick();S.page={id:'term',df:{acc:acc,sym:sym||'BTC'},tf:'1h',c:null,adds:[],drag:null,pend:null};
+/* 702: hisobda savdo qilinmaydigan juftlik (aksiya hisobida BTC va h.k.) — ochiq pozitsiyadagi yoki birinchi mavjud juftlikka */
+function dfSymFix(g){var s=S.dfs;if(!g||!g.df||!s||s.id!=g.df.acc)return false;var P=s.prices||{},K=Object.keys(P);if(!K.length||P[g.df.sym]!=null)return false;
+ var h=(s.positions||[]).map(function(x){return x.symbol}).filter(function(x){return P[x]!=null})[0];g.df.sym=h||(P.BTC!=null?'BTC':K.sort()[0]);return true}
+function dfTerm(acc,sym){tick();S.page={id:'term',df:{acc:acc,sym:sym||'BTC'},tf:'1h',c:null,adds:[],drag:null,pend:null};dfSymFix(S.page);
  var p=document.getElementById('page');p.scrollTop=0;termRender();if(!p.classList.contains('show'))pageShow();termLoad();if(!S.dfs||S.dfs.id!=acc)dfRefresh()}
-function dfRefresh(){var g=S.page;if(!g||!g.df)return Promise.resolve();return dfCall('dfone',g.df.acc).then(function(r){if(S.page!==g)return;if(r.ok)S.dfs=r.d;else g.dferr=r.d||{};if(!g.drag&&!g.pend)termRender()})}
+function dfRefresh(){var g=S.page;if(!g||!g.df)return Promise.resolve();return dfCall('dfone',g.df.acc).then(function(r){if(S.page!==g)return;if(r.ok)S.dfs=r.d;else g.dferr=r.d||{};if(r.ok&&dfSymFix(g)){termRender();termLoad();return}if(!g.drag&&!g.pend)termRender()})}
 function dfItem(g){var s=S.dfs,sym=g.df.sym,base={df:1,id:'df',symbol:sym,side:'LONG',lev:1,status:'NONE',tps:[],orders:[]};if(!s||s.id!=g.df.acc)return base;
  var p=(s.positions||[]).filter(function(x){return x.symbol==sym})[0],px=(s.prices||{})[sym];if(px==null&&p)px=p.price;
  base.price=px!=null?+px:null;base.pos=p||null;base.orders=(s.orders||[]).filter(function(o){return o.symbol==sym});
@@ -5219,7 +5222,7 @@ function dfLineX(k,ok){var g=S.page,i=termItem();if(!g||!i)return;
  if(k.charAt(0)=='o')dfDo({op:'cancel',order_id:+k.slice(1)})}
 function dfSave(){var g=S.page,pd=g.pend;if(!pd)return;var k=pd.k,a={};
  if(k=='nl'){g.nlp=termRound(+pd.to);g.pend=null;termRender();dfBuySheet('limit');return}
- if(k=='sl'||k=='tp'){a.op='protect';a[k]=pd.to}else if(k.charAt(0)=='o'){a.op='modify';a.order_id=+k.slice(1);a.limit=pd.to}else{g.pend=null;termRender();return}dfDo(a)}
+ if(k=='sl'||k=='tp'){a.op='protect';a[k]=pd.to}else if(k.charAt(0)=='o'){var px=dfPx(g.df.sym);if(px&&+pd.to>=px){toast(esc(t('df_lim_hi',{p:fp(px)})));haptic('error');return}a.op='modify';a.order_id=+k.slice(1);a.limit=pd.to}else{g.pend=null;termRender();return}dfDo(a)}
 function dfIn(id,ph,val,at){return'<input id="'+id+'" inputmode="decimal" placeholder="'+esc(ph)+'" value="'+esc(val==null?'':val)+'"'+(at||'')+' style="width:100%;font-size:16px;font-weight:700;color:var(--ink);background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:14px;padding:11px 13px;outline:none;margin-bottom:8px">'+(at?PH:'')}
 function dfV(id){var e=document.getElementById(id);return e?num(e.value):null}
 function dfBuySheet(mode){var g=S.page,i=termItem(),s=S.dfs;if(!s)return;mode=mode||g.bm||'market';g.bm=mode;var av=+s.available||0,b0=String(i.symbol).replace(/USDT$/,''),mx=dfMaxBuy(s,b0);
@@ -5232,8 +5235,10 @@ function dfBuySheet(mode){var g=S.page,i=termItem(),s=S.dfs;if(!s)return;mode=mo
   +'<div class="rs" style="font-size:11px;margin:0 2px 10px">'+esc(t('df_lim_note',{s:b0,p:Math.round(dfLim(s,b0)*100)}))+'</div>'
   +'<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">'+dfIn('dfb_sl',t('df_sl_opt'),'',phA(i.price,1,1,0,mode=='limit'?'dfb_l':''))+dfIn('dfb_tp',t('df_tp_opt'),'',phA(i.price,1,1,0,mode=='limit'?'dfb_l':''))+'</div>'
   +'<button class="btn p full" style="width:100%;margin-top:4px" onclick="dfBuy()">BUY '+esc(i.symbol)+'</button>')}
-function dfBuy(){var g=S.page,a={op:'buy',amount:dfV('dfb_a')};if(!a.amount){toast(esc(t('df_amount')));return}
- if(g.bm=='limit'){a.limit=dfV('dfb_l');if(!a.limit){toast(esc(t('df_limit_p')));return}}var sl=dfV('dfb_sl'),tp=dfV('dfb_tp');if(sl)a.sl=sl;if(tp)a.tp=tp;dfDo(a,sheetClose)}
+function dfPx(sym){return+(((S.dfs||{}).prices||{})[sym])||0}
+function dfBuy(){var g=S.page,a={op:'buy',amount:dfV('dfb_a')},P=(S.dfs||{}).prices||{};if(!a.amount){toast(esc(t('df_amount')));return}
+ if(Object.keys(P).length&&P[g.df.sym]==null){toast(esc(t('df_sym_na',{s:g.df.sym})));haptic('error');return}   /* 702 */
+ if(g.bm=='limit'){a.limit=dfV('dfb_l');if(!a.limit){toast(esc(t('df_limit_p')));return}var px=dfPx(g.df.sym);if(px&&a.limit>=px){toast(esc(t('df_lim_hi',{p:fp(px)})));haptic('error');return}}var sl=dfV('dfb_sl'),tp=dfV('dfb_tp');if(sl)a.sl=sl;if(tp)a.tp=tp;dfDo(a,sheetClose)}
 function dfSellSheet(){var i=termItem();if(!i.pos)return;
  sheetOpen('<h4>'+coinIc(i.symbol,20)+' SELL · '+esc(i.symbol)+'</h4><p>'+esc(t('df_qty'))+': '+esc(i.pos.qty||'')+' · '+f0(+i.pos.value)+'</p><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px">'
   +[25,50,75,100].map(function(x){return'<button class="btn" style="margin:0'+(x==100?';background:rgba(255,92,92,.16);color:var(--r);border-color:rgba(255,92,92,.3)':'')+'" onclick="dfDo({op:\'sell\',fraction:'+(x/100)+'},sheetClose)">'+x+'%</button>'}).join('')+'</div>')}

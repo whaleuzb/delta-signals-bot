@@ -1132,6 +1132,16 @@ async def color_palette_everywhere():
           n == 1 and 'data-cpc' in src and "class=\"idp\"" not in src and 'class="cpk"' not in src)
 
 
+async def df_reject_text():
+    """702: Dip Funded rad kodlari ilova tilida; noma'lum/parametrli kod — Dip Funded matni."""
+    import dfapp
+    a = dfapp.df_err_text("limit_level", "The buy limit price must be below the current price.", "uz")
+    b = dfapp.df_err_text("symbol", "This pair cannot be traded.", "ru")
+    c = dfapp.df_err_text("insufficient", "Not enough cash: 12.00", "uz")
+    check("702: Dip Funded rad javobi o'zbekcha/ruscha, parametrli kod o'zgarmaydi",
+          "past bo'lishi kerak" in a and "нельзя торговать" in b and c == "Not enough cash: 12.00")
+
+
 async def main():
     await candles_live_src()
     await stocks()
@@ -1170,6 +1180,7 @@ async def main():
     await bn_ws_urls()
     await admin_payments()
     await color_palette_everywhere()
+    await df_reject_text()
 
 
 asyncio.run(main())
