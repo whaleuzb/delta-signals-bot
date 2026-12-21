@@ -722,6 +722,43 @@ async def api_pro(request):
         if st == "pending" and inv["expires"] and inv["expires"].timestamp() < time.time():
             st = "expired"
         return web.json_response({"ok": True, "st": st}, headers=NO_CACHE)
+    if body.get("op") in ("bpay_new", "bpay_status"):      # 704: Binance Pay (merchant)
+        import bpay
+        if body.get("op") == "bpay_status":
+            try:
+                inv = await db.usdt_invoice_get(int(body.get("id") or 0), uid)
+            except (TypeError, ValueError):
+                inv = None
+            if not inv or inv["net"] != bpay.NET:
+                raise web.HTTPNotFound()
+            if not inv["paid_at"] and inv["status"] == "pending" and await bpay.refresh(inv):
+                inv = await db.usdt_invoice_get(inv["id"], uid)
+            st = "paid" if inv["paid_at"] else inv["status"]
+            if st == "pending" and inv["expires"] and inv["expires"].timestamp() < time.time():
+                st = "expired"
+            if st == "paid":
+                _PRO_C.pop(uid, None)
+            return web.json_response({"ok": True, "st": st}, headers=NO_CACHE)
+        code = str(body.get("plan") or "")
+        if code not in config.PRO_PLANS:
+            raise web.HTTPBadRequest()
+        if not bpay.available(uid):
+            return web.json_response({"ok": False, "err": "off"}, headers=NO_CACHE)
+        try:
+            inv = await db.bpay_invoice_new(uid, code, config.PRO_PLANS[code][2])
+        except ValueError:
+            return web.json_response({"ok": False, "err": "rate"}, status=429, headers=NO_CACHE)
+        try:
+            res = await bpay.create(inv, _SITE + "/app", _SITE + "/api/bpay/webhook")
+        except Exception as e:
+            log.warning("Binance Pay: buyurtma yaratilmadi (hisob #%s): %s", inv["id"], str(e)[:300])
+            await db.usdt_invoice_update(inv["id"], status="cancelled")
+            return web.json_response({"ok": False, "err": "provider"}, headers=NO_CACHE)
+        await db.usdt_invoice_update(inv["id"], claim_tx=res["merchantTradeNo"])
+        ua = request.headers.get("User-Agent", "").lower()
+        mob = any(k in ua for k in ("iphone", "ipad", "android", "mobile"))
+        url = (res.get("universalUrl") if mob else None) or res.get("checkoutUrl") or res.get("universalUrl") or ""
+        return web.json_response({"ok": bool(url), "id": inv["id"], "url": url, "amount": float(inv["amount"])}, headers=NO_CACHE)
     if body.get("op") == "usdt_open":                      # 539: kutilayotgan (to'lanmagan) hisob — TxID keyinroq kiritiladi
         inv = await db.usdt_invoice_open(uid)
         if not inv or inv["net"] not in nets:
@@ -785,7 +822,15 @@ async def api_pro(request):
         return web.json_response({"ok": bool(j.get("ok")), "url": j.get("result")}, headers=NO_CACHE)
     st = await pro_status(uid, fresh=bool(body.get("fresh")))
     return web.json_response({**st, "ind_max": FREE_IND_MAX, "dom_days": FREE_DOM_DAYS, "alert_max": config.FREE_ALERT_MAX,
-                              "plans": plans, "usdt": nets, "nost": uid >= _EXT0}, headers=NO_CACHE)
+                              "plans": plans, "usdt": nets, "nost": uid >= _EXT0,
+                              "bpay": __import__("bpay").available(uid)}, headers=NO_CACHE)
+
+
+async def bpay_webhook(request):
+    """704: Binance Pay → biz (imzo RSA-SHA256, Binance sertifikati bilan tekshiriladi)."""
+    import bpay
+    status, out = await bpay.webhook(request.headers, await request.read())
+    return web.json_response(out, status=status)
 
 
 async def api_me(request):
@@ -6040,6 +6085,7 @@ def routes() -> list:
         web.post("/api/app/chart", api_chart),
         web.post("/api/app/chartpub", api_chartpub),
         web.post("/api/app/desk", api_desk),
+        web.post("/api/bpay/webhook", bpay_webhook),
         web.post("/auth/google/cb", auth_google_cb),
         web.post("/api/app/avatar", api_avatar),
         web.post("/api/app/orderflow", api_orderflow),

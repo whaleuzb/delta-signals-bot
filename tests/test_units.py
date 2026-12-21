@@ -1142,6 +1142,40 @@ async def df_reject_text():
           "past bo'lishi kerak" in a and "нельзя торговать" in b and c == "Not enough cash: 12.00")
 
 
+async def bpay_merchant():
+    """704: Binance Pay — so'rov imzosi, webhook RSA imzosi (to'g'ri/buzilgan), «DF…» buyurtmasiga tegmaydi, faqat adminga (LIVE yo'q)."""
+    import base64, hashlib, hmac, json as _j, bpay, config
+    from decimal import Decimal
+    from cryptography.hazmat.primitives.asymmetric import rsa, padding
+    from cryptography.hazmat.primitives import hashes
+    s_ok = bpay.sign("1", "n", "{}", "k") == hmac.new(b"k", b"1\nn\n{}\n", hashlib.sha512).hexdigest().upper()
+    pk = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    o = (bpay.public_key, bpay._key, bpay._secret, bpay.mark_paid, db.bpay_invoice_by_trade, config.ADMIN_IDS, os.environ.get("BINANCE_PAY_LIVE"))
+    async def fpk(serial): return pk.public_key() if serial == "S1" else None
+    paid = []
+    async def fmark(inv, amount, cur, ref): paid.append((inv["id"], amount, cur)); return True
+    async def fby(trade): return {"id": 9, "paid_at": None, "amount": Decimal("14.99"), "claim_tx": trade} if trade == "TC9T1" else None
+    bpay.public_key, bpay._key, bpay._secret, bpay.mark_paid, db.bpay_invoice_by_trade = fpk, (lambda: "K"), (lambda: "S"), fmark, fby
+    config.ADMIN_IDS = [900]; os.environ.pop("BINANCE_PAY_LIVE", None)
+    def hook(trade, fee="14.99", tamper=False):
+        body = _j.dumps({"bizType": "PAY", "bizStatus": "PAY_SUCCESS",
+                         "data": _j.dumps({"merchantTradeNo": trade, "totalFee": fee, "currency": "USDT", "transactionId": "X"})}).encode()
+        sig = base64.b64encode(pk.sign(b"1\nn\n" + body + b"\n", padding.PKCS1v15(), hashes.SHA256())).decode()
+        return {"BinancePay-Timestamp": "1", "BinancePay-Nonce": "n", "BinancePay-Certificate-SN": "S1", "BinancePay-Signature": sig}, body + (b" " if tamper else b"")
+    try:
+        h, b = hook("TC9T1"); r1 = await bpay.webhook(h, b)
+        h, b = hook("TC9T1", tamper=True); r2 = await bpay.webhook(h, b)
+        h, b = hook("DF55T1"); r3 = await bpay.webhook(h, b)
+        av = (bpay.available(900), bpay.available(5))
+    finally:
+        bpay.public_key, bpay._key, bpay._secret, bpay.mark_paid, db.bpay_invoice_by_trade, config.ADMIN_IDS = o[:6]
+        if o[6] is not None:
+            os.environ["BINANCE_PAY_LIVE"] = o[6]
+    check(f"704: Binance Pay — imzo {s_ok}, webhook {r1[0]}/{r2[0]}/{r3[0]}, to'lov {paid}, ko'rinish {av}",
+          s_ok and r1[0] == 200 and r2[0] == 401 and r3 == (200, {"returnCode": "SUCCESS", "returnMessage": None})
+          and paid == [(9, Decimal("14.99"), "USDT")] and av == (True, False) and bpay.invoice_id_of("TC12T3") == 12)
+
+
 async def main():
     await candles_live_src()
     await stocks()
@@ -1181,6 +1215,7 @@ async def main():
     await admin_payments()
     await color_palette_everywhere()
     await df_reject_text()
+    await bpay_merchant()
 
 
 asyncio.run(main())

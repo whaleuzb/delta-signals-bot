@@ -3865,6 +3865,23 @@ async def usdt_invoices_matchable():
                              "AND claim_tx IS NULL AND created > now() - interval '48 hours' ORDER BY id")
 
 
+async def bpay_invoice_new(uid: int, plan: str, amount: float) -> dict:
+    """704: Binance Pay hisobi (usdt_invoices, net='BPAY') — aynan narx, 60 daqiqa; soatiga ≤10 ta, eski kutilayotganlari bekor."""
+    async with pool().acquire() as c:
+        if await c.fetchval("SELECT count(*) FROM usdt_invoices WHERE user_id=$1 AND created > now() - interval '1 hour'", uid) >= 10:
+            raise ValueError("rate")
+        await c.execute("UPDATE usdt_invoices SET status='cancelled' WHERE user_id=$1 AND net='BPAY' AND paid_at IS NULL "
+                        "AND status='pending'", uid)
+        return dict(await c.fetchrow("INSERT INTO usdt_invoices (user_id, plan, net, amount, status, expires) "
+                                     "VALUES ($1,$2,'BPAY',$3,'pending', now() + interval '60 minutes') RETURNING *",
+                                     uid, plan, round(amount, 2)))
+
+
+async def bpay_invoice_by_trade(trade: str):
+    async with pool().acquire() as c:
+        return await c.fetchrow("SELECT * FROM usdt_invoices WHERE net='BPAY' AND claim_tx=$1", trade)
+
+
 async def usdt_invoice_by_claim(tx: str):
     async with pool().acquire() as c:
         return await c.fetchrow("SELECT * FROM usdt_invoices WHERE net='BEP20' AND paid_at IS NULL AND claim_tx=$1 "

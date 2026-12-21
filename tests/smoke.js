@@ -399,6 +399,24 @@ const TG = () => { window.Telegram = {WebApp: {initData: 'user=%7B%22id%22%3A5%7
     check(`702: Dip Funded juftlik ${r.fix}, yuqori limit bloklandi (${r.hi[1]}), to'g'ri limit yuborildi, yo'q juftlik bloklandi`,
       r.fix == 'MSFT' && r.hi[0] == 0 && /1[ ,.]?550/.test(r.hi[1]) && r.ok == 1 && r.na[0] == 0 && /SOL/.test(r.na[1]) && !errs.length);
   }
+  // 704: Pro — Binance Pay usuli (mavjud bo'lsa) birinchi va tanlangan; «Pro olish» → bpay_new → Binance havolasi ochiladi
+  {
+    const ctx = await b.newContext({...devices['iPhone 13']}); const p = await ctx.newPage(); const R = [], errs = [];
+    p.on('pageerror', e => errs.push(e.message)); await ctx.addInitScript(TG); await route(ctx, R);
+    await p.goto('http://x.test/app'); await p.waitForTimeout(800);
+    const r = await p.evaluate(async () => {
+      const calls = [], opened = []; const o = api; openLink = u => opened.push(u);
+      api = (q, b) => { if (q == 'pro' && b && b.op) { calls.push(b.op); if (b.op == 'bpay_new') return Promise.resolve({ok: true, id: 7, url: 'https://pay.test/x', amount: 14.99});
+        if (b.op == 'bpay_status') return Promise.resolve({ok: true, st: 'pending'}); return Promise.resolve({ok: false}) } return o(q, b) };
+      PRO_D = {plans: [{code: 'm1', name: 'Pro', days: 30, usd: 14.99, stars: 1153}], usdt: ['BEP20'], bpay: true}; PRO_SEL = 'm1'; PRO_M = '';
+      proWall('pro'); await new Promise(r => setTimeout(r, 400));
+      const ms = [...document.querySelectorAll('#pwpl [data-pw=meth]')].map(x => x.getAttribute('data-m') + (x.classList.contains('on') ? '*' : ''));
+      const go = document.querySelector('#pwpl [data-pw=go]'); if (go) go.click(); await new Promise(r => setTimeout(r, 300));
+      clearInterval(LW.pwTm); return {ms, calls, opened, txt: (document.getElementById('pwpl') || {}).textContent || ''} });
+    await ctx.close();
+    check(`704: Binance Pay usuli ${r.ms.join(',')}, so'rov ${r.calls.join(',')}, ochildi ${r.opened.length}`,
+      r.ms[0] == 'bpay*' && r.calls.indexOf('bpay_new') >= 0 && r.opened[0] == 'https://pay.test/x' && /14\.99 USDT/.test(r.txt) && !errs.length);
+  }
   await b.close();
   console.log('brauzer:', FAIL ? 'XATO ' + FAIL : 'OK');
   process.exit(FAIL ? 1 : 0);
