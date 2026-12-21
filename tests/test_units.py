@@ -1034,6 +1034,22 @@ async def bsc_head_lag():
           and usdtpay._S["chunk"].get("https://a.test", usdtpay.CHUNK) == usdtpay.CHUNK)
 
 
+async def bn_ws_urls():
+    """699: Binance fyuchers WS — 2026-04-23 dan eski /ws va /stream ishlamaydi: shaxsiy oqim /private, savdolar /market, stakan /public."""
+    import re, cex, cexrelay
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    legacy = []
+    for f in ("cex.py", "cexrelay.py", "webapp.py", "webapp.html", "desk.html", "xex.py", "exchange.py", "futures.py"):
+        p = os.path.join(root, f)
+        if os.path.exists(p):
+            legacy += [f for _ in re.findall(r"fstream\.binance\.com/(?:ws|stream)\b", open(p, encoding="utf-8").read())]
+    m = cexrelay.OF_BN_WS
+    check(f"699: Binance fyuchers WS yangi manzillarda (eski: {legacy or 'yo‘q'})",
+          not legacy and cex.BN_WS == "wss://fstream.binance.com/private/ws/"
+          and m["market"] == ("wss://fstream.binance.com/market/stream", "@aggTrade")
+          and m["public"] == ("wss://fstream.binance.com/public/stream", "@depth20@100ms"))
+
+
 async def main():
     await candles_live_src()
     await stocks()
@@ -1069,6 +1085,7 @@ async def main():
     await usdt_scan_quiet()
     await bsc_rate_limit()
     await bsc_head_lag()
+    await bn_ws_urls()
 
 
 asyncio.run(main())

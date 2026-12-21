@@ -3686,7 +3686,7 @@ _US_NEW: list = []      # oxirgi daqiqada ochilgan oqimlar
 _US_IDLE = 15 * 60          # shuncha vaqt so'ralmasa oqim yopiladi
 _US_RESYNC = 20 * 60
 _US_MIN = 8.0               # 672: hodisadan keyingi qayta o'qishlar orasidagi eng kam oraliq (s)
-BN_WS = "wss://fstream.binance.com/ws/"
+BN_WS = "wss://fstream.binance.com/private/ws/"     # 699: 2026-04-23 dan shaxsiy oqim /private da (eski /ws hodisa yubormaydi)
 
 
 class _BnStream:
@@ -3740,6 +3740,9 @@ class _BnStream:
                                         break
                                     if e in ("ACCOUNT_UPDATE", "ORDER_TRADE_UPDATE", "ALGO_UPDATE",
                                              "CONDITIONAL_ORDER_TRIGGER_REJECT", "STRATEGY_UPDATE"):
+                                        if not self.dirty.is_set() and not getattr(self, "seen", 0):
+                                            self.seen = 1       # 699: oqim hodisa olayotganini loglardan ko'rish uchun (bir marta)
+                                            log.info("Binance oqimi: birinchi hodisa keldi (%s)", e)
                                         self.dirty.set()
                             now = time.time()
                             if self.dirty.is_set() and not due:

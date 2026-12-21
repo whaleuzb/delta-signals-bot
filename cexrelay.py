@@ -785,17 +785,26 @@ def _of_split() -> tuple:
     return bn, by
 
 
-async def _of_run() -> None:
+# 699: Binance fyuchers WS 2026-04-23 dan yangi manzillarda — eski /ws va /stream hech narsa yubormaydi (ulanib uziladi).
+# aggTrade — /market, depth — /public: ikkita ulanish, bir xil juftliklar ro'yxati bilan.
+OF_BN_WS = {"market": ("wss://fstream.binance.com/market/stream", "@aggTrade"),
+            "public": ("wss://fstream.binance.com/public/stream", "@depth20@100ms")}
+
+
+async def _of_run(kind: str = "market") -> None:
     """565: bitta doimiy ulanish, juftliklar SUBSCRIBE/UNSUBSCRIBE bilan qo'shiladi/olinadi — ro'yxat o'zgarganda qayta
-    ulanmaydi (avval har ~30 s qayta ulanib, savdolar oqimi va aysberg holati uzilardi)."""
+    ulanmaydi (avval har ~30 s qayta ulanib, savdolar oqimi va aysberg holati uzilardi). 699: `kind` — market (savdolar,
+    ro'yxat holati OF["bn"] shu ulanishda) yoki public (stakan)."""
     import aiohttp
+    url, suf = OF_BN_WS[kind]
+    main = kind == "market"
     while True:
         await _of_top()
         cur: set = set()
         rid = 0
         try:
             async with aiohttp.ClientSession() as cs:
-                async with cs.ws_connect("wss://fstream.binance.com/stream", heartbeat=30, max_msg_size=0) as ws:
+                async with cs.ws_connect(url, heartbeat=30, max_msg_size=0) as ws:
                     async def sync():
                         nonlocal cur, rid
                         want = set(_of_split()[0])
@@ -803,14 +812,15 @@ async def _of_run() -> None:
                         for lst, meth in ((rem, "UNSUBSCRIBE"), (add, "SUBSCRIBE")):
                             for i in range(0, len(lst), 50):
                                 rid += 1
-                                prm = [f"{x.lower()}@aggTrade" for x in lst[i:i + 50]] + [f"{x.lower()}@depth20@100ms" for x in lst[i:i + 50]]
+                                prm = [f"{x.lower()}{suf}" for x in lst[i:i + 50]]
                                 await ws.send_str(_json.dumps({"method": meth, "params": prm, "id": rid}))
                                 await _aio.sleep(0.3)          # Binance: ≤10 xabar/s
                         cur = want
-                        OF["bn"] = tuple(sorted(cur))
-                        OF["conn"] = tuple(sorted(set(OF["bn"]) | set(OF["by"])))
+                        if main:
+                            OF["bn"] = tuple(sorted(cur))
+                            OF["conn"] = tuple(sorted(set(OF["bn"]) | set(OF["by"])))
                         if add or rem:
-                            log.info("Order flow WS (Binance): %s ta juftlik (+%s −%s)", len(cur), len(add), len(rem))
+                            log.info("Order flow WS (Binance %s): %s ta juftlik (+%s −%s)", kind, len(cur), len(add), len(rem))
                     await sync()
                     t_chk = _time.time()
                     async for msg in ws:
@@ -833,8 +843,9 @@ async def _of_run() -> None:
                             await _of_top()
                             await sync()
         except Exception as e:
-            log.info("Order flow WS (Binance) uzildi: %s", type(e).__name__)
-        OF["bn"] = ()
+            log.info("Order flow WS (Binance %s) uzildi: %s", kind, type(e).__name__)
+        if main:
+            OF["bn"] = ()
         await _aio.sleep(2)
 
 
@@ -937,7 +948,8 @@ def of_data(sym: str, since: int) -> dict:
 
 
 async def _of_start(app):
-    OF["task"] = _aio.create_task(_of_run())
+    OF["task"] = _aio.create_task(_of_run("market"))
+    OF["task3"] = _aio.create_task(_of_run("public"))      # 699: stakan alohida ulanishda
     OF["task2"] = _aio.create_task(_of_run_by())
 
 
