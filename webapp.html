@@ -1918,7 +1918,12 @@ function lwUndo(){var g=S.page;if(!g||!g.uh||!g.uh.length)return;var u=g.uh.pop(
  else if(u.vr){g.vr=u.vr;LW.qu=Date.now()+500;lwView(g)}
  try{if(u.as)LW.ch.priceScale('right').applyOptions({autoScale:true})}catch(e){}
  lwUndoSync(g)}
-function termTf(tf){var g=S.page;if(!g||g.tf==tf)return;if(!LW.noUndo&&LW.g===g)lwUndoPush(g);g.tf=tf;g.c=null;g.cEnd=0;g.cMore=0;g.vn=null;g.ys=1;tick();termRender();termLoad();if(g.df||g.cx)return;
+/* 703: TF almashganda TF'ga bog'liq barcha qatlam ma'lumotlari darhol tozalanadi — yangi TF'da qatlam mavjud bo'lmasa
+   (footprint/heatmap 1m–2m da yo'q va h.k.) so'rov ketmaydi va eski TF qatlami grafikda qolib ketardi */
+function tfLayersReset(){['fpD','bbD','dbD','hmD','lqD','oaD'].forEach(function(k){LW[k]=null});['fpK','bbK','dbK','hmK','lqK','oaK'].forEach(function(k){LW[k]=''});
+ ['hmT','lqT','oaT','dbT'].forEach(function(k){LW[k]=0});LW.of={};LW.ofK={};LW.indKey=null;LW.dv=(LW.dv||0)+1;
+ [].forEach.call(document.querySelectorAll('canvas.lwd'),function(cv){try{cv.getContext('2d').clearRect(0,0,cv.width,cv.height)}catch(e){}})}
+function termTf(tf){var g=S.page;if(!g||g.tf==tf)return;if(!LW.noUndo&&LW.g===g)lwUndoPush(g);g.tf=tf;g.c=null;g.cEnd=0;g.cMore=0;g.vn=null;g.ys=1;if(LW.g===g)tfLayersReset();tick();termRender();termLoad();if(g.df||g.cx)return;
  api('act',{sig:g.sig,action:'tf',args:{tf:tf}}).then(function(r){var i=termItem();if(r.ok&&i)i.tf=tf}).catch(function(){})}
 function termMarks(i){var M=[];if(i.ch)return M;
  if(i.cx)return M;
