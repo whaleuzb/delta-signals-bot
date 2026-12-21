@@ -999,6 +999,28 @@ async def _selfcheck(_app):
     log.info("Birjalarga ulanish tekshiruvi: %s", " ".join(out))
 
 
+async def bpay_fwd(request):
+    """705: Binance Pay so'rovlari Singapur IP'sidan (web AQSh mintaqasida — Binance «restricted location», kod 0).
+    Imzo va kalit web servisda; relay faqat imzolangan so'rovni uzatadi — faqat /binancepay/openapi/ yo'llari."""
+    if not _auth(request):
+        raise web.HTTPForbidden()
+    import aiohttp
+    try:
+        d = await request.json()
+        path, body = str(d.get("path") or ""), str(d.get("body") or "")
+        hdr = {k: str(v) for k, v in (d.get("h") or {}).items() if k == "Content-Type" or k.startswith("BinancePay-")}
+    except Exception:
+        raise web.HTTPBadRequest()
+    if not path.startswith("/binancepay/openapi/") or ".." in path:
+        raise web.HTTPBadRequest()
+    try:
+        async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=15)) as s:
+            async with s.post("https://bpay.binanceapi.com" + path, data=body.encode(), headers=hdr) as r:
+                return web.json_response({"status": r.status, "text": (await r.text())[:200000]})
+    except Exception as e:
+        return web.json_response({"status": 0, "text": "", "err": type(e).__name__})
+
+
 async def _start_check(app):
     import asyncio
     app["chk"] = asyncio.create_task(_selfcheck(app))
@@ -1016,6 +1038,7 @@ def build() -> web.Application:
                     web.post("/trades", trades),
                     web.post("/trade", trade),
                     web.post("/mkt", mkt),
+                    web.post("/bpay", bpay_fwd),
                     web.get("/healthz", health), web.get("/stats", stats)])
     return app
 

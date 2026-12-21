@@ -740,12 +740,13 @@ async def api_pro(request):
                 _PRO_C.pop(uid, None)
             return web.json_response({"ok": True, "st": st}, headers=NO_CACHE)
         code = str(body.get("plan") or "")
-        if code not in config.PRO_PLANS:
+        test = code == bpay.TEST_PLAN                       # 705: admin sinovi 1 USDT
+        if not test and code not in config.PRO_PLANS or test and uid not in config.ADMIN_IDS:
             raise web.HTTPBadRequest()
         if not bpay.available(uid):
             return web.json_response({"ok": False, "err": "off"}, headers=NO_CACHE)
         try:
-            inv = await db.bpay_invoice_new(uid, code, config.PRO_PLANS[code][2])
+            inv = await db.bpay_invoice_new(uid, code, bpay.TEST_USD if test else config.PRO_PLANS[code][2])
         except ValueError:
             return web.json_response({"ok": False, "err": "rate"}, status=429, headers=NO_CACHE)
         try:
@@ -823,7 +824,8 @@ async def api_pro(request):
     st = await pro_status(uid, fresh=bool(body.get("fresh")))
     return web.json_response({**st, "ind_max": FREE_IND_MAX, "dom_days": FREE_DOM_DAYS, "alert_max": config.FREE_ALERT_MAX,
                               "plans": plans, "usdt": nets, "nost": uid >= _EXT0,
-                              "bpay": __import__("bpay").available(uid)}, headers=NO_CACHE)
+                              "bpay": __import__("bpay").available(uid),
+                              "bpay_test": __import__("bpay").enabled() and uid in config.ADMIN_IDS}, headers=NO_CACHE)
 
 
 async def bpay_webhook(request):

@@ -1171,9 +1171,71 @@ async def bpay_merchant():
         bpay.public_key, bpay._key, bpay._secret, bpay.mark_paid, db.bpay_invoice_by_trade, config.ADMIN_IDS = o[:6]
         if o[6] is not None:
             os.environ["BINANCE_PAY_LIVE"] = o[6]
+    # 705: admin sinovi (plan test, 1 USDT) — hisob to'langan, Pro berilmaydi, adminga xabar
+    import notify as _nt
+    calls5 = []
+    o5 = (db.pro_pay, db.usdt_invoice_update, _nt.send, db.get_user_lang)
+    async def fpp(*a): calls5.append("pro_pay"); return None
+    async def fupd(iid, **kw): calls5.append(("upd", iid, kw.get("status")))
+    async def fsend(uid, m, lang, path="/app"): calls5.append(("msg", uid, "test" in m)); return True
+    async def flang(uid): return "uz"
+    db.pro_pay, db.usdt_invoice_update, _nt.send, db.get_user_lang = fpp, fupd, fsend, flang
+    try:
+        ok5 = await bpay.mark_paid({"id": 3, "plan": "test", "amount": Decimal("1.00"), "user_id": 900, "claim_tx": "TC3T1"},
+                                   Decimal("1.00"), "USDT", "bpay:X")
+    finally:
+        db.pro_pay, db.usdt_invoice_update, _nt.send, db.get_user_lang = o5
+    check(f"705: Binance Pay test (1 USDT) — Pro berilmaydi, hisob to'langan, adminga xabar ({calls5})",
+          ok5 and "pro_pay" not in calls5 and ("upd", 3, "paid") in calls5 and ("msg", 900, True) in calls5 and bpay.plan_name("test") == "Binance Pay test")
     check(f"704: Binance Pay — imzo {s_ok}, webhook {r1[0]}/{r2[0]}/{r3[0]}, to'lov {paid}, ko'rinish {av}",
           s_ok and r1[0] == 200 and r2[0] == 401 and r3 == (200, {"returnCode": "SUCCESS", "returnMessage": None})
           and paid == [(9, Decimal("14.99"), "USDT")] and av == (True, False) and bpay.invoice_id_of("TC12T3") == 12)
+
+
+async def bpay_via_relay():
+    """705: Binance Pay so'rovi relay orqali (web AQShda — Binance rad etadi): imzolangan sarlavhalar va token uzatiladi;
+    relay faqat /binancepay/openapi/ yo'llarini o'tkazadi; xato xabarida Binance «msg» ham ko'rinadi."""
+    import json as _j, bpay, cexrelay
+    from aiohttp import web as W
+    from aiohttp.test_utils import TestServer, TestClient
+    got = []
+    async def fake(req):
+        d = await req.json(); got.append((req.headers.get("X-Relay-Token"), d["path"], sorted(d["h"]), d["body"]))
+        if d["path"].endswith("bad"):
+            return W.json_response({"status": 451, "text": _j.dumps({"code": 0, "msg": "Service unavailable from a restricted location"})})
+        return W.json_response({"status": 200, "text": _j.dumps({"status": "SUCCESS", "code": "000000", "data": [1, 2]})})
+    app = W.Application(); app.router.add_post("/bpay", fake)
+    srv = TestServer(app); await srv.start_server()
+    o = (os.environ.get("CEX_RELAY_URL"), os.environ.get("RELAY_TOKEN"), bpay._key, bpay._secret)
+    os.environ["CEX_RELAY_URL"] = str(srv.make_url("")).rstrip("/"); os.environ["RELAY_TOKEN"] = "tok"
+    bpay._key, bpay._secret = (lambda: "K"), (lambda: "S")
+    try:
+        d = await bpay.call("/binancepay/openapi/certificates-new", {})
+        try:
+            await bpay.call("/binancepay/openapi/bad", {}); err = ""
+        except RuntimeError as e:
+            err = str(e)
+    finally:
+        await srv.close()
+        for k, v in (("CEX_RELAY_URL", o[0]), ("RELAY_TOKEN", o[1])):
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+        bpay._key, bpay._secret = o[2], o[3]
+    rapp = W.Application(); rapp.router.add_post("/bpay", cexrelay.bpay_fwd)
+    c = TestClient(TestServer(rapp)); await c.start_server()
+    try:
+        os.environ["RELAY_OPEN"] = "1"
+        r1 = await c.post("/bpay", json={"path": "/api/v3/account", "h": {}, "body": "{}"})
+        r2 = await c.post("/bpay", json={"path": "/binancepay/openapi/../x", "h": {}, "body": "{}"})
+    finally:
+        await c.close()
+    hdr = got[0][2] if got else []
+    check(f"705: Binance Pay relay orqali — javob {d}, sarlavhalar {hdr}, xato «{err[:60]}», begona yo'l {r1.status}/{r2.status}",
+          d == [1, 2] and got[0][0] == "tok" and got[0][1] == "/binancepay/openapi/certificates-new"
+          and hdr == ["BinancePay-Certificate-SN", "BinancePay-Nonce", "BinancePay-Signature", "BinancePay-Timestamp", "Content-Type"]
+          and "restricted location" in err and "451" in err and r1.status == 400 and r2.status == 400)
 
 
 async def main():
@@ -1216,6 +1278,7 @@ async def main():
     await color_palette_everywhere()
     await df_reject_text()
     await bpay_merchant()
+    await bpay_via_relay()
 
 
 asyncio.run(main())

@@ -29,6 +29,11 @@ log = logging.getLogger("bpay")
 HOST = "https://bpay.binanceapi.com"
 NET = "BPAY"
 TTL = 3600
+TEST_PLAN, TEST_USD = "test", 1.0     # 705: admin sinovi — 1 USDT, Pro berilmaydi (ulanishni tekshirish)
+
+
+def plan_name(plan: str) -> str:
+    return "Binance Pay test" if plan == TEST_PLAN else config.PRO_PLANS[plan][0]
 _certs: dict = {"at": 0.0, "keys": {}}
 _checked: dict = {}
 
@@ -69,14 +74,25 @@ async def call(path: str, data: dict) -> dict:
     ts, nonce = str(int(time.time() * 1000)), _nonce()
     hdr = {"Content-Type": "application/json", "BinancePay-Timestamp": ts, "BinancePay-Nonce": nonce,
            "BinancePay-Certificate-SN": _key(), "BinancePay-Signature": sign(ts, nonce, body, _secret())}
-    async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=15)) as s:
-        async with s.post(HOST + path, data=body.encode(), headers=hdr) as r:
-            try:
-                j = await r.json(content_type=None)
-            except Exception:
-                raise RuntimeError(f"Binance Pay: HTTP {r.status}")
+    relay = os.getenv("CEX_RELAY_URL", "").rstrip("/")
+    async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=20)) as s:
+        if relay:      # 705: Singapur relay orqali — web AQSh mintaqasida, Binance u yerdan rad etadi (kod 0, restricted location)
+            async with s.post(relay + "/bpay", json={"path": path, "h": hdr, "body": body},
+                              headers={"X-Relay-Token": os.getenv("RELAY_TOKEN", "")}) as r:
+                if r.status != 200:
+                    raise RuntimeError(f"Binance Pay relay: HTTP {r.status}")
+                rr = await r.json()
+            status, text = rr.get("status"), rr.get("text") or ""
+        else:
+            async with s.post(HOST + path, data=body.encode(), headers=hdr) as r:
+                status, text = r.status, await r.text()
+    try:
+        j = json.loads(text)
+    except ValueError:
+        raise RuntimeError(f"Binance Pay: HTTP {status}")
     if not isinstance(j, dict) or j.get("status") != "SUCCESS":
-        raise RuntimeError(f"Binance Pay {path}: {(j or {}).get('code')} {(j or {}).get('errorMessage')}")
+        j = j if isinstance(j, dict) else {}
+        raise RuntimeError(f"Binance Pay {path}: HTTP {status} {j.get('code')} {j.get('errorMessage') or j.get('msg') or ''}"[:300])
     return j.get("data") or {}
 
 
@@ -92,8 +108,7 @@ def invoice_id_of(trade: str):
 
 
 async def create(inv: dict, return_url: str, webhook_url: str) -> dict:
-    name, days, _usd = config.PRO_PLANS[inv["plan"]]
-    title = f"Trade Controller {name}"
+    title = f"Trade Controller {plan_name(inv['plan'])}"
     data = {"env": {"terminalType": "WEB"}, "merchantTradeNo": trade_no(inv["id"]),
             "orderAmount": f"{Decimal(str(inv['amount'])):.2f}", "currency": "USDT", "description": title,
             "goodsDetails": [{"goodsType": "02", "goodsCategory": "Z000", "referenceGoodsId": f"pro{inv['id']}",
@@ -117,6 +132,16 @@ async def mark_paid(inv, paid: Decimal, currency: str, ref: str) -> bool:
     if currency != "USDT" or paid < Decimal(str(inv["amount"])):
         log.warning("Binance Pay: summa/valyuta mos emas (hisob #%s: %s %s, kerak %s USDT)", inv["id"], paid, currency, inv["amount"])
         return False
+    if inv["plan"] == TEST_PLAN:          # 705: sinov — faqat hisob to'langan, Pro yo'q; adminga xabar
+        from datetime import datetime, timezone
+        await db.usdt_invoice_update(inv["id"], status="paid", paid_at=datetime.now(timezone.utc), tx=ref[:120])
+        try:
+            await notify.send(inv["user_id"], f"✅ Binance Pay test to'lovi qabul qilindi: {paid} USDT (hisob #{inv['id']}). "
+                                              "Webhook/holat so'rovi ishlayapti.", "uz", "/app")
+        except Exception:
+            pass
+        log.info("Binance Pay: TEST hisob #%s to'landi (%s USDT, uid=%s)", inv["id"], paid, inv["user_id"])
+        return True
     name, days, _usd = config.PRO_PLANS[inv["plan"]]
     until = await db.pro_pay(f"bpay:{inv['claim_tx'] or inv['id']}", inv["user_id"], inv["plan"], int(paid * 100), days, "bpay")
     if until is None:
