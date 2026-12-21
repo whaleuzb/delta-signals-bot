@@ -1238,6 +1238,28 @@ async def bpay_via_relay():
           and "restricted location" in err and "451" in err and r1.status == 400 and r2.status == 400)
 
 
+async def close_no_sl():
+    """707: SL'siz signal (sl=None) — to'liq va qisman yopish yiqilmaydi (avval float(None) → «Mini App amali xato»)."""
+    import tracker, types
+    sig = {"id": 1, "status": "ACTIVE", "market": "crypto", "symbol": "BTCUSDT", "side": "LONG", "entry": 100.0, "sl": None,
+           "sl_initial": None, "filled_pct": 0.0, "realized_pct": 0.0, "tp_hit": 0, "opened_at": None, "last_checked_ms": 0,
+           "ambiguous": False, "workspace_id": 7, "rev": 1}
+    saved = []
+    class P:
+        async def last_price(self, sym, fresh=False): return 110.0
+    o = (db.get_signal, db.save_progress, tracker.provider)
+    async def gs(i): return dict(sig)
+    async def sp(i, f): saved.append(f); return True
+    db.get_signal, db.save_progress, tracker.provider = gs, sp, (lambda m: P())
+    try:
+        a = await tracker.close_now(1)
+        b = await tracker.partial_close(1, 0.5)
+    finally:
+        db.get_signal, db.save_progress, tracker.provider = o
+    check(f"707: SL'siz signalni yopish — to'liq {a and a.get('status')}, qisman {bool(b)}",
+          a and a["status"] == "TP" and b is not None and len(saved) == 2 and all(f["sl"] is None for f in saved))
+
+
 async def main():
     await candles_live_src()
     await stocks()
@@ -1279,6 +1301,7 @@ async def main():
     await df_reject_text()
     await bpay_merchant()
     await bpay_via_relay()
+    await close_no_sl()
 
 
 asyncio.run(main())

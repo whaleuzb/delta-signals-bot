@@ -3307,7 +3307,7 @@ async def manage_view(sig, lang: str | None = None,
     else:
         lines.append(i18n.t("man.no_price", lang))
 
-    be = " ✓" if abs(float(sig["sl"]) - entry) < 1e-12 else ""
+    be = " ✓" if sig["sl"] is not None and abs(float(sig["sl"]) - entry) < 1e-12 else ""   # 707: SL'siz signal
     rows = [
         [InlineKeyboardButton(i18n.t("man.btn_be", lang, be=be), callback_data=f"mbe:{sid}"),
          InlineKeyboardButton(i18n.t("man.btn_sl", lang), callback_data=f"msl:{sid}")],

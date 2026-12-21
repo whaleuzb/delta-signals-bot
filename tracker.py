@@ -606,7 +606,7 @@ async def close_now(sig_id: int) -> dict | None:
     # kerak (`db.save_progress` qulfni `rev_prev` yo'q bo'lganda o'tkazadi).
     await db.save_progress(sig_id, {
         "cancel_adds": True,   # yopildi — kutayotgan qo'shimcha limitlar (190) bekor
-        "sl": float(sig["sl"]), "tp_hit": sig["tp_hit"], "filled_pct": 1.0,
+        "sl": float(sig["sl"]) if sig["sl"] is not None else None, "tp_hit": sig["tp_hit"], "filled_pct": 1.0,
         "realized_pct": pnl, "status": status,
         "opened_at": sig["opened_at"], "closed_at": datetime.now(timezone.utc),
         "exit_price": price, "pnl_pct": pnl, "r_multiple": r,
@@ -667,7 +667,7 @@ async def partial_close(sig_id: int, portion: float, _retry: bool = False) -> di
 
     ok = await db.save_progress(sig_id, {
         "cancel_adds": True,   # qismi yopildi — o'rtachalash endi yo'q (190)
-        "sl": float(sig["sl"]), "rev_prev": sig["rev"], "tp_hit": sig["tp_hit"],
+        "sl": float(sig["sl"]) if sig["sl"] is not None else None, "rev_prev": sig["rev"], "tp_hit": sig["tp_hit"],
         "filled_pct": round(new_filled, 6), "realized_pct": round(realized, 4),
         "status": status, "opened_at": sig["opened_at"], "closed_at": closed_at,
         "exit_price": exit_price, "pnl_pct": pnl, "r_multiple": r,
