@@ -352,6 +352,29 @@ const TG = () => { window.Telegram = {WebApp: {initData: 'user=%7B%22id%22%3A5%7
     check(`693: yangilanish xabari — eski ilovada bor (${old.t}), tugma APK'ni ochadi, yangisida va brauzerda yo'q`,
       old.t.indexOf('v0.1.6') >= 0 && old.nav.length > 0 && !cur.t && !web.t);
   }
+  // 701: rang tanlash oynasi — Shamlar: tana/chegara/pilik (o'sish+tushish), 10×8 palitra, shaffoflik; chizma rangi — shaffofliksiz
+  {
+    const ctx = await b.newContext({viewport: {width: 1300, height: 900}}); const p = await ctx.newPage(); const R = [], errs = [];
+    p.on('pageerror', e => errs.push(e.message)); await ctx.addInitScript(TG); await route(ctx, R);
+    await p.goto('http://x.test/app'); await p.waitForTimeout(800);
+    await p.evaluate(() => { try { localStorage.removeItem('tc_cs') } catch (e) {} ; CSC = null; chSet() });
+    const rows = await p.evaluate(() => [...document.querySelectorAll('#lwset .cp2')].map(x => x.querySelectorAll('.cpb').length));
+    await p.click('#lwset .cp2 .cpb >> nth=0'); await p.waitForTimeout(100);
+    const pal = await p.evaluate(() => { const d = document.getElementById('cpop'); return d ? {rows: d.querySelectorAll('.cpr').length, sw: d.querySelectorAll('.cpr:not(.cpu) span').length, op: !!d.querySelector('[data-cpa]')} : null });
+    await p.click('#cpop [data-cpv="#2962ff"]'); await p.waitForTimeout(100);
+    const s1 = await p.evaluate(() => ({cs: JSON.parse(localStorage.getItem('tc_cs') || '{}'), open: !!document.getElementById('cpop')}));
+    await p.click('#lwset .cp2 >> nth=1 >> .cpb >> nth=0'); await p.waitForTimeout(100);
+    await p.evaluate(() => { const r = document.querySelector('#cpop [data-cpa]'); r.value = 50; r.dispatchEvent(new Event('input', {bubbles: true})) });
+    await p.screenshot({path: process.argv[2] + '.cp.png'});
+    const s2 = await p.evaluate(() => JSON.parse(localStorage.getItem('tc_cs') || '{}'));
+    await p.click('#lwset .shd b'); await p.waitForTimeout(100);
+    const closed = await p.evaluate(() => !document.getElementById('cpop'));
+    const dr = await p.evaluate(() => { const h = setCtl('s.c', 'c', '#ffffff'); return h.indexOf('cpb') > 0 && h.indexOf('data-ca') < 0 });
+    await ctx.close();
+    check(`701: rang oynasi — qatorlar ${JSON.stringify(rows)}, palitra ${JSON.stringify(pal)}, tana ${s1.cs.up}, chegara ${s2.bu}`,
+      JSON.stringify(rows) == '[2,2,2]' && pal && pal.rows == 9 && pal.sw == 80 && pal.op && s1.cs.up == '#2962ff' && !s1.open
+      && /^rgba\(\d+,\d+,\d+,0\.5\)$/.test(s2.bu || '') && closed && dr && !errs.length);
+  }
   await b.close();
   console.log('brauzer:', FAIL ? 'XATO ' + FAIL : 'OK');
   process.exit(FAIL ? 1 : 0);

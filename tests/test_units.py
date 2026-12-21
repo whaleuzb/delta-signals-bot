@@ -1123,6 +1123,15 @@ async def admin_payments():
     check(f"700: admin To'lovlar — ro'yxat {v_ok}, qo'lda tarif {g_ok}, biriktirish {l_ok}", v_ok and g_ok and l_ok)
 
 
+async def color_palette_everywhere():
+    """701: hamma rang tanlash joyi — bitta palitra oynasi (cpBtn); tizim rang tanlagichi faqat palitradagi «+» da."""
+    import re
+    src = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "webapp.html"), encoding="utf-8").read()
+    n = len(re.findall(r'type="color"', src))
+    check(f"701: rang tanlash hamma joyda palitra orqali (type=color: {n}, PAL qatorlari yo'q)",
+          n == 1 and 'data-cpc' in src and "class=\"idp\"" not in src and 'class="cpk"' not in src)
+
+
 async def main():
     await candles_live_src()
     await stocks()
@@ -1160,6 +1169,7 @@ async def main():
     await bsc_head_lag()
     await bn_ws_urls()
     await admin_payments()
+    await color_palette_everywhere()
 
 
 asyncio.run(main())
