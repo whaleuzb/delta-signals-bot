@@ -1050,6 +1050,79 @@ async def bn_ws_urls():
           and m["public"] == ("wss://fstream.binance.com/public/stream", "@depth20@100ms"))
 
 
+async def admin_payments():
+    """700: admin «To'lovlar»: ro'yxat (tugmalar ≤64 bayt), qo'lda tarif (manual, foydalanuvchiga xabar, boshqa adminga audit),
+    bog'lanmagan USDT'ni biriktirish (hisob + matched + complete), ID o'rniga matn — qayta kutadi."""
+    import ast, html as _html, types, datetime as _dt
+    from decimal import Decimal
+    from telegram import InlineKeyboardButton, InlineKeyboardMarkup
+    import i18n, usdtpay, notify
+    src = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "bot.py"), encoding="utf-8").read()
+    want = {"usdt_review", "_pay_audit", "_pay_src", "_admin_pay_view", "_pay_plan_kb", "_pay_user_line",
+            "handle_pay_input", "_admin_pay_action"}
+    tree = ast.parse(src)
+    nodes = [n for n in tree.body if (isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.name in want)
+             or (isinstance(n, ast.Assign) and any(getattr(t, "id", "") == "_PAY_SRC" for t in n.targets))]
+    now = _dt.datetime(2026, 12, 21, 9, 0, tzinfo=_dt.timezone.utc)
+    calls = []
+    tx = "0x" + "ab" * 32
+    class DB:
+        async def pay_admin_view(self):
+            return {"rev": [{"id": 7, "user_id": 5, "plan": "m1", "net": "BEP20", "amount": Decimal("14.99"), "created": now, "claim_tx": tx}],
+                    "un": [{"ref": tx + ":12", "tx": tx, "sender": "0x" + "c" * 40, "amount": Decimal("34.99"), "aml": "ok", "at": now}],
+                    "last": [{"charge_id": "usdt:BEP20:x", "user_id": 5, "plan": "m1", "stars": 1499, "at": now},
+                             {"charge_id": "stxABC", "user_id": 6, "plan": "w1", "stars": 384, "at": now}]}
+        async def user_name(self, uid): return {"first_name": "Ali", "username": "ali"}
+        async def pro_get(self, uid): return None
+        async def pro_pay(self, *a): calls.append(("pro_pay",) + a); return now
+        async def chain_by_key(self, key): return {"ref": tx + ":12", "tx": tx, "amount": Decimal("34.99")} if key == tx[2:18] + ":12" else None
+        async def usdt_invoice_manual(self, uid, plan, amount): calls.append(("inv", uid, plan)); return {"id": 44, "user_id": uid, "plan": plan, "amount": amount}
+        async def chain_set(self, ref, st, iid): calls.append(("chain_set", ref, st, iid))
+        async def get_user_lang(self, uid): return "uz"
+    sent = []
+    class Bot:
+        async def send_message(self, chat, text, parse_mode=None): sent.append((chat, text))
+    ns = {"db": DB(), "config": types.SimpleNamespace(ADMIN_IDS=[900, 901], PRO_PLANS={"w1": ("Standart", 7, 4.99), "m1": ("Pro", 30, 14.99), "life": ("Full time", 36500, 449.0)}),
+          "html": _html, "i18n": i18n, "ParseMode": types.SimpleNamespace(HTML="HTML"), "AWAITING_PAY": {},
+          "InlineKeyboardButton": InlineKeyboardButton, "InlineKeyboardMarkup": InlineKeyboardMarkup,
+          "Update": object, "ContextTypes": types.SimpleNamespace(DEFAULT_TYPE=object)}
+    exec(compile(ast.Module(nodes, []), "bot.py", "exec"), ns)
+    txt, kb = await ns["_admin_pay_view"]()
+    cbs = [b.callback_data for r in kb.inline_keyboard for b in r]
+    v_ok = ("#7" in txt and "34.99 USDT" in txt and "Stars" in txt and "adm:payok:7" in cbs and f"adm:pl:{tx[2:18]}:12" in cbs
+            and "adm:grant" in cbs and all(len(c.encode()) <= 64 for c in cbs))
+    edits = []
+    class Q:
+        from_user = types.SimpleNamespace(id=900, full_name="Admin")
+        async def edit_message_text(self, t, **k): edits.append(t)
+    ctx = types.SimpleNamespace(user_data={}, bot=Bot())
+    ns_sent = []
+    o = (notify.send, usdtpay.complete)
+    async def fsend(uid, m, lang, path="/app"): ns_sent.append((uid, m)); return True
+    async def fcomplete(inv, ref, amount): calls.append(("complete", inv["id"], ref, amount)); return True
+    notify.send, usdtpay.complete = fsend, fcomplete
+    try:
+        await ns["_admin_pay_action"](Q(), ctx, "gc:g:5:m1")
+        g_ok = (any(c[0] == "pro_pay" and c[1].startswith("manual:900:5:") and c[6] == "manual" for c in calls)
+                and any(u == 5 and "Pro" in m for u, m in ns_sent) and any(ch == 901 and "Qo'lda amal" in t for ch, t in sent)
+                and not any(ch == 900 for ch, _ in sent))
+        await ns["_admin_pay_action"](Q(), ctx, f"pl:{tx[2:18]}:12")
+        waiting = ns["AWAITING_PAY"].get(900)
+        replies = []
+        async def rt(t, **k): replies.append(t)
+        upd = types.SimpleNamespace(effective_message=types.SimpleNamespace(text="abc", reply_text=rt), effective_user=types.SimpleNamespace(id=900))
+        await ns["handle_pay_input"](upd, ctx, ns["AWAITING_PAY"].pop(900))
+        re_wait = ns["AWAITING_PAY"].get(900) == waiting
+        upd.effective_message.text = "77"
+        await ns["handle_pay_input"](upd, ctx, ns["AWAITING_PAY"].pop(900))
+        await ns["_admin_pay_action"](Q(), ctx, "gc:l:77:m3" if False else "gc:l:77:m1")
+        l_ok = (waiting == {"stage": "link", "key": tx[2:18] + ":12"} and re_wait and ("inv", 77, "m1") in calls
+                and ("chain_set", tx + ":12", "matched", 44) in calls and ("complete", 44, tx + ":12", Decimal("34.99")) in calls)
+    finally:
+        notify.send, usdtpay.complete = o
+    check(f"700: admin To'lovlar — ro'yxat {v_ok}, qo'lda tarif {g_ok}, biriktirish {l_ok}", v_ok and g_ok and l_ok)
+
+
 async def main():
     await candles_live_src()
     await stocks()
@@ -1086,6 +1159,7 @@ async def main():
     await bsc_rate_limit()
     await bsc_head_lag()
     await bn_ws_urls()
+    await admin_payments()
 
 
 asyncio.run(main())

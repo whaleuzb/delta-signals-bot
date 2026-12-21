@@ -94,6 +94,7 @@ AWAITING_BROADCAST: dict[int, bool] = {}
 AWAITING_TALLOC: dict[int, int] = {}
 DEFER_PERSONAL_ALLOC: dict[int, int] = {}
 AWAITING_TOURNEY: dict[int, bool] = {}
+AWAITING_PAY: dict[int, dict] = {}       # 700: admin to'lovlar — foydalanuvchi ID'sini kutish
 # Qo'shimcha kirish (190): odam -> signal_id (limit narx(lar)i kutilmoqda);
 # odam -> (signal_id, narxlar) (narxlar qabul qilindi, hajm kutilmoqda);
 # odam -> (signal_id, "maddgo"|"mlimgo") (hajm QO'LDA yozilmoqda).
@@ -4887,6 +4888,27 @@ def desk_code(tok: str) -> str:
     return f"{int(_hl.sha256(tok.encode()).hexdigest()[:8], 16) % 10000:04d}"
 
 
+async def usdt_review(iid: int, ok: bool) -> str:
+    """549/700: tekshiruvdagi USDT hisobini tasdiqlash (Pro beriladi) yoki rad etish — buyruq va admin panel uchun umumiy."""
+    async with db.pool().acquire() as c:
+        inv = await c.fetchrow("SELECT * FROM usdt_invoices WHERE id=$1", iid)
+    if not inv:
+        return "Hisob topilmadi"
+    if inv["paid_at"] is not None:
+        return "Bu hisob allaqachon to'langan"
+    import usdtpay
+    from decimal import Decimal
+    if ok:
+        done = await usdtpay.complete(inv, f"admin:{iid}", Decimal(str(inv["amount"])))
+        async with db.pool().acquire() as c:
+            await c.execute("UPDATE chain_payments SET status='matched' WHERE invoice_id=$1 AND status='review'", iid)
+        return f"✅ #{iid} tasdiqlandi — Pro berildi (user {inv['user_id']})" if done else "Allaqachon hisoblangan"
+    await db.usdt_invoice_update(iid, status="cancelled")
+    async with db.pool().acquire() as c:
+        await c.execute("UPDATE chain_payments SET status='unmatched', invoice_id=NULL WHERE invoice_id=$1 AND status='review'", iid)
+    return f"❌ #{iid} rad etildi"
+
+
 async def cmd_usdtrev(update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
     """549: admin — qo'lda ko'rib chiqiladigan USDT to'lovi: /usdtok <hisob_id> — Pro beriladi; /usdtno <hisob_id> — rad."""
     u = update.effective_user
@@ -4898,26 +4920,165 @@ async def cmd_usdtrev(update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
     except (IndexError, ValueError):
         await update.effective_message.reply_text("Foydalanish: /usdtok <hisob_id> yoki /usdtno <hisob_id>")
         return
-    async with db.pool().acquire() as c:
-        inv = await c.fetchrow("SELECT * FROM usdt_invoices WHERE id=$1", iid)
-    if not inv:
-        await update.effective_message.reply_text("Hisob topilmadi")
+    msg = await usdt_review(iid, ok_cmd)
+    await update.effective_message.reply_text(msg)
+    await _pay_audit(ctx.bot, u, msg)
+
+
+# ───────────── 700: admin «To'lovlar» — Dip Funded kabi: USDT tekshiruvi, bog'lanmaganlarni biriktirish, qo'lda tarif ─────────────
+_PAY_SRC = {"usdt": "USDT", "manual": "qo'lda", "admin": "admin", "bpay": "Binance Pay"}
+
+
+def _pay_src(charge: str) -> str:
+    return _PAY_SRC.get(charge.split(":", 1)[0], "Stars")         # Telegram Stars charge_id prefikssiz
+
+
+async def _admin_pay_view() -> tuple[str, InlineKeyboardMarkup]:
+    d = await db.pay_admin_view()
+    L = ["<b>💳 To'lovlar</b>"]
+    rows = []
+    L.append(f"\n<b>Tekshiruvda ({len(d['rev'])})</b>")
+    for r in d["rev"]:
+        nm = config.PRO_PLANS.get(r["plan"], (r["plan"],))[0]
+        L.append(f"#{r['id']} · user <code>{r['user_id']}</code> · {nm} · {float(r['amount']):g} USDT {r['net']}"
+                 + (f"\nTxID: <code>{html.escape(r['claim_tx'])}</code>" if r["claim_tx"] else ""))
+        rows.append([InlineKeyboardButton(f"✅ #{r['id']}", callback_data=f"adm:payok:{r['id']}"),
+                     InlineKeyboardButton(f"❌ #{r['id']}", callback_data=f"adm:payno:{r['id']}")])
+    if not d["rev"]:
+        L.append("—")
+    L.append(f"\n<b>Bog'lanmagan USDT ({len(d['un'])})</b>")
+    for r in d["un"]:
+        key = r["tx"][2:18] + ":" + r["ref"].rsplit(":", 1)[-1]
+        L.append(f"{float(r['amount']):g} USDT · {r['at']:%d.%m %H:%M} · AML {html.escape(r['aml'])}\n"
+                 f"<a href=\"https://bscscan.com/tx/{r['tx']}\">{r['tx'][:12]}…</a> · <code>{html.escape(r['sender'][:12])}…</code>")
+        rows.append([InlineKeyboardButton(f"🔗 {float(r['amount']):g} USDT — biriktirish", callback_data=f"adm:pl:{key}")])
+    if not d["un"]:
+        L.append("—")
+    L.append("\n<b>Oxirgi to'lovlar</b>")
+    for r in d["last"]:
+        nm = config.PRO_PLANS.get(r["plan"], (r["plan"],))[0]
+        L.append(f"{r['at']:%d.%m %H:%M} · <code>{r['user_id']}</code> · {nm} · {_pay_src(r['charge_id'])}")
+    if not d["last"]:
+        L.append("—")
+    rows.append([InlineKeyboardButton("🎁 Qo'lda tarif berish", callback_data="adm:grant")])
+    rows.append([InlineKeyboardButton("🔄 Yangilash", callback_data="adm:pay"),
+                 InlineKeyboardButton("⬅️ Orqaga", callback_data="adm:home")])
+    return "\n".join(L), InlineKeyboardMarkup(rows)
+
+
+async def _pay_audit(bot, actor, what: str) -> None:
+    """700: har qo'lda to'lov amali boshqa adminlarga ham yoziladi (Dip Funded `a_manual` kabi)."""
+    who = html.escape(actor.full_name or str(actor.id))
+    for a in config.ADMIN_IDS:
+        if a == actor.id:
+            continue
+        try:
+            await bot.send_message(a, f"🛠 Qo'lda amal ({who}): {html.escape(what)}", parse_mode=ParseMode.HTML)
+        except Exception:
+            pass
+
+
+async def _pay_plan_kb(mode: str, uid: int) -> InlineKeyboardMarkup:
+    rows = [[InlineKeyboardButton(f"{v[0]} · {v[1] if k != 'life' else '∞'} kun · ${v[2]:g}", callback_data=f"adm:gp:{mode}:{uid}:{k}")]
+            for k, v in config.PRO_PLANS.items()]
+    rows.append([InlineKeyboardButton("❌ Bekor", callback_data="adm:pay")])
+    return InlineKeyboardMarkup(rows)
+
+
+async def _pay_user_line(uid: int) -> str:
+    n = await db.user_name(uid)
+    pr = await db.pro_get(uid)
+    who = html.escape(((n["first_name"] or "") + (f" @{n['username']}" if n["username"] else "")).strip()) if n else "bazada yo'q"
+    cur = f"Pro: {pr['until']:%d.%m.%Y} gacha ({pr['src']})" if pr and pr["until"] else "Pro: yo'q"
+    return f"user <code>{uid}</code> — {who}\n{cur}"
+
+
+async def handle_pay_input(update: Update, ctx: ContextTypes.DEFAULT_TYPE, st: dict) -> None:
+    """700: admin foydalanuvchi ID'sini yubordi — tarif tanlash."""
+    t = (update.effective_message.text or "").strip()
+    if not t.lstrip("-").isdigit():
+        AWAITING_PAY[update.effective_user.id] = st
+        await update.effective_message.reply_text("Faqat raqamli foydalanuvchi ID'sini yuboring (bekor qilish: /admin).")
         return
-    if inv["paid_at"] is not None:
-        await update.effective_message.reply_text("Bu hisob allaqachon to'langan")
-        return
-    import usdtpay
-    from decimal import Decimal
-    if ok_cmd:
-        done = await usdtpay.complete(inv, f"admin:{iid}", Decimal(str(inv["amount"])))
-        async with db.pool().acquire() as c:
-            await c.execute("UPDATE chain_payments SET status='matched' WHERE invoice_id=$1 AND status='review'", iid)
-        await update.effective_message.reply_text(f"✅ #{iid} tasdiqlandi — Pro berildi (user {inv['user_id']})" if done else "Allaqachon hisoblangan")
-    else:
-        await db.usdt_invoice_update(iid, status="cancelled")
-        async with db.pool().acquire() as c:
-            await c.execute("UPDATE chain_payments SET status='unmatched', invoice_id=NULL WHERE invoice_id=$1 AND status='review'", iid)
-        await update.effective_message.reply_text(f"❌ #{iid} rad etildi")
+    uid = int(t)
+    if st.get("stage") == "link":
+        ctx.user_data["pay_link"] = st["key"]
+    await update.effective_message.reply_text(
+        await _pay_user_line(uid) + "\n\nTarifni tanlang:", parse_mode=ParseMode.HTML,
+        reply_markup=await _pay_plan_kb("l" if st.get("stage") == "link" else "g", uid))
+
+
+async def _admin_pay_action(q, ctx, action: str) -> None:
+    """700: adm:pay* tugmalari."""
+    back = InlineKeyboardMarkup([[InlineKeyboardButton("⬅️ To'lovlar", callback_data="adm:pay")]])
+    a = q.from_user
+    if action == "pay":
+        AWAITING_PAY.pop(a.id, None)
+        txt, kb = await _admin_pay_view()
+        await q.edit_message_text(txt, parse_mode=ParseMode.HTML, reply_markup=kb, disable_web_page_preview=True)
+    elif action.startswith(("payok:", "payno:")):
+        ok, iid = action.startswith("payok:"), int(action.split(":")[1])
+        kb = InlineKeyboardMarkup([[InlineKeyboardButton(("✅ Ha, Pro berilsin" if ok else "❌ Ha, rad etilsin"),
+                                                         callback_data=f"adm:{'payy' if ok else 'payn'}:{iid}")],
+                                   [InlineKeyboardButton("⬅️ Yo'q", callback_data="adm:pay")]])
+        await q.edit_message_text(f"#{iid} hisobni {'tasdiqlaysizmi' if ok else 'rad etasizmi'}?", reply_markup=kb)
+    elif action.startswith(("payy:", "payn:")):
+        msg = await usdt_review(int(action.split(":")[1]), action.startswith("payy:"))
+        await q.edit_message_text(msg, reply_markup=back)
+        await _pay_audit(ctx.bot, a, msg)
+    elif action.startswith("pl:"):
+        key = action[3:]
+        r = await db.chain_by_key(key)
+        if not r:
+            await q.edit_message_text("O'tkazma topilmadi yoki allaqachon biriktirilgan.", reply_markup=back)
+            return
+        AWAITING_PAY[a.id] = {"stage": "link", "key": key}
+        await q.edit_message_text(f"🔗 {float(r['amount']):g} USDT ({r['tx'][:14]}…)\n\nQaysi foydalanuvchiga biriktiramiz? "
+                                  "Foydalanuvchi ID'sini yuboring.", reply_markup=back)
+    elif action == "grant":
+        AWAITING_PAY[a.id] = {"stage": "grant"}
+        await q.edit_message_text("🎁 Qo'lda tarif berish\n\nFoydalanuvchi ID'sini yuboring.", reply_markup=back)
+    elif action.startswith("gp:"):
+        _, mode, uid, plan = action.split(":")
+        nm, days, usd = config.PRO_PLANS[plan]
+        kb = InlineKeyboardMarkup([[InlineKeyboardButton("✅ Tasdiqlash", callback_data=f"adm:gc:{mode}:{uid}:{plan}")],
+                                   [InlineKeyboardButton("⬅️ Bekor", callback_data="adm:pay")]])
+        what = "USDT o'tkazmasini biriktirib" if mode == "l" else "qo'lda (to'lovsiz)"
+        await q.edit_message_text(await _pay_user_line(int(uid)) + f"\n\n<b>{nm}</b> ({'umrbod' if plan == 'life' else f'{days} kun'}) "
+                                  f"{what} berilsinmi?", parse_mode=ParseMode.HTML, reply_markup=kb)
+    elif action.startswith("gc:"):
+        _, mode, uid, plan = action.split(":")
+        uid = int(uid)
+        nm, days, _usd = config.PRO_PLANS[plan]
+        if mode == "l":
+            key = ctx.user_data.pop("pay_link", None)
+            r = await db.chain_by_key(key) if key else None
+            if not r:
+                await q.edit_message_text("O'tkazma topilmadi yoki allaqachon biriktirilgan.", reply_markup=back)
+                return
+            import usdtpay
+            from decimal import Decimal
+            inv = await db.usdt_invoice_manual(uid, plan, r["amount"])
+            await db.chain_set(r["ref"], "matched", inv["id"])
+            done = await usdtpay.complete(inv, r["ref"], Decimal(str(r["amount"])))
+            msg = (f"🔗 {float(r['amount']):g} USDT → user {uid}, {nm} (#{inv['id']})" if done else "Allaqachon hisoblangan")
+        else:
+            import time as _t
+            until = await db.pro_pay(f"manual:{a.id}:{uid}:{int(_t.time())}", uid, plan, 0, days, "manual")
+            msg = f"🎁 user {uid} — {nm} qo'lda berildi" + (f", {until:%d.%m.%Y} gacha" if until and plan != "life" else "")
+            if until:
+                import notify
+                lang = i18n.normalize(await db.get_user_lang(uid))
+                life = plan == "life"
+                txt = {"uz": f"🎁 Sizga {nm} " + ("umrbod berildi" if life else f"berildi: {until:%d.%m.%Y} gacha"),
+                       "ru": f"🎁 Вам выдан {nm} " + ("навсегда" if life else f"до {until:%d.%m.%Y}"),
+                       "en": f"🎁 You've been given {nm} " + ("for life" if life else f"until {until:%d.%m.%Y}")}
+                try:
+                    await notify.send(uid, txt.get(lang, txt["en"]), lang, "/app")
+                except Exception:
+                    pass
+        await q.edit_message_text(msg, reply_markup=back)
+        await _pay_audit(ctx.bot, a, msg)
 
 
 async def cmd_desklogout(update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
@@ -5671,6 +5832,11 @@ async def on_text_signal(update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None
 
     if AWAITING_HASHTAG.pop(uid, None) and is_admin(uid):
         await handle_hashtag_add(update, ctx)
+        return
+
+    st_pay = AWAITING_PAY.pop(uid, None)
+    if st_pay and is_admin(uid):
+        await handle_pay_input(update, ctx, st_pay)                     # 700
         return
 
     st_earn = AWAITING_EARN.pop(uid, None)
@@ -9371,7 +9537,8 @@ def admin_home_kb(lang: str | None = None) -> InlineKeyboardMarkup:
          InlineKeyboardButton(i18n.t("adm.btn_pdf_channels", lang), callback_data="adm:pdfc")],
         [InlineKeyboardButton(i18n.t("adm.btn_pdf_users", lang), callback_data="adm:pdfu"),
          InlineKeyboardButton("📣 Earn vazifalari", callback_data="adm:earn")],
-        [InlineKeyboardButton("💎 DIP jurnali", callback_data="adm:diplog")],
+        [InlineKeyboardButton("💳 To'lovlar", callback_data="adm:pay"),
+         InlineKeyboardButton("💎 DIP jurnali", callback_data="adm:diplog")],
     ])
 
 
@@ -9742,6 +9909,8 @@ async def on_admin(update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
     if action == "home":
         await q.edit_message_text(i18n.t("adm.home", lang), parse_mode=ParseMode.HTML,
                                    reply_markup=admin_home_kb(lang))
+    elif action in ("pay", "grant") or action.startswith(("payok:", "payno:", "payy:", "payn:", "pl:", "gp:", "gc:")):
+        await _admin_pay_action(q, ctx, action)                         # 700
     elif action == "diplog":
         txt, kb = await _admin_diplog_view()
         await q.edit_message_text(txt, parse_mode=ParseMode.HTML, reply_markup=kb)

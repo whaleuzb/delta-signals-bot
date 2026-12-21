@@ -3877,6 +3877,32 @@ async def usdt_invoice_update(iid: int, **kw) -> None:
         await c.execute(f"UPDATE usdt_invoices SET {cols} WHERE id=$1", iid, *kw.values())
 
 
+async def pay_admin_view() -> dict:
+    """700: admin «To'lovlar» bo'limi — tekshiruvdagi hisoblar, bog'lanmagan o'tkazmalar (14 kun), oxirgi to'lovlar."""
+    async with pool().acquire() as c:
+        rev = await c.fetch("SELECT id, user_id, plan, net, amount, created, claim_tx FROM usdt_invoices "
+                            "WHERE status='review' AND paid_at IS NULL ORDER BY id DESC LIMIT 8")
+        un = await c.fetch("SELECT ref, tx, sender, amount, aml, at FROM chain_payments WHERE status='unmatched' "
+                           "AND at > now() - interval '14 days' ORDER BY at DESC LIMIT 8")
+        last = await c.fetch("SELECT charge_id, user_id, plan, stars, at FROM pro_payments ORDER BY at DESC LIMIT 10")
+    return {"rev": rev, "un": un, "last": last}
+
+
+async def chain_by_key(key: str):
+    """700: qisqa kalit (tx boshidagi 16 belgi + ':' + logIndex) bo'yicha bog'lanmagan o'tkazma — tugma ma'lumoti 64 baytga sig'sin."""
+    h, _, li = key.partition(":")
+    async with pool().acquire() as c:
+        return await c.fetchrow("SELECT * FROM chain_payments WHERE status='unmatched' AND tx LIKE $1 AND ref LIKE $2",
+                                "0x" + h + "%", "%:" + li)
+
+
+async def usdt_invoice_manual(uid: int, plan: str, amount) -> dict:
+    """700: bog'lanmagan o'tkazmani admin foydalanuvchiga biriktirganda — shu o'tkazma uchun hisob (status review)."""
+    async with pool().acquire() as c:
+        return dict(await c.fetchrow("INSERT INTO usdt_invoices (user_id, plan, net, amount, status) VALUES ($1,$2,'BEP20',$3,'review') "
+                                     "RETURNING *", uid, plan, amount))
+
+
 async def chain_seen(ref: str) -> bool:
     async with pool().acquire() as c:
         return bool(await c.fetchval("SELECT 1 FROM chain_payments WHERE ref=$1", ref))

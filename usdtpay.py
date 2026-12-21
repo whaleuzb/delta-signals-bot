@@ -230,7 +230,8 @@ async def _admin(kind: str, amount, sender: str, tx: str, why: str, iid=None) ->
     t = {"review": "⚠️ USDT to'lovi qo'lda ko'rib chiqilishi kerak (AML yoki TxID egasi aniq emas)", "unmatched": "⚠️ USDT to'lovi hech bir hisobga bog'lanmadi"}[kind]
     msg = (f"{t}\nSumma: {amount} USDT\nYuboruvchi: <code>{sender}</code>\nHisob: {'#' + str(iid) if iid else '—'}\n"
            f"Sabab: {why or '—'}\nhttps://bscscan.com/tx/{tx}"
-           + (f"\n\nTasdiqlash: /usdtok {iid}\nRad etish: /usdtno {iid}" if iid else ""))
+           + (f"\n\nTasdiqlash: /usdtok {iid}\nRad etish: /usdtno {iid}" if iid else "")
+           + "\n\n/admin → 💳 To'lovlar")                         # 700
     for a in config.ADMIN_IDS:
         try:
             await notify.send(a, msg, "uz", "/app")
