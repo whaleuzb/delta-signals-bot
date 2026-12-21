@@ -411,12 +411,13 @@ const TG = () => { window.Telegram = {WebApp: {initData: 'user=%7B%22id%22%3A5%7
       PRO_D = {plans: [{code: 'm1', name: 'Pro', days: 30, usd: 14.99, stars: 1153}], usdt: ['BEP20'], bpay: true, bpay_test: true}; PRO_SEL = 'm1'; PRO_M = '';
       proWall('pro'); await new Promise(r => setTimeout(r, 400));
       const tb = !!document.querySelector('#pwpl [data-pw=bptest]');   // 705: admin sinovi tugmasi
+      const ic = [...document.querySelectorAll('#pwpl [data-pw=meth]')].map(x => { const i = x.querySelector('img.pwi'); return i && i.naturalWidth > 0 ? 1 : 0 });   // 706: logolar
       const ms = [...document.querySelectorAll('#pwpl [data-pw=meth]')].map(x => x.getAttribute('data-m') + (x.classList.contains('on') ? '*' : ''));
-      const go = document.querySelector('#pwpl [data-pw=go]'); if (go) go.click(); await new Promise(r => setTimeout(r, 300));
-      clearInterval(LW.pwTm); return {ms, calls, opened, tb, txt: (document.getElementById('pwpl') || {}).textContent || ''} });
+      window.__ic = ic; const go = document.querySelector('#pwpl [data-pw=go]'); if (go) go.click(); await new Promise(r => setTimeout(r, 300));
+      clearInterval(LW.pwTm); return {ms, calls, opened, tb, ic, txt: (document.getElementById('pwpl') || {}).textContent || ''} });
     await ctx.close();
     check(`704: Binance Pay usuli ${r.ms.join(',')}, so'rov ${r.calls.join(',')}, ochildi ${r.opened.length}`,
-      r.tb && r.ms[0] == 'bpay*' && r.calls.indexOf('bpay_new') >= 0 && r.opened[0] == 'https://pay.test/x' && /14\.99 USDT/.test(r.txt) && !errs.length);
+      r.tb && r.ic.join('') == '111' && r.ms[0] == 'bpay*' && r.calls.indexOf('bpay_new') >= 0 && r.opened[0] == 'https://pay.test/x' && /14\.99 USDT/.test(r.txt) && !errs.length);
   }
   await b.close();
   console.log('brauzer:', FAIL ? 'XATO ' + FAIL : 'OK');
