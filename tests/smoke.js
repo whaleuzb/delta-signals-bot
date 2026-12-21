@@ -83,9 +83,9 @@ const TG = () => { window.Telegram = {WebApp: {initData: 'user=%7B%22id%22%3A5%7
       var o = g.tf, oc = g.c, n = o == '4h' ? '1h' : '4h'; g.tf = n; g.c = null; bubNeed({}); fpNeed(); dcNeed(); var r = [LW.bbD, LW.fpD, LW.dbD].map(v => v === null); g.tf = o; g.c = oc; return r });
     check(`TF almashganda eski pufakcha/footprint/delta qolmaydi (${tfc.join(',')})`, tfc.every(Boolean));
     // 703: TF almashganda heatmap/likvidatsiya/avto tahlil/aysberg qatlamlari ham darhol tozalanadi (yangi TF'da qatlam yo'q bo'lsa ham)
-    const tf3 = await p.evaluate(() => { var g = S.page, o = g.tf; LW.hmD = {a: 1}; LW.lqD = {a: 1}; LW.oaD = {a: 1}; LW.of = {ice: [1]}; LW.ofK = {ice: 'x'};
+    const tf3 = await p.evaluate(() => { var g = S.page, o = g.tf, oc = g.c, ot = g.ctf; LW.hmD = {a: 1}; LW.lqD = {a: 1}; LW.oaD = {a: 1}; LW.of = {ice: [1]}; LW.ofK = {ice: 'x'};
       termTf(o == '4h' ? '1h' : '4h'); var r = [LW.hmD, LW.lqD, LW.oaD, LW.fpD, LW.bbD, LW.dbD].every(v => v === null) && !Object.keys(LW.of).length && !Object.keys(LW.ofK).length;
-      termTf(o); return r });
+      termTf(o); g.c = oc; g.ctf = ot; lwData(g); return r });
     check('703: TF almashganda barcha TF qatlamlari tozalanadi', tf3);
     check(`pozitsiya yorlig'i: P&L jonli narxdan (${pl.join(' → ')})`, pl[0] != pl[1] && /-?9\.9|−9\.9|9\.9/.test(pl[0]) && /7\.50/.test(pl[1]));
     // 682: pastki panel yopiq — birjada yopilgan pozitsiya chizig'i hisob yangilanishida (15 s) yo'qoladi
