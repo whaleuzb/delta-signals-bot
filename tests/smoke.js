@@ -426,9 +426,9 @@ const TG = () => { window.Telegram = {WebApp: {initData: 'user=%7B%22id%22%3A5%7
     p.on('pageerror', e => errs.push(e.message)); await ctx.addInitScript(TG); await p.clock.setFixedTime(new Date('2026-12-22T10:00:00Z')); await route(ctx, R);
     const fx = JSON.parse(require('child_process').execFileSync('python3', [path.join(__dirname, 'recap_fixture.py')]));
     await ctx.route('**/r3/**', r => { const f = path.join(ROOT, 'static/recap3d', new URL(r.request().url()).pathname.slice(4));
-      r.fulfill({body: fs.readFileSync(f), contentType: f.endsWith('.js') ? 'text/javascript' : f.endsWith('.json') ? 'application/json' : 'font/woff2'}) });
-    await ctx.route('**/api/app/recap', r => { const d = JSON.parse(r.request().postData() || '{}'); calls.push((d.op || 'get') + (d.money ? '$' : ''));
-      r.fulfill({body: JSON.stringify(d.op == 'share' ? {ok: true, url: fx.url} : fx), contentType: 'application/json'}) });
+      r.fulfill({body: fs.readFileSync(f), contentType: f.endsWith('.js') ? 'text/javascript' : f.endsWith('.json') ? 'application/json' : f.endsWith('.mp3') ? 'audio/mpeg' : 'font/woff2'}) });
+    await ctx.route('**/api/app/recap', r => { const d = JSON.parse(r.request().postData() || '{}'); calls.push((d.op || 'get') + (d.money ? '$' : '') + (d.ws ? '#' + d.ws : ''));
+      r.fulfill({body: JSON.stringify(d.op == 'share' ? {ok: true, url: fx.url} : d.ws ? fx.grp : fx), contentType: 'application/json'}) });
     await p.goto('http://x.test/app'); await p.waitForTimeout(800);
     await p.evaluate(() => { window.__sh = []; window.__cp = []; navigator.canShare = () => true; navigator.share = o => { __sh.push(o.files[0].type + ':' + (o.files[0].size > 10000)); return Promise.resolve() };
       Object.defineProperty(navigator, 'clipboard', {configurable: true, value: {writeText: t => { __cp.push(t); return Promise.resolve() }}}); var a = document.getElementById('adm'); if (a) a.remove(); go('profile') });
@@ -440,6 +440,9 @@ const TG = () => { window.Telegram = {WebApp: {initData: 'user=%7B%22id%22%3A5%7
     // 710: bo'lim oxirida karta bo'lib turadi (o'zi o'tmaydi), bosilganda keyingisiga, chap tomonda — orqaga
     const hd = await p.evaluate(async () => { const P = YR.pl, W = ms => new Promise(r => setTimeout(r, ms)), until = async () => { for (let i = 0; i < 200 && !P.held; i++) await W(100); return P.held }; P.calm = false; P.seek(P.stops[0] - .3); P.play(); const a = await until(), t0 = P.t; await W(1200); const stay = P.t == t0 && P.playing;
       P.seek(P.stops[2] - .3); P.held = false; await until(); document.querySelector('.yrt.c').click(); await W(300); const go = P.t > P.stops[2] && !P.held; P.seek(P.stops[3] - .3); P.held = false; await until(); const card = Math.abs(P.t - P.stops[3]) < 1e-6; document.querySelector('.yrt.a').click(); await W(200); const back = P.t < P.stops[2]; P.pause(); P.calm = true; return [a, stay, go, card, back, P.stops.length] });
+    // 711: tovush boshida o'chiq, tugma yoqadi/o'chiradi; to'liq rolik tovushi hosil bo'ladi va hodisalar bor joyda balandroq
+    const au = await p.evaluate(async () => { const P = YR.pl, m0 = P.muted; document.getElementById('yrsn').click(); for (let i = 0; i < 50 && P.muted; i++) await new Promise(r => setTimeout(r, 50)); await P.sound(true); const m1 = P.muted, a1 = document.getElementById('yrsn').getAttribute('aria-pressed'); document.getElementById('yrsn').click(); const m2 = P.muted;
+      const b = await P.audio(), d = b.getChannelData(0), pk = (a, z) => { let m = 0; for (let i = a * 48000 | 0; i < z * 48000; i++) m = Math.max(m, Math.abs(d[i])); return m }, t = P.acts[6][0]; return [m0, !m1, a1 == 'true', m2, Math.abs(b.duration - P.len) < .1, pk(t + .2, t + 1) > .15, pk(0, P.len) < 1] });
     // 709: rasm 4K; video avval 4K 60 fps, kodlovchi rad etsa 1080p 60, undan keyin 720p 30; tugagach jonli o'lcham qaytadi
     const v4 = await p.evaluate(async () => { const m = await import('/r3/recap3d.js'), c = document.getElementById('yrc'), w0 = c.width, im = await createImageBitmap(await YR.pl.still()), asked = []; window.VideoFrame = window.VideoFrame || class {}; window.VideoEncoder = window.VideoEncoder || class {};   // WebCodecs faqat https'da, test sahifasi http
       const o = VideoEncoder.isConfigSupported;
@@ -449,11 +452,16 @@ const TG = () => { window.Telegram = {WebApp: {initData: 'user=%7B%22id%22%3A5%7
     await p.evaluate(() => yrMoney(true)); await p.waitForFunction(() => YR.pl, null, {timeout: 30000}); await p.evaluate(() => yrCopy(1)); await p.waitForTimeout(200);
     const r = await p.evaluate(() => [__sh, __cp, YR.file]); const pl = await p.evaluateHandle(() => YR.pl); await p.evaluate(() => closeGroup());
     const closed = await p.evaluate(x => x.dead && !document.getElementById('page').classList.contains('show'), pl);
+    // 712: kanal — o'z kartasi va o'z sarxisobi (ws bilan so'raladi)
+    const gr = await p.evaluate(async () => { S.ws = [{id: 1, type: 'personal', name: 'P', open: 0}, {id: 7, type: 'group', channel: true, name: 'Delta', open: 0}]; S.tab = 'profile'; render(); await new Promise(r => setTimeout(r, 300)); const c = [...document.querySelectorAll('.yrcard')]; c[1].click(); for (let i = 0; i < 200 && !(YR && YR.pl); i++) await new Promise(r => setTimeout(r, 50));
+      const o = [c.length, c[1].textContent, YR.d.p.x.ch.map(x => x[1]).pop(), document.querySelector('.yr').textContent, !!document.querySelector('.yrl')]; closeGroup(); return o });
     await b3.close();
     check(`708: 3D rolik — ${lay[0]} bo'lim, har birida 3D narsa (${lime.join(',')})`, lay[0] == 7 && lay[3] == 7 && lay[1] && lime.every(n => n > 25) && /Binance/.test(lay[2]) && !/undefined|NaN|null/.test(lay[2]));
+    check(`712: kanal sarxisobi (${gr[0]}, ${gr[2]}, ${calls[calls.length - 1]})`, gr[0] == 2 && /Kanal sarxisobi/.test(gr[1]) && gr[2] == 'Qanday kanal' && calls[calls.length - 1] == 'get#7' && /Delta/.test(gr[3]) && !gr[4]);
+    check(`711: tovush tugmasi va rolik tovushi (${au.join(',')})`, au.every(Boolean));
     check(`710: karta turadi, bosilganda o'tadi (${hd.join(',')})`, hd.slice(0, 5).every(Boolean) && hd[5] == 8);
     check(`709: rasm ${v4[0]}, video sifat tartibi ${v4[1]}`, v4[0] == '2160x3840' && v4[1] == '2160x3840@60,1080x1920@60,720x1280@30' && v4[2] === null && v4[3]);
-    check(`708: Stories — ${r[0]}; so'rovlar ${calls.join(',')}; yopilganda to'xtaydi`, before == 'get' && n1 == 0 && r[0].join() == 'video/mp4:true' && r[1][0] == fx.url && !r[2] && calls.join() == 'get,share,share$' && closed && !errs.length);
+    check(`708: Stories — ${r[0]}; so'rovlar ${calls.join(',')}; yopilganda to'xtaydi`, before == 'get' && n1 == 0 && r[0].join() == 'video/mp4:true' && r[1][0] == fx.url && !r[2] && calls.join() == 'get,share,share$,get#7' && closed && !errs.length);
     if (errs.length) console.log('   ', errs.slice(0, 3).join(' | '));
   }
   await b.close();

@@ -1293,7 +1293,7 @@ async def yearly_recap():
     z.update(unit="$", src="paper", joined=10)
     check("708: savdosi yo'q odam — bo'sh bo'limlar o'rniga qisqa rolik", [c[0] for c in recap.view(recap.public(z, "", "uz", False))["x"]["ch"]] == ["in", "typ"])
     G = json.load(open(os.path.join(os.path.dirname(recap.__file__), "static/recap3d/glyphs.json"), encoding="utf-8"))
-    miss = {ch for a in ([x for ty in recap.TYPES.values() for x in ty[0]], *recap.MON, *recap.WD) for w in a for ch in w} - set(G)
+    miss = {ch for a in ([x for ty in recap.TYPES.values() for x in ty[0]], [x for ty in recap.WT.values() for y in ty[:2] for x in y], *recap.MON, *recap.WD) for w in a for ch in w} - set(G)
     check(f"708: 3D harflar to'liq (yetishmaydi: {miss or '-'})", not miss)
     from PIL import Image
     import io
@@ -1331,15 +1331,17 @@ async def yearly_recap():
           and gh["Content-Type"] == "video/mp4" and "attachment" in gh["Content-Disposition"] and s3 == [200, 200, 200, 200, 404, 404])
     # Manba: eng ko'p savdoli bitta joy; real savdo bo'lsa simulyator olinmaydi
     async def ret(v): return v
-    names = ("cex_list", "cex_tr_rows", "recap_signals", "recap_paper", "get_user", "get_setting")
+    names = ("cex_list", "cex_tr_rows", "recap_signals", "recap_paper", "get_user", "get_setting", "get_personal_workspace", "get_workspace")
     old, od = {n: getattr(db, n) for n in names}, webapp._df_direct
     inc = lambda d, a, ref: {"kind": "inc", "typ": "REALIZED_PNL", "sym": "BTCUSDT", "t": d, "amt": a, "qty": None, "quote": None, "ref": ref}
-    J = [{"workspace_id": 1, "name": "J", "symbol": "SOLUSDT", "closed_at": D(5, i + 1), "pnl": 2.0} for i in range(3)]
+    J = [{"symbol": "SOLUSDT", "closed_at": D(5, i + 1), "pnl": 2.0, "r_multiple": 1.5} for i in range(3)]
+    asked = []
     try:
         webapp._df_direct = lambda: False
         db.cex_list = lambda uid: ret([{"exchange": "binance"}])
         db.cex_tr_rows = lambda uid, ex: ret([inc(D(2, 1), 5.0, "1"), inc(D(2, 2), 5.0, "2"), {**inc(D(2, 2), -1.0, "2"), "typ": "COMMISSION"}, inc(D(1, 1, 2027), 5.0, "3")])
-        db.recap_signals = lambda *a: ret(J)
+        db.get_personal_workspace = lambda uid: ret({"id": 1, "name": "J"})
+        db.recap_signals = lambda wid, *a: (asked.append(wid), ret(J))[1]
         db.recap_paper = lambda *a: ret([{"sym": "X", "at": D(6, 1), "pnl": 1.0}])
         db.get_user = lambda uid: ret({"first_name": "Ali", "first_seen": D(1, 1)})
         db.get_setting = lambda k: ret(None)
@@ -1348,10 +1350,26 @@ async def yearly_recap():
         b = await webapp._recap_stats(1, 2026)
         db.recap_signals, db.cex_list = (lambda *x: ret([])), (lambda uid: ret([]))
         c = await webapp._recap_stats(1, 2026)
+        only = asked == [1]                                  # 712: shaxsiy yil — faqat shaxsiy jurnal
+        db.recap_signals = lambda wid, *a: ret(J)
+        W = {"id": 7, "type": "group", "owner_id": 1, "name": "Delta", "is_channel": True, "member_count": 1200, "created_at": D(1, 1), "username": "delta", "public": True, "public_approved": True, "join_mode": None}
+        import paymembers
+        oj, paymembers.join_url = paymembers.join_url, lambda x: "https://t.me/delta"
+        try:
+            g = {k: recap.view(recap.public(await webapp._recap_ws({**W, "is_channel": k == "channel"}, 2026), "Delta", "uz", False)) for k in ("group", "channel")}
+        finally:
+            paymembers.join_url = oj
     finally:
         webapp._df_direct = od
         for n, f in old.items():
             setattr(db, n, f)
+    txt = {k: json.dumps(v["x"], ensure_ascii=False) for k, v in g.items()}
+    check(f"712: shaxsiy yilga guruh signallari qo'shilmaydi; guruh «{g['group']['x']['ch'][-1][1]}», kanal «{g['channel']['x']['ch'][-1][1]}»", only
+          and "Qanday guruh" in txt["group"] and "A'zolar" in txt["group"] and "Qanday kanal" in txt["channel"] and "Obunachilar" in txt["channel"] and "+1.50R" in txt["group"]
+          and all("Signal" in x and "treyder" not in x.lower() for x in txt.values()) and g["group"]["x"]["type"] != "" and g["channel"]["join"] == "https://t.me/delta")
+    check("712: guruh/kanal matnlari barcha tur va tillarda", set(recap.WT) == set(recap.TYPES) and all(len(q) == 3 and all(q) for v in recap.WT.values() for q in v))
+    h = recap.page(recap.public({**z, "kind": "channel", "join": "https://t.me/delta", "unit": "%", "src": "journal"}, "Delta", "uz", False), "yr0", 1, "https://t.test", "b")
+    check("712: kanal ochiq sahifasi obuna havolasiga olib boradi", 'href="https://t.me/delta"' in h and "Kanalga obuna" in h)
     check(f"708: manba — {a['src']}/{b['src']}/{c['src']}, birja natijasi {b['net']}", (a["src"], a["unit"], a["n"]) == ("journal", "%", 3)
           and (b["src"], b["n"], b["net"], b["srcs"]) == ("cex", 2, 9, ["binance"]) and c["src"] == "paper")
 

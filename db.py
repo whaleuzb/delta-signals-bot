@@ -3404,13 +3404,12 @@ async def cex_tr_rows(uid: int, ex: str, since=None):
                              uid, ex, since)
 
 
-async def recap_signals(uid: int, since, until) -> list:
-    """708: foydalanuvchi o'z jurnallaridagi shu oraliqda yopilgan savdolar (foiz leveraj bilan)."""
+async def recap_signals(ws_id: int, since, until) -> list:
+    """708/712: bitta jurnal/guruh/kanalda shu oraliqda yopilgan savdolar (foiz leveraj bilan)."""
     async with pool().acquire() as c:
-        return await c.fetch(f"SELECT s.workspace_id, w.name, s.symbol, s.closed_at, s.pnl_pct * COALESCE(s.leverage, 1) AS pnl "
-                             f"FROM signals s JOIN workspaces w ON w.id = s.workspace_id WHERE w.owner_id=$1 AND s.status IN {CLOSED} "
-                             "AND NOT s.excluded AND s.pnl_pct IS NOT NULL AND s.closed_at >= $2 AND s.closed_at < $3 ORDER BY s.closed_at",
-                             uid, since, until)
+        return await c.fetch(f"SELECT symbol, closed_at, pnl_pct * COALESCE(leverage, 1) AS pnl, r_multiple FROM signals "
+                             f"WHERE workspace_id=$1 AND status IN {CLOSED} AND NOT excluded AND pnl_pct IS NOT NULL "
+                             "AND closed_at >= $2 AND closed_at < $3 ORDER BY closed_at", ws_id, since, until)
 
 
 async def recap_paper(uid: int, since, until) -> list:

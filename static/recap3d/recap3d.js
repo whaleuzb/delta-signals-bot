@@ -18,6 +18,11 @@ const back = k => { k = cl(k); return 1 + 2.4 * Math.pow(k - 1, 3) + 1.4 * Math.
 const rnd = s => () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296 };
 const at = n => new URL(n, import.meta.url).href;
 
+/* 711: tovushlar — bitta sfx.mp3 (sprite): [boshlanish s, uzunlik s, cho'qqi s, balandlik dB]. Manbalar: SFX-LICENSES.txt */
+const SFX = {"boom":[0.1,2.6,0.545,-9],"thud":[2.82,0.9,0.175,-11],"sub":[3.84,1.5,0.715,-11],"spin":[5.46,1.6,0.315,-13],"throw":[7.18,2.0,1.035,-13],"end":[9.3,1.25,0.265,-14],"flame":[10.67,1.6,0.525,-15],"fire":[12.39,1.8,0.515,-16],"pop":[14.31,0.35,0.055,-17],"hpop":[14.78,0.25,0.035,-17],"bpop":[15.15,0.6,0.175,-15],"rise":[15.87,0.9,0.185,-18],"shat":[16.89,0.52,0.055,-13],"glass":[17.53,2.0,0.045,-14],"shim":[19.65,2.6,1.545,-20],"coin":[22.37,1.8,0.235,-15],"deep":[24.29,2.3,0.565,-9],"clang":[26.71,0.33,0.025,-19],"rev":[27.16,0.62,0.485,-14]};
+let SND = null;
+const sound = ac => (SND || (SND = fetch(at('sfx.mp3')).then(r => { if (!r.ok) throw Error('sfx'); return r.arrayBuffer() }).catch(e => { SND = null; throw e }))).then(b => ac.decodeAudioData(b.slice(0)));
+
 let RES = null;
 function resources() {
   return RES || (RES = Promise.all([fetch(at('glyphs.json')).then(r => { if (!r.ok) throw Error('glyphs'); return r.json() }),
@@ -219,10 +224,31 @@ export async function mount(canvas, p, opt = {}) {
     if (A == 'res') { const e = eo((s - .4) / .4), c = p.up ? LIME : RED; txt(X.head, W / 2, 312, 38, {a: e * fade, c}); if (p.net != null) txt(amount(p.net * eo((s - .5) / .9), p.unit), W / 2, 388, 66, {a: e * fade, h: 1, c}); if (X.note) txt(X.note, W / 2, p.net != null ? 428 : 350, 26, {a: e * fade, c: MUT}); cells(.8) }
     if (A == 'top' || A == 'hit' || A == 'rit') cells(.75);
     if (A == 'typ') { const L = wrap(X.desc, 32, 590); L.forEach((l, i) => txt(l, W / 2, 1000 + i * 44, 32, {a: fade * eo((s - .9) / .4)})) }
-    if (A == 'end') { const e = eo((s - .45) / .4), u = 'tradecontroller.app'; txt(X.cta, W / 2, 790, 42, {a: e, h: 1}); cx.font = font(36); const w = cx.measureText(u).width + 84; cx.globalAlpha = e; cx.fillStyle = LIME; cx.beginPath(); cx.roundRect((W - w) / 2, 850 + 24 * (1 - e), w, 84, 42); cx.fill(); cx.fillStyle = '#0b0c0a'; cx.textAlign = 'center'; cx.fillText(u, W / 2, 905 + 24 * (1 - e)); cx.globalAlpha = 1 }
+    if (A == 'end') { const e = eo((s - .45) / .4), u = X.url || 'tradecontroller.app'; txt(X.cta, W / 2, 790, 42, {a: e, h: 1}); cx.font = font(36); const w = cx.measureText(u).width + 84; cx.globalAlpha = e; cx.fillStyle = LIME; cx.beginPath(); cx.roundRect((W - w) / 2, 850 + 24 * (1 - e), w, 84, 42); cx.fill(); cx.fillStyle = '#0b0c0a'; cx.textAlign = 'center'; cx.fillText(u, W / 2, 905 + 24 * (1 - e)); cx.globalAlpha = 1 }
     if (amp > 0 && t < act[has ? 'run' : 'typ'][0]) txt(X.tap, W / 2, 1150, 28, {a: amp * (.55 + .35 * Math.sin(idle * 3)), c: INK});
     const fl = Object.keys(act).filter(n => n != 'in' && n != 'run' && n != 'all').map(n => act[n][0]).reduce((m, z) => Math.max(m, t >= z ? 1 - (t - z) / .22 : 0), 0); if (fl > 0) { cx.globalAlpha = fl * .7; cx.fillStyle = '#eaffb0'; cx.fillRect(0, 0, W, H); cx.globalAlpha = 1 }
   }
+
+  // ── tovush: har hodisaning zarba vaqti (cho'qqi shu paytga tushadi). d — dB qo'shimcha, r — tezlik (ohang), p — chap/o'ng
+  const CUES = (() => { const c = [], a = (t, k, o = {}) => c.push({t, k, ...o}), A0 = n => act[n][0], cut = {};
+    a(.42, 'sub'); a(.6, 'thud', {d: -3}); a(.95, 'thud', {d: -4, r: 1.12}); a(act.in[1], 'fire');
+    if (has) {
+      C.forEach((q, i) => { if (q) a(q.t0 + q.d * .8, i % 2 ? 'hpop' : 'pop', {d: 0, r: .8 + .55 * q.v[3] / HI, p: (i - 5.5) / 9}) });       // ohang natija bilan birga ko'tariladi
+      hits.slice(0, 5).forEach((h, i) => { if (h.up) { a(h.t, 'deep', {d: -3}); a(h.t + .5, 'shim') } else { a(h.t, i % 2 ? 'glass' : 'shat', {d: 3}); a(h.t, 'thud', {r: .82, d: -1}) } });
+      a(A0('all') + .4, 'spin'); a(A0('res') + .05, 'end'); a(A0('res') + .75, 'rise', {r: .9}); a(A0('res') + 1.3, 'clang'); a(A0('res') + 1.32, 'thud', {d: -4});
+      a(A0('top') + .05, 'flame'); a(A0('top') + .45, 'bpop', {p: .4, d: -2}); a(A0('top') + .65, 'bpop', {p: -.4, r: 1.12, d: -2}); a(A0('top') + .95, 'thud'); a(A0('top') + 1.45, 'coin');
+      a(A0('hit') + .02, 'throw', {d: -3}); if (p.best) a(A0('hit') + .58, 'boom', {p: -.25}); if (p.worst) { a(A0('hit') + 1.18, 'glass', {p: .3}); a(A0('hit') + 1.18, 'thud', {r: .75, d: 1}) }
+      a(A0('rit') + .05, 'spin', {r: 1.15, d: -2}); const mw = Math.max(...p.wd); p.wd.forEach((v, i) => a(A0('rit') + .5 + i * .08, i % 2 ? 'pop' : 'hpop', {d: -1, r: .75 + .7 * v / mw, p: (i - 3) / 5})) }
+    a(A0('typ'), 'rev', {d: 1}); a(A0('typ') + .3, 'boom'); a(A0('typ') + .32, 'deep', {d: -3}); a(A0('typ') + 1.5, 'shim', {d: 2});
+    a(A0('end') + .05, 'end', {r: .92}); [0, 1, 2, 3, 4].forEach(i => a(A0('end') + .42 + i * .07, 'pop', {r: .85 + i * .1, p: (i - 2) / 5})); a(A0('end') + .95, 'thud', {d: -4}); a(A0('end') + 1.2, 'shim');
+    const st = Object.values(act).map(q => q[0]);
+    return c.map(q => { const [o, len, pk, g] = SFX[q.k], rt = q.r || 1, w = q.t - pk / rt, z = Math.max(0, ...st.filter(x => x <= q.t + .001).map(x => x - .16));      // bo'lim boshidan erta boshlanmaydi: karta turganda ovoz oldinga o'tib ketmasin
+      const s0 = Math.max(w, z); return {s: s0, o: o + (s0 - w) * rt, len: len - (s0 - w) * rt, g: g + (q.d || 0), r: rt, p: q.p || 0} }).filter(q => q.len > .05).sort((x, y) => x.s - y.s) })();
+  const hit = (ac, out, buf, q, when) => { const n = ac.createBufferSource(), g = ac.createGain(); n.buffer = buf; n.playbackRate.value = q.r; g.gain.setValueAtTime(0, when); g.gain.linearRampToValueAtTime(Math.pow(10, q.g / 20), when + .006); n.connect(g);
+    if (ac.createStereoPanner && q.p) { const e = ac.createStereoPanner(); e.pan.value = q.p; g.connect(e); e.connect(out) } else g.connect(out); n.start(when, q.o, q.len) };
+  const bus = ac => { const g = ac.createGain(), c = ac.createDynamicsCompressor(); g.gain.value = 2.1; c.threshold.value = -9; c.knee.value = 6; c.ratio.value = 12; c.attack.value = .002; c.release.value = .12; const e = ac.createGain(); e.gain.value = 1.05; g.connect(c); c.connect(e); e.connect(ac.destination);
+    const f = ac.createGain(); f.gain.value = .014; f.connect(g); [[55, 1], [82.4, .5], [110.3, .25]].forEach(([h, v]) => { const o = ac.createOscillator(), k = ac.createGain(); o.frequency.value = h; k.gain.value = v; o.connect(k); k.connect(f); o.start() }); return g };       // ostida juda past bas
+  const AU = {on: false, ac: null, out: null, buf: null};
 
   // ── jonli o'ynash
   const P = {len: LEN, t: 0, playing: false, dead: false, stillAt: act.typ[0] + 2.4, acts: X.ch.map(c => c[0] == 'run' ? [act.run[0], act.all[1]] : c[0] == 'typ' ? [act.typ[0], act.end[1]] : act[c[0]]), busy: false, small: false};
@@ -235,7 +261,7 @@ export async function mount(canvas, p, opt = {}) {
   function loop(now) { if (P.dead || !P.playing) return; raf = requestAnimationFrame(loop); const dt = Math.min(prev ? (now - prev) / 1000 : 0, .1);
     if (P.held && (odd ^= 1)) return;                                                   // kartada yarim tezlik — telefon qizimasin
     prev = now; if (!P.held && dt > .05) slow++; if (++seen == 45 && slow > 22 && !P.small) { P.small = true; size(LK, .6) }        // sekin telefon: 3D past aniqlikda, yozuvlar tiniq qoladi
-    if (P.held) { idle += dt; amp = Math.min(1, amp + dt) } else { amp = Math.max(0, amp - dt * 4); P.t = Math.min(stops[stop], P.t + dt); if (P.t >= stops[stop]) P.held = true }
+    if (P.held) { idle += dt; amp = Math.min(1, amp + dt) } else { amp = Math.max(0, amp - dt * 4); const t0 = P.t; P.t = Math.min(stops[stop], P.t + dt); if (P.t >= stops[stop]) P.held = true; if (AU.on && AU.buf) for (const q of CUES) if (q.s >= t0 && q.s < P.t) hit(AU.ac, AU.out, AU.buf, q, AU.ac.currentTime + q.s - t0) }
     draw(P.t); opt.tick && opt.tick(P.t) }
   P.play = () => { if (P.dead || P.playing || P.busy) return; if (P.calm) { P.seek(stops[stop]); P.held = true; return } P.playing = true; prev = 0; raf = requestAnimationFrame(loop) };
   P.pause = () => { P.playing = false; cancelAnimationFrame(raf) };
@@ -243,28 +269,37 @@ export async function mount(canvas, p, opt = {}) {
   P.next = () => { if (P.busy) return; if (stop >= stops.length - 1) { stop = 0; P.held = false; P.seek(0) } else { stop++; if (!P.held || P.calm) P.seek(P.calm ? stops[stop] : stops[stop - 1] + .2); P.held = P.calm } P.play() };
   P.prev = () => { if (P.busy) return; stop = Math.max(0, stop - 1); P.held = P.calm; P.seek(P.calm ? stops[stop] : stop ? stops[stop - 1] + .2 : 0); P.play() };
   P.seek = t => { P.t = cl(t, 0, LEN); stop = stopAt(P.t); lastT = -1; draw(P.t); opt.tick && opt.tick(P.t) };
+  /* tovush tugmasi: boshida o'chiq; birinchi yoqilganda (bosish ichida) kontekst ochiladi va fayl yuklanadi */
+  P.sound = async v => { AU.on = !!v; if (!v) { AU.ac && AU.ac.suspend(); return false } if (!AU.ac) { AU.ac = new (self.AudioContext || self.webkitAudioContext)(); AU.out = bus(AU.ac) } const w = AU.ac.resume(); if (!AU.buf) AU.buf = await sound(AU.ac); await w; return AU.on };
+  Object.defineProperty(P, 'muted', {get: () => !AU.on});
+  /* rolik tovushi to'liq (video uchun) */
+  P.audio = async () => { const ac = new OfflineAudioContext(2, Math.round(LEN * 48000), 48000), buf = await sound(ac), out = bus(ac); CUES.forEach(q => hit(ac, out, buf, q, q.s)); return ac.startRendering() };
   /* rasm: hozir ekrandagi karta, 4K */
   P.still = () => { const was = P.playing; P.pause(); const [i0, a0] = [idle, amp]; idle = amp = 0; size(3); draw(P.t); idle = i0; amp = a0; return new Promise((ok, no) => canvas.toBlob(b => { if (!P.dead) { size(LK, P.small ? .6 : LK); draw(P.t); was && P.play() } b ? ok(b) : no(Error('blob')) }, 'image/jpeg', .92)) };
   /* Stories videosi: kadrma-kadr H.264 (4K'da kerak bo'lsa HEVC) → MP4, real vaqtdan mustaqil. Hech bir sifat qo'llanmasa — null */
   P.video = async (on, o = {}) => {
     if (typeof VideoEncoder == 'undefined' || typeof VideoFrame == 'undefined') return null;
-    const {Muxer, ArrayBufferTarget} = await import('./mp4-muxer-5.1.5.js'); const was = P.playing, i0 = idle, a0 = amp; P.pause(); P.busy = true; idle = amp = 0;
+    const {Muxer, ArrayBufferTarget} = await import('./mp4-muxer-5.1.5.js'); const was = P.playing, i0 = idle, a0 = amp; P.pause(); P.busy = true; idle = amp = 0; AU.ac && AU.ac.suspend();
+    let au = null; try { const c = {codec: 'mp4a.40.2', sampleRate: 48000, numberOfChannels: 2, bitrate: 128000};         // AAC bo'lmasa video ovozsiz chiqadi
+      if (typeof AudioEncoder != 'undefined' && (await AudioEncoder.isConfigSupported(c)).supported) { const b = await P.audio(), L = b.getChannelData(0), Rr = b.getChannelData(1), ch = []; let er = null; const e = new AudioEncoder({output: (x, m) => ch.push([x, m]), error: x => { er = x }}); e.configure(c);
+        for (let i = 0; i < L.length; i += 4800) { const n = Math.min(4800, L.length - i), d = new Float32Array(n * 2); d.set(L.subarray(i, i + n)); d.set(Rr.subarray(i, i + n), n); const x = new AudioData({format: 'f32-planar', sampleRate: 48000, numberOfFrames: n, numberOfChannels: 2, timestamp: Math.round(i / 48000 * 1e6), data: d}); e.encode(x); x.close() }
+        await e.flush(); e.close(); if (er) throw er; au = ch } } catch (e) { console.warn('recap audio', e) }
     try { for (const q of Q.slice(o.from || 0)) { const w = W * q.k, h = H * q.k; let cfg = null, hv = false;
         for (const codec of q.c) { hv = codec[0] == 'h'; const c = {codec, width: w, height: h, bitrate: q.br, framerate: q.fps, ...(hv ? {hevc: {format: 'hevc'}} : {avc: {format: 'avc'}})}; try { if ((await VideoEncoder.isConfigSupported(c)).supported) { cfg = c; break } } catch (e) {} }
         if (!cfg) continue;
         const last = q == Q[Q.length - 1]; let en = null, err = null;
-        try { const target = new ArrayBufferTarget(), mx = new Muxer({target, video: {codec: hv ? 'hevc' : 'avc', width: w, height: h, frameRate: q.fps}, fastStart: 'in-memory'}); size(q.k);
+        try { const target = new ArrayBufferTarget(), mx = new Muxer({target, video: {codec: hv ? 'hevc' : 'avc', width: w, height: h, frameRate: q.fps}, ...(au ? {audio: {codec: 'aac', numberOfChannels: 2, sampleRate: 48000}} : {}), fastStart: 'in-memory'}); size(q.k); au && au.forEach(([x, m]) => mx.addAudioChunk(x, m));
           en = new VideoEncoder({output: (c, m) => mx.addVideoChunk(c, m), error: e => { err = e }}); en.configure(cfg); const N = Math.floor(LEN * q.fps), t0 = performance.now(); let slowQ = false;
           for (let i = 0; i < N; i++) { if (P.dead) throw Error('stop'); if (err) throw err; draw(i / q.fps); const f = new VideoFrame(canvas, {timestamp: Math.round(i * 1e6 / q.fps), duration: Math.round(1e6 / q.fps)}); en.encode(f, {keyFrame: i % (q.fps * 2) == 0}); f.close();
             if (i % 3 == 0) { on && on(i / N, q.n); await new Promise(r => setTimeout(r, 0)) } while (en.encodeQueueSize > q.q && !err) await new Promise(r => setTimeout(r, 6));
             if (!last && !o.force && i == 45 && (performance.now() - t0) / 1000 / 46 * N > SLOW) { slowQ = true; break } }
           if (slowQ) continue;
-          await en.flush(); if (err) throw err; mx.finalize(); return Object.assign(new Blob([target.buffer], {type: 'video/mp4'}), {q: q.n}) }
+          await en.flush(); if (err) throw err; mx.finalize(); return Object.assign(new Blob([target.buffer], {type: 'video/mp4'}), {q: q.n, snd: !!au}) }
         catch (e) { if (P.dead || last) throw e; console.warn('recap video ' + q.n, e) }                      // kodlovchi yoki xotira yetmadi — pastroq sifat
         finally { try { en && en.close() } catch (e) {} } }
       return null }
-    finally { P.busy = false; idle = i0; amp = a0; if (!P.dead) { size(LK, P.small ? .6 : LK); draw(P.t); was && P.play() } } };
-  P.destroy = () => { P.dead = true; P.pause(); sc.traverse(o => { o.geometry && o.geometry.dispose() }); gl.dispose(); gl.forceContextLoss() };
+    finally { P.busy = false; if (AU.on && AU.ac && !P.dead) AU.ac.resume(); idle = i0; amp = a0; if (!P.dead) { size(LK, P.small ? .6 : LK); draw(P.t); was && P.play() } } };
+  P.destroy = () => { P.dead = true; P.pause(); sc.traverse(o => { o.geometry && o.geometry.dispose() }); gl.dispose(); gl.forceContextLoss(); AU.ac && AU.ac.close() };
   size(LK); draw(0);
   return P;
 }

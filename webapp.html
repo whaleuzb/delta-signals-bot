@@ -46,7 +46,7 @@ svg.ic{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;strok
 .yr{max-width:460px;margin:0 auto;display:flex;flex-direction:column;gap:14px;padding-bottom:40px;font-size:15px;line-height:1.45}
 .yrv{position:relative;align-self:center;height:min(calc(100dvh - var(--top) - 170px),calc((min(100vw,488px) - 28px)*16/9));aspect-ratio:9/16;border-radius:20px;overflow:hidden;background:#070806;border:1px solid var(--edge)}
 .yrv canvas{width:100%;height:100%;display:block}.yrv button{position:absolute;border:0;background:none;color:var(--ink);cursor:pointer}
-.yrt{top:0;bottom:0}.yrt.a{left:0;width:28%}.yrt.c{right:0;width:72%}.yrx{top:14px;right:4px;width:44px;height:44px;font-size:16px}.yrv button:focus-visible{outline:2px solid var(--g);outline-offset:-3px}
+.yrt{top:0;bottom:0}.yrt.a{left:0;width:28%}.yrt.c{right:0;width:72%}.yrx{top:14px;right:4px;width:44px;height:44px;font-size:16px}.yrm2{right:46px}.yrv button:focus-visible{outline:2px solid var(--g);outline-offset:-3px}
 .yrb{position:absolute;left:12px;right:12px;top:10px;display:flex;gap:4px}.yrb i{flex:1;height:3px;border-radius:2px;background:rgba(255,255,255,.22);overflow:hidden}.yrb u{display:block;height:100%;background:var(--ink);transform:scaleX(0);transform-origin:0 0}
 #yrs{display:flex;flex-direction:column;gap:8px}.yr .btn{margin:0;padding:13px;font-size:14px;font-variant-numeric:tabular-nums}.yr .btn svg{width:18px;height:18px;vertical-align:-4px}.yr2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .yrl{display:flex;align-items:center;gap:10px;min-height:44px;font-size:14px;cursor:pointer}.yrl input{width:18px;height:18px;accent-color:#c2f23a}.yrm{font-size:13px;color:var(--mut)}
@@ -1141,7 +1141,7 @@ function render(){var ae=document.activeElement;if(ae&&ae.id&&ae.id.indexOf('tv_
  else if(!w)noWs(v);else if(w.type=='cex'){if(S.tab=='signals')tvView(v,w);else if(w.ex=='dipfunded')dfHome(v);else cxHome(v,w)}else if(S.tab=='signals')signals(v,w);else home(v,w);
  if(S.tab=='home'&&bfOn()&&!v.querySelector('.bfb')){var hh=v.querySelector('h3');if(hh)hh.insertAdjacentHTML('afterend',bfBan());else v.insertAdjacentHTML('afterbegin',bfBan())}   /* 553 */
  if(S.tab=='home'&&!S.pub&&!MCF&&!dw()&&!gdSeen()&&!v.querySelector('.gdcard')){var c0=v.querySelector('.card');if(c0)c0.insertAdjacentHTML('beforebegin',gdCard())}   /* 626 */
- if(S.tab=='home'&&!S.pub&&!MCF&&yrY()&&!v.querySelector('.yrcard')){var c1=v.querySelector('.card');if(c1)c1.insertAdjacentHTML('beforebegin',yrCard(1))}   /* 708 */
+ if(S.tab=='home'&&!S.pub&&!MCF&&yrY()&&!v.querySelector('.yrcard')){var c1=v.querySelector('.card');if(c1)c1.insertAdjacentHTML('beforebegin',yrCard(1,w&&w.type=='group'?w:null))}   /* 708 */
  var k=0;v.querySelectorAll('.rise').forEach(function(e){e.style.animationDelay=(k++*60)+'ms'});
  if(S.anim){setTimeout(countUp,80)}
  v.insertAdjacentHTML('beforeend','<div class="endsp"></div>');
@@ -4868,7 +4868,7 @@ function profile(v,w){var u=(tg&&tg.initDataUnsafe&&tg.initDataUnsafe.user)||{};
   +'<div><button class="btn glass" style="margin-top:8px;padding:6px 14px;font-size:12px;width:auto;display:inline-flex;align-items:center;gap:6px" onclick="guideOpen()">'+ic('book',14)+' '+esc(gdT().t)+'</button></div>'
   +'<div><span onclick="hsVid()" style="display:inline-block;margin-top:8px;font-size:12px;opacity:.75;text-decoration:underline;cursor:pointer">▶ '+esc(hsVt()[1])+'</span></div>'
   +(hsShow()?'<div><button class="btn p" style="margin-top:8px;padding:8px 16px;font-size:13px;width:auto;display:inline-flex;align-items:center;gap:6px" onclick="hsAdd()">'+ic('plus',14)+' '+esc(hsTg()?hsTx('btn'):hsTx('inst'))+'</button></div>':'')+'</div>';
- if(!S.pub&&yrY())h+=yrCard();   /* 708 */
+ if(!S.pub&&yrY())h+=yrCard()+S.ws.filter(function(x){return x.type=='group'}).map(function(x){return yrCard(0,x)}).join('');   /* 708/712 */
  h+='<h3 class="rise" style="font-size:15px">'+esc(t('journals'))+'</h3>';
  h+=S.ws.map(function(x){var on=x.id==S.cur;return'<div class="card glass rise'+(on?' acc':'')+'" style="min-height:0;display:flex;align-items:center;gap:12px" onclick="pickWs('+x.id+')">'
   +'<span style="color:'+(on?'var(--g)':'var(--mut)')+'">'+wsIc(x)+'</span><div style="flex:1;min-width:0"><div style="font-weight:700;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(wsName(x))+'</div>'
@@ -5543,31 +5543,37 @@ function gdCard(){var G=gdT();return'<div class="card glass acc rise gdcard" onc
    Video telefonning o'zida tayyorlanadi; tayyor bo'lgach ikkinchi bosishda ulashiladi (navigator.share faqat bosish ichida ishlaydi). */
 var YR=null;
 function yrY(){var n=new Date(),m=n.getMonth();return m==11&&n.getDate()>=15?n.getFullYear():m==0?n.getFullYear()-1:0}
-function yrHid(){try{return localStorage.getItem('tc_yr')==String(yrY())}catch(e){return false}}
-function yrCard(x){if(x&&yrHid())return'';var L=gxL(),y=yrY(),A=[['Yillik sarxisob','Итоги года','Year in review'][L]+' '+y,['Yilni qanday yakunladingiz va qanday treydersiz','Как вы закончили год и какой вы трейдер','How your year went and what kind of trader you are'][L]];
- return'<div class="card glass acc rise yrcard" onclick="yrOpen()" style="min-height:0">'+(x?'<span class="gdx" onclick="event.stopPropagation();try{localStorage.setItem(\'tc_yr\',yrY())}catch(e){}this.parentNode.remove()">✕</span>':'')+'<h2>'+esc(A[0])+'</h2><div class="s">'+esc(A[1])+'</div></div>'}
-function yrOpen(){tick();yrStop();YR={money:false};S.page={id:'yr'};document.getElementById('page').innerHTML='<div class="yr"><div class="yrv sk"></div></div>';pageShow();
- var Y=YR;api('recap',{lang:S.lang}).then(function(d){if(YR!==Y||!S.page||S.page.id!='yr')return;if(!d.ok){yrMsg(d.msg);return}Y.d=d;yrDraw();yrMount()})
+function yrHid(k){try{return(localStorage.getItem('tc_yr')||'').split(',').indexOf(k)>=0}catch(e){return false}}
+function yrHide(k){try{localStorage.setItem('tc_yr',(localStorage.getItem('tc_yr')||'').split(',').filter(Boolean).concat(k).slice(-30).join(','))}catch(e){}}
+/* x — yopish tugmasi bilan (Bosh sahifa); w — guruh/kanal (712), bo'lmasa shaxsiy */
+function yrCard(x,w){var k=yrY()+(w?':'+w.id:'');if(x&&yrHid(k))return'';var L=gxL(),y=yrY(),c=w&&w.channel,
+  A=w?[[c?'Kanal sarxisobi':'Guruh sarxisobi',c?'Итоги канала':'Итоги группы',c?'Channel recap':'Group recap'][L]+' '+y,wsName(w)+' · '+['signallar yili 3D ko\'rinishda','год сигналов в 3D','a year of signals in 3D'][L]]
+   :[['Yillik sarxisob','Итоги года','Year in review'][L]+' '+y,['Yilni qanday yakunladingiz va qanday treydersiz','Как вы закончили год и какой вы трейдер','How your year went and what kind of trader you are'][L]];
+ return'<div class="card glass acc rise yrcard" onclick="yrOpen('+(w?w.id:'')+')" style="min-height:0">'+(x?'<span class="gdx" onclick="event.stopPropagation();yrHide(\''+k+'\');this.parentNode.remove()">✕</span>':'')+'<h2>'+esc(A[0])+'</h2><div class="s">'+esc(A[1])+'</div></div>'}
+function yrOpen(wid){tick();yrStop();YR={money:false,ws:wid||0};S.page={id:'yr'};document.getElementById('page').innerHTML='<div class="yr"><div class="yrv sk"></div></div>';pageShow();
+ var Y=YR;api('recap',{lang:S.lang,ws:Y.ws}).then(function(d){if(YR!==Y||!S.page||S.page.id!='yr')return;if(!d.ok){yrMsg(d.msg);return}Y.d=d;yrDraw();yrMount()})
  .catch(function(){if(YR===Y)yrMsg(['Yuklanmadi. Qayta urinib ko\'ring.','Не загрузилось. Попробуйте ещё раз.','Couldn\'t load. Please try again.'][gxL()],1)})}
 function yrStop(){if(YR&&YR.pl){YR.pl.destroy();YR.pl=null}}
-function yrMsg(m,re){if(!S.page||S.page.id!='yr')return;document.getElementById('page').innerHTML='<div class="yr"><button class="btn" onclick="closeGroup()">✕</button><p>'+esc(m||'')+'</p>'+(re?'<button class="btn p" onclick="yrOpen()">↻</button>':'')+'</div>'}
+function yrMsg(m,re){if(!S.page||S.page.id!='yr')return;document.getElementById('page').innerHTML='<div class="yr"><button class="btn" onclick="closeGroup()">✕</button><p>'+esc(m||'')+'</p>'+(re?'<button class="btn p" onclick="yrOpen('+(YR&&YR.ws||'')+')">↻</button>':'')+'</div>'}
 function yrP(){return YR.money?YR.d.pm:YR.d.p}
 function yrDraw(){var Y=YR,d=Y.d,X=d.tx,p=d.p,src=d.src=='cex'||d.src=='df'?d.srcs.map(function(e){return e=='dipfunded'?'Dip Funded':(CEX.filter(function(c){return c[0]==e})[0]||[0,e])[1]}).join(', '):d.src=='journal'?X.journal+' «'+(d.srcs[0]||'')+'»':X.paper;
  document.getElementById('page').innerHTML='<div class="yr"><div class="yrv" id="yrv"><canvas id="yrc" aria-label="'+esc(p.name+' · '+p.x.type+' · '+p.y)+'"></canvas><div class="yrb">'+p.x.ch.map(function(){return'<i><u></u></i>'}).join('')+'</div>'
-  +'<button class="yrt a" aria-label="‹" onclick="yrGo(-1)"></button><button class="yrt c" aria-label="›" onclick="yrGo(1)"></button><button class="yrx" aria-label="✕" onclick="closeGroup()">✕</button></div>'
+  +'<button class="yrt a" aria-label="‹" onclick="yrGo(-1)"></button><button class="yrt c" aria-label="›" onclick="yrGo(1)"></button><button class="yrx" aria-label="✕" onclick="closeGroup()">✕</button><button class="yrx yrm2" id="yrsn" aria-pressed="false" aria-label="'+esc(X.snd)+'" onclick="yrSnd()">'+yrSi(0)+'</button></div>'
   +'<div id="yrs"></div><div class="yra"><b>'+esc(X.adv)+'</b><p>'+esc(d.adv)+'</p></div>'+(p.n?'<p class="yrm">'+esc(X.src)+': '+esc(src)+' · '+esc(X.from.replace('{d}',new Date(d.first).toLocaleDateString('ru-RU')))+(d.costs?' · '+esc(X.net):'')+'</p>':'')+(d.live?'<p class="yrm">'+esc(X.live)+'</p>':'')+'</div>';yrBtns()}
 function yrBtns(){var e=document.getElementById('yrs');if(!e)return;var Y=YR,X=Y.d.tx,b=Y.busy;
  e.innerHTML='<button class="btn p" '+(b||!Y.pl?'disabled ':'')+'onclick="yrShare()">'+(b?'<span id="yrpc">'+esc(X.vid)+' 0%</span>':UGCI.ig+' '+esc(Y.file?X.ig+(Y.q?' · '+Y.q:''):X.mk))+'</button><div class="yr2"><button class="btn" '+(b||!Y.pl?'disabled ':'')+'onclick="yrImg()">'+esc(X.save)+'</button><button class="btn" onclick="yrCopy(1)">'+esc(X.copy)+'</button></div>'
   +(Y.d.p.n&&Y.d.p.unit=='$'?'<label class="yrl"><input type="checkbox" '+(Y.money?'checked ':'')+(b?'disabled ':'')+'onchange="yrMoney(this.checked)">'+esc(X.money)+'</label>':'')+'<p class="yrm">'+esc(b?X.keep:X.how)+'</p>'}
 function yrMount(){var Y=YR,c=document.getElementById('yrc'),n=Y.mn=(Y.mn||0)+1;
  import('/r3/recap3d.js?v='+Y.d.js).then(function(m){if(YR!==Y||Y.mn!=n||!c.isConnected)return;return m.mount(c,yrP(),{tick:yrTick,calm:matchMedia('(prefers-reduced-motion:reduce)').matches}).then(function(pl){if(YR!==Y||Y.mn!=n||!c.isConnected){pl.destroy();return}
-   Y.pl=pl;yrBtns();pl.play()})})
+   Y.pl=pl;if(Y.snd){Y.snd=0;yrSnd()}yrBtns();pl.play()})})
  .catch(function(e){if(YR!==Y||Y.mn!=n)return;var v=document.getElementById('yrv');if(!v)return;try{console.warn('recap3d',e)}catch(_){}  /* WebGL yo'q: bo'limlar matn ko'rinishida */
   v.outerHTML='<button class="btn" onclick="closeGroup()">✕</button><p class="yrm">'+esc(Y.d.tx.n3d)+'</p>'+yrP().x.ch.map(function(x){return'<div class="yra"><b>'+esc(x[1])+'</b>'+(x[0]=='typ'?'<p>'+esc(yrP().x.type+'. '+yrP().x.desc)+'</p>':x[2].map(function(q){return'<p>'+esc(q[0]+': '+(q[2]!=null?q[2]+q[3]:q[1]))+'</p>'}).join(''))+'</div>'}).join('')})}
+function yrSi(on){return'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z"/>'+(on?'<path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/>':'<path d="M17 9.5l5 5M22 9.5l-5 5"/>')+'</svg>'}
+function yrSnd(){var Y=YR,p=Y&&Y.pl;if(!p||p.busy)return;tick();var on=p.muted,b=document.getElementById('yrsn'),dr=function(v){Y.snd=v;if(b){b.innerHTML=yrSi(v);b.setAttribute('aria-pressed',v?'true':'false')}};dr(on);p.sound(on).catch(function(){p.sound(false);dr(false);toast(esc(Y.d.tx.err))})}   /* 711 */
 function yrTick(t){var p=YR&&YR.pl;if(!p)return;var u=document.querySelectorAll('.yrb u'),n=p.acts.length;p.acts.forEach(function(a,i){var e=i==n-1?p.stops[n-1]:p.stops[i];if(u[i])u[i].style.transform='scaleX('+Math.max(0,Math.min(1,(t-a[0])/(e-a[0])))+')'})}
 function yrGo(d){var p=YR&&YR.pl;if(!p||p.busy)return;tick();if(d<0)p.prev();else p.next()}   /* 710: avtomatik o'tmaydi — har bo'lim oxirida karta bo'lib turadi */
 function yrMoney(v){var Y=YR;yrStop();Y.money=!!v;Y.file=null;Y.pub=null;var c=document.getElementById('yrc'),n=c.cloneNode();c.replaceWith(n);yrBtns();yrMount()}
-function yrPub(){var Y=YR;if(!Y.pub){Y.pub=api('recap',{op:'share',lang:S.lang,money:Y.money}).then(function(r){if(!r.ok)throw 0;return r});Y.pub.catch(function(){Y.pub=null;toast(esc(Y.d.tx.err))})}return Y.pub}
+function yrPub(){var Y=YR;if(!Y.pub){Y.pub=api('recap',{op:'share',lang:S.lang,money:Y.money,ws:Y.ws}).then(function(r){if(!r.ok)throw 0;return r});Y.pub.catch(function(){Y.pub=null;toast(esc(Y.d.tx.err))})}return Y.pub}
 function yrCopy(say){var Y=YR;yrPub().catch(function(){});var ok=function(){if(say){toast(esc(Y.d.tx.copied));haptic('success')}},old=function(){var a=document.createElement('textarea');a.value=Y.d.url;document.body.appendChild(a);a.select();try{if(document.execCommand('copy'))ok()}catch(e){}a.remove()};
  try{navigator.clipboard.writeText(Y.d.url).then(ok,old)}catch(e){old()}}
 function yrF(b){return new File([b],'trade-controller-'+YR.d.p.y+(b.type=='video/mp4'?'.mp4':'.jpg'),{type:b.type})}

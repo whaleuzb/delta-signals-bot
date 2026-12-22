@@ -5761,6 +5761,26 @@ _RECAP_C: dict = {}          # uid -> (vaqt, stat)
 _RECAP_IMG: dict = {}        # (key, at) -> JPEG
 
 
+def _recap_ev(r) -> dict:
+    return {"sym": r["symbol"], "t": int(r["closed_at"].timestamp() * 1000), "pnl": float(r["pnl"])}
+
+
+async def _recap_ws(ws, y: int) -> dict:
+    """712: guruh yoki kanal yili — faqat o'z signallari (foizda)."""
+    import paymembers
+    import recap
+    from datetime import datetime, timezone
+    a, b = recap.bounds(y)
+    now = datetime.now(timezone.utc)
+    rows = await db.recap_signals(ws["id"], a, b)
+    st = recap.build([_recap_ev(r) for r in rows], [], y, now)
+    rs = [float(r["r_multiple"]) for r in rows if r["r_multiple"] is not None]
+    st.update({"kind": "channel" if ws["is_channel"] else "group", "src": "journal", "srcs": [ws["name"]], "unit": "%", "costs": False, "name": ws["name"],
+               "mem": ws["member_count"], "avg_r": round(sum(rs) / len(rs), 2) if rs else None, "join": paymembers.join_url(ws) or None,
+               "joined": max(1, (min(now, b) - max(a, ws["created_at"])).days) if ws["created_at"] < b else None})
+    return st
+
+
 async def _recap_stats(uid: int, y: int) -> dict:
     """Bitta manba — eng ko'p savdo bo'lgan joy (birjalar birga / Dip Funded / bitta jurnal); hammasi bo'sh bo'lsa simulyator.
     Aralashtirilmaydi: birlik har xil ($ va %) va bir savdo ham birjada, ham jurnalda bo'lishi mumkin."""
@@ -5792,11 +5812,9 @@ async def _recap_stats(uid: int, y: int) -> dict:
             pass
         except Exception as e:
             log.warning("Sarxisob: Dip Funded olinmadi: %s", e)
-    ws: dict = {}
-    for r in await db.recap_signals(uid, a, b):
-        ws.setdefault((r["workspace_id"], r["name"]), []).append(
-            {"sym": r["symbol"], "t": int(r["closed_at"].timestamp() * 1000), "pnl": float(r["pnl"])})
-    cand += [("journal", [k[1]], "%", v, []) for k, v in ws.items()]
+    jw = await db.get_personal_workspace(uid)                # 712: guruh/kanal signallari shaxsiy yilga qo'shilmaydi — ularning o'z sarxisobi bor
+    if jw:
+        cand.append(("journal", [jw["name"]], "%", [_recap_ev(r) for r in await db.recap_signals(jw["id"], a, b)], []))
     best = max(cand, key=lambda c: len(c[3]))
     if not best[3]:
         best = ("paper", [], "$", [{"sym": r["sym"], "t": int(r["at"].timestamp() * 1000), "pnl": float(r["pnl"])}
@@ -5824,15 +5842,24 @@ async def api_recap(request):
     y = recap.season(now)
     if y is None:
         return web.json_response({"ok": False, "msg": recap.tx("off", lang)}, headers=NO_CACHE)
-    hit = _RECAP_C.get(uid)
+    wid, ws = body.get("ws"), None
+    if wid:                                                  # 712: guruh/kanal sarxisobi — faqat egasi (yoki admin) ochadi va e'lon qiladi
+        try:
+            ws = await db.get_workspace(int(wid))
+        except (TypeError, ValueError):
+            raise web.HTTPBadRequest()
+        if not _can(ws, uid) or ws["type"] != "group":
+            raise web.HTTPForbidden()
+    ck = (uid, ws["id"] if ws else 0)
+    hit = _RECAP_C.get(ck)
     if not hit or time.monotonic() - hit[0] > 600 or hit[1]["y"] != y:
         if not _act_allowed(uid):
             raise web.HTTPTooManyRequests()
         if len(_RECAP_C) > 1000:
             _RECAP_C.clear()
-        hit = _RECAP_C[uid] = (time.monotonic(), await _recap_stats(uid, y))
+        hit = _RECAP_C[ck] = (time.monotonic(), await (_recap_ws(ws, y) if ws else _recap_stats(uid, y)))
     st, op = hit[1], body.get("op") or "get"
-    key = "yr" + hmac.new(config.BOT_TOKEN.encode(), f"recap:{y}:{uid}".encode(), hashlib.sha256).hexdigest()[:18]
+    key = "yr" + hmac.new(config.BOT_TOKEN.encode(), (f"recap:{y}:ws{ws['id']}" if ws else f"recap:{y}:{uid}").encode(), hashlib.sha256).hexdigest()[:18]
     url = f"{_recap_base(request)}/y/{key}"
     if op == "get":
         return web.json_response(recap.payload(st, lang, url, now.year == y), headers=NO_CACHE)
@@ -5906,7 +5933,7 @@ async def recap_file(request):
 
 
 _R3_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static", "recap3d")
-_R3_T = {".js": "text/javascript", ".json": "application/json", ".woff2": "font/woff2"}
+_R3_T = {".js": "text/javascript", ".json": "application/json", ".woff2": "font/woff2", ".mp3": "audio/mpeg"}
 _R3_C: dict = {}
 
 
@@ -5920,7 +5947,7 @@ async def recap_static(request):
     if name not in _R3_C:
         with open(f, "rb") as fh:
             raw = fh.read()
-        _R3_C[name] = (raw, raw if t == "font/woff2" else gzip.compress(raw, 6))
+        _R3_C[name] = (raw, raw if t in ("font/woff2", "audio/mpeg") else gzip.compress(raw, 6))
     raw, gz = _R3_C[name]
     hdr = {"Cache-Control": "public, max-age=86400", "Vary": "Accept-Encoding"}
     if gz is not raw and "gzip" in request.headers.get("Accept-Encoding", ""):

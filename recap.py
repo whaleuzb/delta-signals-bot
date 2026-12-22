@@ -10,6 +10,7 @@ import html
 import io
 import json
 import os
+import re
 from datetime import datetime, timedelta, timezone
 
 from PIL import Image, ImageDraw, ImageFont
@@ -116,12 +117,65 @@ TYPES = {
                    "Next year, risk no more than 1% of the account per trade.")),
 }
 
+# 712: guruh va kanal — o'z nomlari va matnlari. tur -> ((guruh nomi uz/ru/en), (kanal nomi …), (jumla …), (maslahat …))
+WT = {
+    "observer": (("Sokin guruh", "Тихая группа", "The Quiet Group"), ("Sokin kanal", "Тихий канал", "The Quiet Channel"),
+                 ("Bu yil yopilgan signal bo'lmadi. Keyingi yil — birinchi natijalar yili.", "В этом году закрытых сигналов не было. Следующий — год первых результатов.", "No closed signals this year. Next year is for the first results."),
+                 ("Bitta signal bilan boshlang: natijasi sahifada o'zi hisoblanadi.", "Начните с одного сигнала: результат посчитается сам.", "Start with one signal. The result is tracked for you.")),
+    "rookie": (("Yangi guruh", "Новая группа", "The New Group"), ("Yangi kanal", "Новый канал", "The New Channel"),
+               ("Birinchi signallar yopildi. Tarix endi yozilyapti.", "Первые сигналы закрыты. История только начинается.", "The first signals are closed. The track record starts here."),
+               ("Har signalga stop qo'ying — obunachilar avval shunga qaraydi.", "Ставьте стоп в каждом сигнале — на это смотрят в первую очередь.", "Put a stop in every signal. It is the first thing members look at.")),
+    "sniper": (("Snayperlar", "Снайперы", "The Snipers"), ("Snayper kanal", "Канал-снайпер", "The Sniper Channel"),
+               ("Signal kam, lekin ko'pi nishonga urdi.", "Сигналов немного, но большинство попало в цель.", "Few signals, and most of them hit the target."),
+               ("Sifatni saqlang: signal so'rashsa ham shoshilmang.", "Держите качество: не торопитесь, даже если просят сигнал.", "Keep the bar high, even when people ask for more signals.")),
+    "machine": (("Signal zavodi", "Фабрика сигналов", "Signal Factory"), ("Signal zavodi", "Фабрика сигналов", "Signal Factory"),
+                ("Ko'p signal, barqaror aniqlik. Tizim ishlayapti.", "Много сигналов и стабильная точность. Система работает.", "Plenty of signals with steady accuracy. The system works."),
+                ("Eng kuchli juftliklarni ajratib ko'rsating — kuzatish osonlashadi.", "Выделяйте самые сильные пары — так проще следить.", "Highlight your strongest pairs so members can keep up.")),
+    "hunter": (("Trend ovchilari", "Охотники за трендом", "The Trend Hunters"), ("Trend kanali", "Канал трендов", "The Trend Channel"),
+               ("Xato signal ko'p, lekin yaxshilari ularni qoplab ketdi.", "Ошибок хватало, но удачные сигналы их перекрыли.", "Many misses, but the good calls paid for them."),
+               ("Buni oldindan tushuntiring: ketma-ket stoplar — tizimning bir qismi.", "Объясняйте заранее: серия стопов — часть системы.", "Explain it upfront: a run of stops is part of this system.")),
+    "marathon": (("Barqaror guruh", "Стабильная группа", "The Steady Group"), ("Barqaror kanal", "Стабильный канал", "The Steady Channel"),
+                 ("Oylarning aksari foydada. Bu omad emas, tizim.", "Большинство месяцев в плюсе. Это не удача, а система.", "Most months were green. That is a system, not luck."),
+                 ("Oylik natijani muntazam e'lon qiling — ishonch shundan keladi.", "Регулярно публикуйте итоги месяца — так растёт доверие.", "Publish monthly results. That is how trust grows.")),
+    "strategist": (("Strateglar", "Стратеги", "The Strategists"), ("Strateg kanal", "Канал-стратег", "The Strategist Channel"),
+                   ("Yil foydada. Reja hissiyotdan ustun keldi.", "Год в плюсе. План оказался сильнее эмоций.", "The year is in profit. The plan beat the emotions."),
+                   ("Eng yaxshi oy signallarini tahlil qilib, a'zolar bilan bo'lishing.", "Разберите сигналы лучшего месяца вместе с участниками.", "Review your best month's signals together with members.")),
+    "comeback": (("Qaytish yili", "Год камбэка", "The Comeback"), ("Qaytish yili", "Год камбэка", "The Comeback"),
+                 ("Yil og'ir boshlandi, oxirgi oylar natijani o'zgartirdi.", "Год начался тяжело, последние месяцы изменили результат.", "A rough start, then the last months changed the picture."),
+                 ("Nimani o'zgartirganingizni yozib, qoidaga aylantiring.", "Запишите, что изменили, и сделайте это правилом.", "Write down what you changed and make it a rule.")),
+    "believer": (("Umidvorlar", "Оптимисты", "The Believers"), ("Umidvor kanal", "Канал-оптимист", "The Believer Channel"),
+                 ("Ko'p signal foydada, lekin zararlilari uzoq ushlab turildi.", "Большинство сигналов в плюс, но убыточные держались долго.", "Most signals won, but the losing ones ran too long."),
+                 ("Stopni surmaslikni guruh qoidasiga aylantiring.", "Сделайте правилом: стоп не двигаем.", "Make it a house rule: the stop does not move.")),
+    "adrenaline": (("Adrenalin", "Адреналин", "The Adrenaline"), ("Tezkor kanal", "Скоростной канал", "The Fast Channel"),
+                   ("Signal ko'p, sur'at baland. Endi tanlov kerak.", "Сигналов много, темп высокий. Теперь нужен отбор.", "Lots of signals at high speed. Now it needs selection."),
+                   ("Kuniga eng yaxshi 2–3 ta g'oyani qoldiring.", "Оставляйте 2–3 лучшие идеи в день.", "Keep only the two or three best ideas a day.")),
+    "resilient": (("Chidamlilar", "Стойкие", "The Resilient"), ("Chidamli kanal", "Стойкий канал", "The Resilient Channel"),
+                  ("Yil oson bo'lmadi, lekin natijalar ochiq turibdi. Bu hurmatga loyiq.", "Год был непростым, но результаты открыты. Это достойно уважения.", "Not an easy year, but the results are public. That deserves respect."),
+                  ("Bitta signalda hisobning 1% idan ko'p tavakkal qilmaslikni yozib boring.", "Указывайте риск: не более 1% счёта на сигнал.", "State the risk: no more than 1% of the account per signal.")),
+}
+
+
+def ttype(s: dict, i: int) -> tuple:
+    """(nom, jumla, maslahat) — shaxsiy yoki guruh/kanal matni."""
+    k = s.get("kind", "me")
+    t = TYPES[s["type"]] if k == "me" else (WT[s["type"]][k == "channel"], *WT[s["type"]][2:])
+    return t[0][i], t[1][i], t[2][i]
+
+
 TX = {
     "yours": ("{y}-yilingiz", "Ваш {y} год", "Your {y}"),
     "plus": ("Yil foydada", "Год в плюсе", "The year is in profit"),
     "minus": ("Yil zararda", "Год в минусе", "The year is at a loss"),
     "zero": ("Bozorni kuzatish yili", "Год наблюдения за рынком", "A year of watching the market"),
     "net": ("Komissiyadan keyingi natija", "Результат после комиссий", "Result after fees"),
+    "best_ws": ("Eng yaxshi signal", "Лучший сигнал", "Best signal"), "worst_ws": ("Eng og'ir signal", "Худший сигнал", "Worst signal"),
+    "share_ws": ("Signallar ulushi", "Доля сигналов", "Share of signals"), "pw_ws": ("Haftasiga signal", "Сигналов в неделю", "Signals a week"),
+    "n_ws": ("Signal", "Сигналов", "Signals"), "days_ws": ("Faol kun", "Активных дней", "Active days"), "mem_group": ("A'zolar", "Участников", "Members"),
+    "mem_channel": ("Obunachilar", "Подписчиков", "Subscribers"), "avg_r": ("O'rtacha R", "Средний R", "Average R"),
+    "who_group": ("Qanday guruh", "Какая группа", "What Kind of Group"), "who_channel": ("Qanday kanal", "Какой канал", "What Kind of Channel"),
+    "yr_group": ("Guruhning {y}-yili", "{y} год группы", "The group's {y}"), "yr_channel": ("Kanalning {y}-yili", "{y} год канала", "The channel's {y}"),
+    "cta_group": ("Guruhga qo'shiling", "Вступайте в группу", "Join the group"), "cta_channel": ("Kanalga obuna bo'ling", "Подпишитесь на канал", "Follow the channel"),
+    "tt_group": ("Guruh turi", "Тип группы", "Group type"), "tt_channel": ("Kanal turi", "Тип канала", "Channel type"),
     "n": ("Savdo", "Сделок", "Trades"), "wr": ("Aniqlik", "Точность", "Win rate"),
     "sym": ("Sevimli juftlik", "Любимая пара", "Favourite pair"), "bm": ("Eng yaxshi oy", "Лучший месяц", "Best month"),
     "streak": ("Ketma-ket g'alaba", "Побед подряд", "Wins in a row"), "days": ("Savdo kuni", "Торговых дней", "Trading days"),
@@ -132,6 +186,7 @@ TX = {
     "coins": ("Turli juftliklar", "Разных пар", "Different pairs"), "wd": ("Eng faol kun", "Самый активный день", "Busiest day"),
     "part": ("Kun vaqti", "Время дня", "Time of day"), "pw": ("Haftasiga savdo", "Сделок в неделю", "Trades a week"),
     "xavg": ("O'rtacha foydadan", "Больше средней прибыли", "Versus average win"),
+    "snd": ("Tovush", "Звук", "Sound"),
     "tap": ("Davom etish uchun bosing", "Нажмите, чтобы продолжить", "Tap to continue"),
     "keep": ("4K video bir necha daqiqa tayyorlanishi mumkin. Bu sahifani yopmang, ekran o'chmasin.",
              "4K-видео может готовиться несколько минут. Не закрывайте страницу и не гасите экран.",
@@ -254,6 +309,7 @@ def public(s: dict, name: str, lang: str, money: bool) -> dict:
     trade = lambda e: [e[0], e[1] if show else None, e[2], e[3]] if e else None
     return {"y": s["y"], "name": clean(name) or tx("trader", lang), "lang": lang, "type": s["type"], "n": s["n"], "wr": round(s["wr"]),
             "sym": s["sym"], "bm": s["bm"], "streak": s["streak"], "days": s["days"], "joined": s.get("joined"),
+            "kind": s.get("kind", "me"), "mem": s.get("mem"), "join": s.get("join"), "avg_r": s.get("avg_r"),
             "up": s["net"] > 0, "unit": s["unit"], "net": s["net"] if show else None, "paper": s["src"] == "paper",
             "wm": s["wm"], "gm": s["gm"], "pf": round(s["pf"], 2) if s["pf"] else None, "top": s["top"], "coins": s["coins"], "wd": s["wd"], "part": s["part"],
             "pw": round(s["per_week"], 1), "best": trade(s["best"]), "worst": trade(s["worst"]),
@@ -267,7 +323,8 @@ def public(s: dict, name: str, lang: str, money: bool) -> dict:
 def view(p: dict) -> dict:
     """Ochiq nusxa + 3D rolik (static/recap3d) uchun matnlar. `ch`: har bo'lim — nom va kataklar [yozuv, qiymat, son?, birlik?]."""
     lang, i = p["lang"], LI.get(p["lang"], 0)
-    c = lambda k, v, num=None, suf="": [tx(k, lang), v, num, suf]
+    ws = p.get("kind", "me") != "me"
+    c = lambda k, v, num=None, suf="": [tx(k + "_ws" if ws and k + "_ws" in TX else k, lang), v, num, suf]
     mon = lambda m: MON[i][m] if m is not None else None
     def tr(k, e):
         return c(k, f"{pair(e[0])} · " + (amount(e[1], p["unit"]) if e[1] is not None else f"{e[2]} {MON[i][e[3]]}")) if e else None
@@ -279,19 +336,24 @@ def view(p: dict) -> dict:
             "top": [c("sym", pair(p["sym"])), c("share", None, round(p["top"][0][1] / p["n"] * 100), "%"), c("coins", None, p["coins"])],
             "hit": [tr("best", p["best"]), tr("worst", p["worst"]), c("xavg", f"×{p['xavg']:g}" if p["xavg"] else None), c("streak", None, p["streak"])],
             "rit": [c("wd", WDL[i][p["wd"].index(max(p["wd"]))]), c("part", PART[i][p["part"].index(max(p["part"]))]), c("pw", f"{p['pw']:g}")]})
+    kd = p.get("kind", "me")
+    if kd != "me":                                           # 712: guruh/kanal — signal tilida, a'zolar soni va o'rtacha R bilan
+        cells["in"] = ([c("n_ws", None, p["n"]), c("days_ws", None, p["days"])] if p["n"] else []) + ([c("mem_" + kd, None, p["mem"])] if p.get("mem") else [])
+        if p["n"] and p.get("avg_r") is not None:
+            cells["res"].append(c("avg_r", f"{p['avg_r']:+.2f}R".replace("-", "−")))
+    names = {**{k: v[i] for k, v in CH.items()}, **({} if kd == "me" else {"typ": tx("who_" + kd, lang)})}
     ks = list(CH) if p["n"] else ["in", "typ"]
-    t = TYPES[p["type"]]
-    return {**p, "x": {"ch": [[k, CH[k][i], [q for q in cells.get(k, []) if q and (q[1] or q[2] is not None)]] for k in ks], "mon": MON[i], "wd": WD[i],
-                       "type": t[0][i], "desc": t[1][i], "hello": tx("yours", lang, y=p["y"]), "cta": tx("cta", lang), "tap": tx("tap", lang),
-                       "head": tx("plus" if p["up"] else "minus", lang), "note": tx("paper", lang) if p["paper"] else tx("sum_pct", lang) if p["unit"] == "%" and p["n"] else ""}}
+    t = ttype(p, i)
+    return {**p, "x": {"ch": [[k, names[k], [q for q in cells.get(k, []) if q and (q[1] or q[2] is not None)]] for k in ks], "mon": MON[i], "wd": WD[i],
+                       "type": t[0], "desc": t[1], "hello": tx("yours" if kd == "me" else "yr_" + kd, lang, y=p["y"]), "cta": tx("cta_" + kd if p.get("join") else "cta", lang), "tap": tx("tap", lang),
+                       "url": re.sub(r"^https?://", "", p.get("join") or "")[:34], "head": tx("plus" if p["up"] else "minus", lang), "note": tx("paper", lang) if p["paper"] else tx("sum_pct", lang) if p["unit"] == "%" and p["n"] else ""}}
 
 
 def payload(s: dict, lang: str, url: str, live: bool) -> dict:
     """/api/app/recap javobi: rolik nusxasi $ siz (`p`) va $ bilan (`pm`) — almashtirish serverga qaytmasdan; yil matnlari."""
     i = LI[lang]
-    t = TYPES[s["type"]]
     return {"ok": True, "url": url, "live": live, "p": view(public(s, s["name"], lang, False)), "pm": view(public(s, s["name"], lang, True)),
-            "src": s["src"], "srcs": s["srcs"], "first": s["first"], "costs": s["costs"], "adv": t[2][i], "js": JSV, "tx": {k: v[i] for k, v in TX.items()}}
+            "src": s["src"], "srcs": s["srcs"], "first": s["first"], "costs": s["costs"], "adv": ttype(s, i)[2], "js": JSV, "tx": {k: v[i] for k, v in TX.items()}}
 
 
 def clean(name: str | None) -> str:
@@ -348,8 +410,8 @@ def story(p: dict) -> bytes:
     d.text((P, 250), p["name"], font=_fit(d, p["name"], "t", 46, 600), fill=INK, anchor="ls")
     d.text((W - P, 250), str(p["y"]), font=_f("h", 46), fill=INK, anchor="rs")
     # Tur — asosiy yozuv
-    d.text((P, 344), tx("tt", lang), font=_f("t", 34), fill=MUT, anchor="ls")
-    nm = TYPES[p["type"]][0][li]
+    d.text((P, 344), tx("tt" if p.get("kind", "me") == "me" else "tt_" + p["kind"], lang), font=_f("t", 34), fill=MUT, anchor="ls")
+    nm, ds, _ = ttype(p, li)
     f = _f("h", 124)
     ln = _wrap(d, nm, f, W - 2 * P)
     big = min(_fit(d, x, "h", 124, W - 2 * P).size for x in ln)
@@ -360,7 +422,7 @@ def story(p: dict) -> bytes:
         d.text((P - 4, y), x, font=f, fill=INK if acc == RED else LIME, anchor="ls")   # zararda ham tur nomi «jazo» rangida emas
     fd = _f("t", 38)
     y += 28
-    for x in _wrap(d, TYPES[p["type"]][1][li], fd, W - 2 * P):
+    for x in _wrap(d, ds, fd, W - 2 * P):
         y += 52
         d.text((P, y), x, font=fd, fill=INK, anchor="ls")
     # Yil shamlari — qolgan balandlikni egallaydi
@@ -383,7 +445,7 @@ def story(p: dict) -> bytes:
             if b - a < 6:
                 a, b = (a + b) / 2 - 3, (a + b) / 2 + 3
             d.rounded_rectangle((cx - bw / 2, a, cx + bw / 2, b), radius=6, fill=col)
-        cells = [(tx("n", lang), str(p["n"])), (tx("wr", lang), f"{p['wr']}%"),
+        cells = [(tx("n" if p.get("kind", "me") == "me" else "n_ws", lang), str(p["n"])), (tx("wr", lang), f"{p['wr']}%"),
                  (tx("sym", lang), pair(p["sym"])), (tx("streak", lang), str(p["streak"]))]
         head = tx("plus" if p["up"] else "minus", lang) + (f"  {amount(p['net'], p['unit'])}" if p["net"] is not None else "")
         if p["paper"]:
@@ -411,21 +473,22 @@ def story(p: dict) -> bytes:
 def page(p: dict, key: str, ver: int, base: str, bot: str) -> str:
     """Stories havolasi ochadigan sahifa: 3D rolik (ishlamasa — rasm) va «o'zimnikini ko'rish»."""
     lang, e = p["lang"], html.escape
-    title = f"{p['name']} · {TYPES[p['type']][0][LI.get(lang, 0)]} · {p['y']}"
+    title = f"{p['name']} · {ttype(p, LI.get(lang, 0))[0]} · {p['y']}"
     img = f"{base}/y/{key}.jpg?v={ver}"
-    go = f"https://t.me/{bot}?startapp=recap" if bot else base + "/app"
+    go = p.get("join") or (f"https://t.me/{bot}?startapp=recap" if bot else base + "/app")
     data = json.dumps(view(p), ensure_ascii=False).replace("<", "\\u003c")
     return f"""<!doctype html><html lang="{lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{e(title)}</title><meta name="robots" content="noindex"><meta property="og:title" content="{e(title)}">
-<meta property="og:description" content="{e(TYPES[p['type']][1][LI.get(lang, 0)])}"><meta property="og:image" content="{e(img)}">
+<meta property="og:description" content="{e(ttype(p, LI.get(lang, 0))[1])}"><meta property="og:image" content="{e(img)}">
 <meta property="og:image:width" content="{W}"><meta property="og:image:height" content="{H}"><meta name="twitter:card" content="summary_large_image">
 <style>*{{box-sizing:border-box;margin:0}}body{{background:#050506;color:#f5f5f7;font:600 16px/1.4 -apple-system,BlinkMacSystemFont,Inter,Roboto,sans-serif;min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:16px}}
 .v{{position:relative;height:min(calc(100dvh - 130px),calc((100vw - 32px)*16/9));aspect-ratio:9/16;border-radius:20px;overflow:hidden;background:#0b0c0a}}.v>*{{position:absolute;inset:0;width:100%;height:100%}}
-.v button{{border:0;background:none;cursor:pointer}}.b{{display:block;width:100%;max-width:380px;text-align:center;background:#c2f23a;color:#0b0c0a;text-decoration:none;padding:15px 18px;border-radius:14px;font-weight:700}}
+.v button{{border:0;background:none;cursor:pointer;color:#f5f5f7}}.v .m{{inset:8px 8px auto auto;width:44px;height:44px}}.v .m[hidden]{{display:none}}.m[aria-pressed=true] .x,.m[aria-pressed=false] .w{{display:none}}.b{{display:block;width:100%;max-width:380px;text-align:center;background:#c2f23a;color:#0b0c0a;text-decoration:none;padding:15px 18px;border-radius:14px;font-weight:700}}
 .b:focus-visible,.v button:focus-visible{{outline:3px solid #fff;outline-offset:-3px}}.s{{font-size:14px;color:#9da197}}</style></head><body>
-<div class="v"><img src="{e(img)}" alt="{e(title)}"><canvas hidden></canvas><button aria-label="{e(tx('tap', lang))}"></button></div>
-<a class="b" href="{e(go)}">{e(tx('cta', lang))}</a><a class="s" href="{e(base)}/">tradecontroller.app</a>
+<div class="v"><img src="{e(img)}" alt="{e(title)}"><canvas hidden></canvas><button class="n" aria-label="{e(tx('tap', lang))}"></button>
+<button class="m" aria-pressed="false" aria-label="{e(tx('snd', lang))}" hidden><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="x" d="M17 9.5l5 5M22 9.5l-5 5"/><path class="w" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg></button></div>
+<a class="b" href="{e(go)}">{e(tx('cta_' + p['kind'] if p.get('join') else 'cta', lang))}</a><a class="s" href="{e(base)}/">tradecontroller.app</a>
 <script type="application/json" id="d">{data}</script><script type="module">
 const c=document.querySelector('canvas');try{{const m=await import('/r3/recap3d.js?v={JSV}');const p=await m.mount(c,JSON.parse(document.getElementById('d').textContent),{{calm:matchMedia('(prefers-reduced-motion:reduce)').matches}});
-c.hidden=false;document.querySelector('.v img').remove();document.querySelector('.v button').onclick=()=>p.next();p.play()}}catch(e){{c.remove()}}
+c.hidden=false;document.querySelector('.v img').remove();document.querySelector('.n').onclick=()=>p.next();const s=document.querySelector('.m');s.hidden=false;s.onclick=()=>{{const v=p.muted;s.setAttribute('aria-pressed',v);p.sound(v).catch(()=>{{p.sound(false);s.setAttribute('aria-pressed',false)}})}};p.play()}}catch(e){{c.remove()}}
 </script></body></html>"""
