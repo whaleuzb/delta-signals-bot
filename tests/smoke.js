@@ -461,7 +461,8 @@ const TG = () => { window.Telegram = {WebApp: {initData: 'user=%7B%22id%22%3A5%7
       await q.route('**/api/app/me', r => r.fulfill({body: JSON.stringify({ws: [], pro: {on: true}, lang: 'uz', bot: 'x', yr: true}), contentType: 'application/json'}));
       if (extra) await q.route('**/api/app/recap', r => r.fulfill({body: JSON.stringify({...fx, ...extra}), contentType: 'application/json'}));
       await q.goto(url); await q.waitForTimeout(1500); return q };
-    let q = await one('http://x.test/app'); await q.waitForFunction(() => YR && YR.pl, null, {timeout: 30000});
+    let q = await one('http://x.test/app?tab=home');   // 714: manzilga ilovaning o'zi qo'shadigan tab=home — oddiy kirish
+    await q.waitForFunction(() => YR && YR.pl, null, {timeout: 30000});
     const o1 = await q.evaluate(() => { const v = document.getElementById('yrv').getBoundingClientRect(), b = document.getElementById('yrbg'), r = [Math.round(v.top) == 0 && Math.round(v.height) == innerHeight && Math.round(v.width) == innerWidth, b.hidden]; admMaybe(); r.push(!document.getElementById('adm')); for (let i = 0; i < 6; i++) yrGo(1); r.push(!b.hidden); return r });
     if (process.env.SHOT) await q.screenshot({path: process.env.SHOT + '8.png'}); o1.push(await q.evaluate(() => { yrGo(1); const v = document.getElementById('yrv').getBoundingClientRect(); return v.height < innerHeight && !!document.querySelector('#yrs .btn.p') })); await q.close();
     q = await one('http://x.test/app?tab=top'); o1.push(await q.evaluate(() => !(S.page && S.page.id == 'yr'))); await q.close();
