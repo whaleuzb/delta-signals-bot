@@ -3,7 +3,11 @@
    shuning uchun jonli o'ynash, orqaga o'tish va videoga yozish bir xil kadrlarni beradi. */
 import * as T from './three-0.170.0.min.js';
 
-const W = 720, H = 1280, FPS = 30;
+const W = 720, H = 1280;                                    // mantiqiy o'lcham; haqiqiy piksellar = W·k × H·k
+// video sifati: yuqoridan boshlanadi, qurilma ko'tarmasa yoki juda sekin bo'lsa — keyingisi
+export const Q = [{n: '4K · 60 fps', k: 3, fps: 60, br: 20e6, q: 2, c: ['avc1.640034', 'avc1.640033', 'hvc1.1.6.L156.B0']},
+  {n: '1080p · 60 fps', k: 1.5, fps: 60, br: 8e6, q: 4, c: ['avc1.64002a', 'avc1.4d402a']}, {n: '720p · 30 fps', k: 1, fps: 30, br: 2e6, q: 6, c: ['avc1.4d401f', 'avc1.42e01f', 'avc1.640028']}];
+const SLOW = 240;                                          // s: shundan uzoq cho'zilsa sifat pasaytiriladi
 const LIME = '#c2f23a', RED = '#ff4d55', INK = '#f5f5f7', MUT = 'rgba(214,218,208,.72)';
 const HI = 16, SP = 1.75, BW = 1.12;                       // grafik balandligi, shamlar oralig'i, sham eni
 const cl = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
@@ -28,10 +32,9 @@ function amount(v, u) {
 
 export async function mount(canvas, p, opt = {}) {
   const G = await resources(), X = p.x, has = p.n > 0;
-  canvas.width = W; canvas.height = H;
   const cx = canvas.getContext('2d');
   const gl = new T.WebGLRenderer({antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: true});
-  gl.setPixelRatio(1); gl.setSize(W, H, false); gl.toneMapping = T.NeutralToneMapping;
+  gl.setPixelRatio(1); gl.toneMapping = T.NeutralToneMapping;
   gl.shadowMap.enabled = true; gl.shadowMap.type = T.PCFSoftShadowMap;
   const sc = new T.Scene(), cam = new T.PerspectiveCamera(40, W / H, .1, 260);
   sc.background = new T.Color('#070806'); sc.fog = new T.Fog('#070806', 40, 120);
@@ -65,9 +68,9 @@ export async function mount(canvas, p, opt = {}) {
     g.children.forEach(c => { c.position.x -= x * k / 2; c.userData.x = c.position.x; c.position.z = -h * depth / 2 }); g.userData.w = x * k; return g }
 
   // ── umumiy muhit: pol to'ri (masofada so'nadi), chang
-  const floor = new T.Mesh(new T.PlaneGeometry(400, 400), new T.ShaderMaterial({transparent: true, depthWrite: false, uniforms: {c: {value: new T.Color(LIME)}, o: {value: new T.Vector3()}, a: {value: 1}},
+  const floor = new T.Mesh(new T.PlaneGeometry(400, 400), new T.ShaderMaterial({transparent: true, depthWrite: false, uniforms: {c: {value: new T.Color(LIME)}, o: {value: new T.Vector3()}, a: {value: 1}, k: {value: 1}},
     vertexShader: 'varying vec3 w;void main(){vec4 q=modelMatrix*vec4(position,1.);w=q.xyz;gl_Position=projectionMatrix*viewMatrix*q;}',
-    fragmentShader: 'varying vec3 w;uniform vec3 c,o;uniform float a;float g(float s,float t){vec2 q=w.xz/s;vec2 d=abs(fract(q-.5)-.5)/fwidth(q);return 1.-min(min(d.x,d.y)/t,1.);}void main(){float r=distance(w.xz,o.xz);float f=exp(-r*r/900.);float n=exp(-r*r/26.);gl_FragColor=vec4(mix(c,vec3(1.),n*.4),(g(1.75,1.3)*.2+g(8.75,1.6)*.3+n*.16)*f*a);}'}));
+    fragmentShader: 'varying vec3 w;uniform vec3 c,o;uniform float a,k;float g(float s,float t){vec2 q=w.xz/s;vec2 d=abs(fract(q-.5)-.5)/fwidth(q);return 1.-min(min(d.x,d.y)/(t*k),1.);}void main(){float r=distance(w.xz,o.xz);float f=exp(-r*r/900.);float n=exp(-r*r/26.);gl_FragColor=vec4(mix(c,vec3(1.),n*.4),(g(1.75,1.3)*.2+g(8.75,1.6)*.3+n*.16)*f*a);}'}));
   floor.rotation.x = -Math.PI / 2; floor.position.y = -1.2; sc.add(floor);
   const shade = new T.Mesh(new T.PlaneGeometry(200, 200), new T.ShadowMaterial({opacity: .5})); shade.rotation.x = -Math.PI / 2; shade.position.y = -1.19; shade.receiveShadow = true; sc.add(shade);
   const dustG = new T.BufferGeometry(); { const r = rnd(7), a = []; for (let i = 0; i < 420; i++) a.push((r() - .5) * 60, r() * 34 - 1, (r() - .5) * 60); dustG.setAttribute('position', new T.Float32BufferAttribute(a, 3)) }
@@ -155,49 +158,53 @@ export async function mount(canvas, p, opt = {}) {
 
   // ── 2D qatlam: nur yoyilishi (bloom), iz (motion blur), yozuvlar
   const cv = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c };
-  const b1 = cv(180, 320), b2 = cv(45, 80), g1 = b1.getContext('2d'), g2 = b2.getContext('2d'), tr = cv(W, H), gt = tr.getContext('2d');
-  let lastT = -1;
+  const b1 = cv(180, 320), b2 = cv(45, 80), g1 = b1.getContext('2d'), g2 = b2.getContext('2d'), tr = cv(1, 1), gt = tr.getContext('2d');
+  let lastT = -1, K = 0;
+  /* k — yakuniy kadr, g — 3D qatlam aniqligi (sekin telefonda yozuvlar tiniq qoladi) */
+  function size(k, g = k) { K = k; const w = Math.round(W * k), h = Math.round(H * k); if (canvas.width != w) { canvas.width = tr.width = w; canvas.height = tr.height = h } gl.setSize(Math.round(W * g), Math.round(H * g), false); floor.material.uniforms.k.value = g; lastT = -1;
+    const m = k > 2 ? 2048 : 1024; if (key.shadow.mapSize.x != m) { key.shadow.mapSize.set(m, m); if (key.shadow.map) { key.shadow.map.dispose(); key.shadow.map = null } } }
   const font = (px, h) => `${h ? 800 : 600} ${px}px "${h ? 'TC Head' : 'TC Text'}", sans-serif`;
-  function txt(s, x, y, px, o = {}) { if (!s) return; cx.save(); cx.globalAlpha = o.a == null ? 1 : cl(o.a); cx.textAlign = o.al || 'center'; cx.fillStyle = o.c || INK; cx.font = font(px, o.h); const mw = o.w || W - 96; let q = px; while (q > 16 && cx.measureText(s).width > mw) { q -= 2; cx.font = font(q, o.h) } cx.shadowColor = 'rgba(0,0,0,.75)'; cx.shadowBlur = 16; cx.fillText(s, x, y); cx.restore() }
+  function txt(s, x, y, px, o = {}) { if (!s) return; cx.save(); cx.globalAlpha = o.a == null ? 1 : cl(o.a); cx.textAlign = o.al || 'center'; cx.fillStyle = o.c || INK; cx.font = font(px, o.h); const mw = o.w || W - 96; let q = px; while (q > 16 && cx.measureText(s).width > mw) { q -= 2; cx.font = font(q, o.h) } cx.shadowColor = 'rgba(0,0,0,.75)'; cx.shadowBlur = 16 * K; cx.fillText(s, x, y); cx.restore() }
   function wrap(s, px, w) { cx.font = font(px); const o = []; let l = ''; for (const q of s.split(' ')) { const n = l ? l + ' ' + q : q; if (l && cx.measureText(n).width > w) { o.push(l); l = q } else l = n } o.push(l); return o }
 
+  let idle = 0, amp = 0;                                    // 710: karta turganda jonli tebranish (videoda 0)
   const v3 = new T.Vector3(), look = new T.Vector3();
-  function view(px, py, pz, lx, ly, lz, fov, roll = 0, dy = 0) { cam.setViewOffset(W, H, 0, -dy, W, H); cam.position.set(px, py, pz); look.set(lx, ly, lz); cam.up.set(Math.sin(roll), Math.cos(roll), 0); cam.fov = fov; cam.updateProjectionMatrix(); cam.lookAt(look); cam.updateMatrixWorld(); key.position.set(lx - 9, ly + 15, lz + 10); key.target.position.set(lx, ly, lz); key.target.updateMatrixWorld(); floor.material.uniforms.o.value.set(lx, 0, lz) }
+  function view(px, py, pz, lx, ly, lz, fov, roll = 0, dy = 0) { cam.setViewOffset(W, H, 0, -dy, W, H); { const d = Math.hypot(px - lx, pz - lz), q = Math.sin(idle * .8) * amp; px += q * d * .07; py += Math.sin(idle * .5) * amp * d * .012 } cam.position.set(px, py, pz); look.set(lx, ly, lz); cam.up.set(Math.sin(roll), Math.cos(roll), 0); cam.fov = fov; cam.updateProjectionMatrix(); cam.lookAt(look); cam.updateMatrixWorld(); key.position.set(lx - 9, ly + 15, lz + 10); key.target.position.set(lx, ly, lz); key.target.updateMatrixWorld(); floor.material.uniforms.o.value.set(lx, 0, lz) }
   const scale$ = p.net != null && has ? (() => { let c = null; p.c.forEach(q => { if (q) c = q }); const d = c[3] - p.z; return Math.abs(d) > 1e-6 ? p.net / d : 0 })() : 0;
 
   function draw(t) {
     t = cl(t, 0, LEN - 1e-4);
     const A = Object.keys(act).find(n => t < act[n][1]), k = k_(A, t), s = t - act[A][0]; let smear = 0;
     gIn.visible = A == 'in'; gCh.visible = A == 'run' || A == 'all'; gTy.visible = A == 'typ'; gEn.visible = A == 'end'; gRe.visible = A == 'res'; gTp.visible = A == 'top'; gHi.visible = A == 'hit'; gRi.visible = A == 'rit'; orb.visible = gCh.visible; lamp.intensity = 0;
-    dust.rotation.y = t * .03; floor.material.uniforms.c.value.set(LIME); floor.position.y = -1.2; shade.position.y = -1.19;
+    dust.rotation.y = (t + idle) * .03; floor.material.uniforms.c.value.set(LIME); floor.position.y = -1.2; shade.position.y = -1.19;
     if (A == 'in') {
       const q = eo(s / 1.5), out = io((s - (act.in[1] - .42)) / .42); gIn.y.children.forEach((c, i) => { const e = back((s - .12 - i * .11) / .7); c.position.y = mix(9, 0, e); c.rotation.set(mix(-1.2, 0, e), 0, mix(.5, 0, e)) });
       view(mix(-9, 1.1 - s * .55, q), mix(.2, 2.1, q), mix(44, 25, q) - 29 * out, 0, mix(2.6, .55, q), 0, mix(62, 38, q), mix(.35, 0, q), 40); smear = s < .5 ? .5 : out * .75 }
     if (gCh.visible) {
       for (const c of C) { if (!c) continue; const f = (t - c.t0) / c.d, on = f > 0; c.bm.visible = c.wm.visible = on; if (!on) continue; const v = A == 'all' ? c.v[3] : run.seg(c.pts, f); let hi = Math.max(c.v[0], v), lo = Math.min(c.v[0], v); if (f >= .85 || A == 'all') { hi = c.v[1]; lo = c.v[2] } else { const m = cl(f / .85) * 3, w = c.pts.slice(0, Math.floor(m) + 1); hi = Math.max(hi, ...w); lo = Math.min(lo, ...w) }
         const h = Math.max(.16, Math.abs(v - c.v[0])); c.bm.scale.set(1, h, 1); c.bm.position.y = (v + c.v[0]) / 2; c.wm.scale.y = Math.max(.16, hi - lo); c.wm.position.y = (hi + lo) / 2; const cur = v >= c.v[0]; c.bm.material = c.wm.material = cur ? M.lime : M.red }
-      const q = run.pos(t), cur = C[q[2]], upc = !cur || q[1] >= cur.v[0], col = upc ? LIME : RED; orb.position.set(q[0], q[1], BW / 2 + .5); orbH.material.color.set(col); orbH.scale.setScalar(4.2 + .5 * Math.sin(t * 9)); lamp.color.set(col); lamp.position.set(q[0], q[1], 2.6); lamp.intensity = 20; floor.material.uniforms.c.value.set(col);
+      const q = run.pos(t), cur = C[q[2]], upc = !cur || q[1] >= cur.v[0], col = upc ? LIME : RED; orb.position.set(q[0], q[1], BW / 2 + .5); orbH.material.color.set(col); orbH.scale.setScalar(4.2 + .5 * Math.sin((t + idle) * 9)); lamp.color.set(col); lamp.position.set(q[0], q[1], 2.6); lamp.intensity = 20; floor.material.uniforms.c.value.set(col);
       { const e = Math.floor(cl((t - act.run[0]) / run.L) * 600), l = 34; run.tube.visible = A == 'run'; run.tube.geometry.setDrawRange(Math.max(0, e - l) * 36, Math.min(e, l) * 36) }
       let shake = 0; for (const h of hits) { const z = t - h.t; h.b.upd(z, -h.y - 1); h.b2 && h.b2.upd(z, -h.y - 1); h.r.upd(z); if (z > 0 && z < .5 && !h.up) shake = Math.max(shake, (1 - z / .5) * .28) }
       const m = run.smooth(t), sw = Math.sin(s * .85 + .4), ox = Math.sin(t * 61) * shake, oy = Math.cos(t * 53) * shake;
       if (A == 'run') { const e = eo(s / .8), dy = m[1]; view(m[0] - 6.2 * sw - 2 + ox, dy + 2.6 + 1.5 * Math.sin(s * .7) + oy, mix(30, 14.5, e) - 2 * Math.sin(s * .5), m[0] + .7 + ox, dy - .1 + oy, 0, 46, .1 * Math.sin(s * .9)); smear = Math.max(s < .35 ? .6 : .12, shake * 2) }
       else { const e = io(s / 1.1), dr = s * .035; view(mix(m[0] - 6, -7 + dr * 40, e), mix(m[1] + 3, 12, e), mix(14, 63, e), mix(m[0], 0, e), mix(m[1], HI / 2 - .8, e), 0, mix(46, 40, e), 0, 6 * e); lamp.intensity = mix(20, 6, e); smear = s < 1 ? .45 : 0 } }
-    if (A == 'res') { blk.forEach((b, i) => { const e = back((s - .15 - i * .022) / .5); b.position.y = mix(7, 0, e); b.position.z = mix(5, 0, e) + .16 * Math.sin(t * 3 - i * .26); b.scale.setScalar(Math.max(.001, cl(e))) }); rn.children.forEach((c, i) => { const f = back((s - .5 - i * .08) / .6); c.position.z = mix(16, -.35, f); c.rotation.x = mix(-1.6, 0, f) }); gRe.rotation.set(-.1, Math.sin(s * 1.1 - 1.2) * .5, 0); gRe.position.y = 5.2; floor.position.y = -1.6; shade.position.y = -1.59;
+    if (A == 'res') { blk.forEach((b, i) => { const e = back((s - .15 - i * .022) / .5); b.position.y = mix(7, 0, e); b.position.z = mix(5, 0, e) + .16 * Math.sin((t + idle) * 3 - i * .26); b.scale.setScalar(Math.max(.001, cl(e))) }); rn.children.forEach((c, i) => { const f = back((s - .5 - i * .08) / .6); c.position.z = mix(16, -.35, f); c.rotation.x = mix(-1.6, 0, f) }); gRe.rotation.set(-.1, Math.sin(s * 1.1 - 1.2) * .5, 0); gRe.position.y = 5.2; floor.position.y = -1.6; shade.position.y = -1.59;
       view(mix(6, -1.2, eo(k)), mix(9, 6.2, eo(k)), mix(20, 41, eo(s / .8)), 0, 5.2, 0, 38, mix(.2, 0, eo(s / .8)), 38); lamp.position.set(0, 5.2, 4); lamp.color.set(p.up ? LIME : RED); lamp.intensity = 7; smear = s < .4 ? .55 : 0 }
-    if (A == 'top') { pods.forEach(q => { const z = s - [.55, .3, .1][q.i], e = eo(z / .7); q.g.visible = z > 0; q.c.scale.y = Math.max(.001, e); q.c.position.y = q.h / 2 * e; q.n.position.y = q.h * e - 1.05; q.n.visible = e > .6; const b = back((z - .35) / .6); q.co.visible = b > 0; q.co.position.y = q.h * e + 1.3 + mix(9, 0, b) + .12 * Math.sin(t * 2.4 + q.i); q.co.rotation.y = mix(9, 0, eo((z - .3) / 1.5)) + Math.sin(t * 1.5 + q.i) * .35 }); floor.position.y = shade.position.y = -.01;
+    if (A == 'top') { pods.forEach(q => { const z = s - [.55, .3, .1][q.i], e = eo(z / .7); q.g.visible = z > 0; q.c.scale.y = Math.max(.001, e); q.c.position.y = q.h / 2 * e; q.n.position.y = q.h * e - 1.05; q.n.visible = e > .6; const b = back((z - .35) / .6); q.co.visible = b > 0; q.co.position.y = q.h * e + 1.3 + mix(9, 0, b) + .12 * Math.sin((t + idle) * 2.4 + q.i); q.co.rotation.y = mix(9, 0, eo((z - .3) / 1.5)) + Math.sin((t + idle) * 1.5 + q.i) * .35 }); floor.position.y = shade.position.y = -.01;
       view(mix(-9, 2.4, eo(k)), mix(2.2, 5.6, eo(k)), mix(13, 27, eo(s / .9)), 0, 3.4, 0, 38, mix(-.16, 0, eo(s / .9)), 10); lamp.color.set(LIME); lamp.position.set(0, 6, 5); lamp.intensity = 9; smear = s < .4 ? .55 : 0 }
     if (A == 'hit') { let shk = 0; duo.forEach(q => { const z = s - q.t, e = z > 0 ? 1 - Math.pow(1 - cl(z / .28), 3) : 0; q.g.visible = z > 0; q.c.scale.y = Math.max(.001, e); q.c.position.y = q.d * q.h / 2 * e; q.n.position.y = q.d * q.h * e + (q.d > 0 ? .55 : -1.3); q.b.upd(z - .05, q.d > 0 ? -.1 : -3.6); q.q.upd(z - .05); if (z > 0 && z < .4) shk = Math.max(shk, (1 - z / .4) * .4) }); gHi.position.y = 0; floor.position.y = -8; shade.position.y = -7.99;
       view(mix(9, -2.6, eo(k)) + Math.sin(t * 67) * shk, mix(5, 1.6, eo(k)) + Math.cos(t * 59) * shk, mix(19, 37, eo(s / 1.1)), 0, .2, 0, 38, mix(.18, 0, eo(s / .8)), -10); lamp.color.set(s < .95 ? LIME : RED); lamp.position.set(s < .95 ? -2 : 2, 1, 5); lamp.intensity = 14; smear = Math.max(s < .35 ? .55 : 0, shk) }
-    if (A == 'rit') { cols.forEach((q, i) => { const e = back((s - .1 - i * .08) / .6), pu = 1 + .02 * Math.sin(t * 7 - i * .9), h = Math.max(.05, q.h * cl(e, 0, 1.2) * pu); q.c.scale.y = h; q.c.position.y = h / 2 }); floor.position.y = shade.position.y = -.01;
+    if (A == 'rit') { cols.forEach((q, i) => { const e = back((s - .1 - i * .08) / .6), pu = 1 + .02 * Math.sin((t + idle) * 7 - i * .9), h = Math.max(.05, q.h * cl(e, 0, 1.2) * pu); q.c.scale.y = h; q.c.position.y = h / 2 }); floor.position.y = shade.position.y = -.01;
       view(mix(-11, 3.2, eo(k)), mix(1.6, 6.4, eo(k)), mix(14, 28, eo(s / 1)), 0, 2.6, 0, 38, mix(-.2, 0, eo(s / .9))); lamp.color.set(LIME); lamp.position.set(0, 7, 5); lamp.intensity = 8; smear = s < .4 ? .55 : 0 }
-    if (A == 'typ') { const e = back(s / .75); em.position.y = 2.3; em.scale.setScalar(.7 * Math.max(.001, e)); emUpd(s + .35); names.forEach((n, i) => { n.position.y = n.userData.y; n.children.forEach((c, j) => { const f = eo((s - .35 - i * .14 - j * .035) / .5); c.position.x = c.userData.x; c.position.z = mix(14, 0, f); c.rotation.y = mix(1.4, 0, f); c.visible = f > .01 }) }); tyB.upd(s - .05, -6); tyR.upd(s - .05);
+    if (A == 'typ') { const e = back(s / .75); em.position.y = 2.3; em.scale.setScalar(.7 * Math.max(.001, e)); emUpd(s + .35 + idle); names.forEach((n, i) => { n.position.y = n.userData.y; n.children.forEach((c, j) => { const f = eo((s - .35 - i * .14 - j * .035) / .5); c.position.x = c.userData.x; c.position.z = mix(14, 0, f); c.rotation.y = mix(1.4, 0, f); c.visible = f > .01 }) }); tyB.upd(s - .05, -6); tyR.upd(s - .05);
       floor.position.y = -6.4; shade.position.y = -6.39; view(mix(-3.4, 1.6, io(k)), mix(2.4, 1, eo(k)), mix(13, 21.5, eo(s / .7)) + s * .3, 0, -.35, 0, 38, mix(-.12, 0, eo(s / .7)), 40); lamp.color.set('#ffffff'); lamp.position.set(-3, 5, 5); lamp.intensity = 10; smear = s < .4 ? .55 : 0 }
     if (A == 'end') { bars.forEach((b, i) => { const e = back((s - i * .07) / .6); b.position.y = mix(12, b.userData.y, e); b.rotation.y = mix(2.4, 0, e) }); line.scale.x = Math.max(.001, eo((s - .5) / .5)); gEn.rotation.y = 0; floor.position.y = -1.4; shade.position.y = -1.39; view(mix(-5, -1.7, eo(k)), 3.6, 21, 0, .75, 0, 38); smear = s < .35 ? .5 : 0 }
     gl.render(sc, cam);
 
     // yig'ish: kadr + iz + nur
-    const seq = t > lastT && t - lastT < .12; lastT = t; cx.globalCompositeOperation = 'source-over'; cx.globalAlpha = 1; cx.drawImage(gl.domElement, 0, 0, W, H);
-    if (smear > .02 && seq) { cx.globalAlpha = Math.min(.78, smear); cx.drawImage(tr, 0, 0); cx.globalAlpha = 1 } gt.drawImage(canvas, 0, 0);
+    const dt = t - lastT, seq = dt > 0 && dt < .12; lastT = t; cx.setTransform(K, 0, 0, K, 0, 0); cx.globalCompositeOperation = 'source-over'; cx.globalAlpha = 1; cx.drawImage(gl.domElement, 0, 0, W, H);
+    if (smear > .02 && seq) { cx.globalAlpha = Math.pow(Math.min(.78, smear), dt * 30); cx.drawImage(tr, 0, 0, W, H);   /* iz uzunligi kadr tezligiga bog'liq emas */ cx.globalAlpha = 1 } gt.drawImage(canvas, 0, 0);
     g1.globalCompositeOperation = 'source-over'; g1.drawImage(canvas, 0, 0, 180, 320); g1.globalCompositeOperation = 'multiply'; g1.drawImage(canvas, 0, 0, 180, 320); g2.drawImage(b1, 0, 0, 45, 80);
     cx.globalCompositeOperation = 'lighter'; cx.globalAlpha = .16; cx.drawImage(b1, 0, 0, W, H); cx.globalAlpha = .42; cx.drawImage(b2, 0, 0, W, H); cx.globalCompositeOperation = 'source-over'; cx.globalAlpha = 1;
     { const g = cx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, 'rgba(5,6,4,.72)'); g.addColorStop(.3, 'rgba(5,6,4,0)'); g.addColorStop(.74, 'rgba(5,6,4,0)'); g.addColorStop(1, 'rgba(5,6,4,.8)'); cx.fillStyle = g; cx.fillRect(0, 0, W, H) }
@@ -213,35 +220,51 @@ export async function mount(canvas, p, opt = {}) {
     if (A == 'top' || A == 'hit' || A == 'rit') cells(.75);
     if (A == 'typ') { const L = wrap(X.desc, 32, 590); L.forEach((l, i) => txt(l, W / 2, 1000 + i * 44, 32, {a: fade * eo((s - .9) / .4)})) }
     if (A == 'end') { const e = eo((s - .45) / .4), u = 'tradecontroller.app'; txt(X.cta, W / 2, 790, 42, {a: e, h: 1}); cx.font = font(36); const w = cx.measureText(u).width + 84; cx.globalAlpha = e; cx.fillStyle = LIME; cx.beginPath(); cx.roundRect((W - w) / 2, 850 + 24 * (1 - e), w, 84, 42); cx.fill(); cx.fillStyle = '#0b0c0a'; cx.textAlign = 'center'; cx.fillText(u, W / 2, 905 + 24 * (1 - e)); cx.globalAlpha = 1 }
+    if (amp > 0 && t < act[has ? 'run' : 'typ'][0]) txt(X.tap, W / 2, 1150, 28, {a: amp * (.55 + .35 * Math.sin(idle * 3)), c: INK});
     const fl = Object.keys(act).filter(n => n != 'in' && n != 'run' && n != 'all').map(n => act[n][0]).reduce((m, z) => Math.max(m, t >= z ? 1 - (t - z) / .22 : 0), 0); if (fl > 0) { cx.globalAlpha = fl * .7; cx.fillStyle = '#eaffb0'; cx.fillRect(0, 0, W, H); cx.globalAlpha = 1 }
   }
 
   // ── jonli o'ynash
   const P = {len: LEN, t: 0, playing: false, dead: false, stillAt: act.typ[0] + 2.4, acts: X.ch.map(c => c[0] == 'run' ? [act.run[0], act.all[1]] : c[0] == 'typ' ? [act.typ[0], act.end[1]] : act[c[0]]), busy: false, small: false};
-  let raf = 0, prev = 0, slow = 0, seen = 0;
-  function loop(now) { if (P.dead || !P.playing) return; raf = requestAnimationFrame(loop); const dt = prev ? (now - prev) / 1000 : 0; prev = now;
-    if (dt > .05 && dt < 1) slow++; if (++seen == 45 && slow > 22 && !P.small) { P.small = true; gl.setSize(432, 768, false) }        // sekin telefon: 3D past aniqlikda, yozuvlar tiniq qoladi
-    P.t = Math.min(LEN, P.t + Math.min(dt, .1)); draw(P.t); opt.tick && opt.tick(P.t); if (P.t >= LEN) { P.pause(); opt.end && opt.end() } }
-  P.play = () => { if (P.dead || P.playing || P.busy) return; if (P.t >= LEN) P.t = 0; P.playing = true; prev = 0; raf = requestAnimationFrame(loop) };
+  const LK = cl((canvas.clientWidth || W) * (self.devicePixelRatio || 1) / W, .75, 1.5);      // jonli ko'rinish: ekran aniqligida, 1080p gacha
+  /* 710: har bo'lim oxirida to'xtash nuqtasi (yozuvlar so'nishidan oldin) — kadr karta bo'lib turadi, keyingisiga faqat `next` o'tkazadi */
+  const stops = (has ? ['in', 'all', 'res', 'top', 'hit', 'rit', 'typ', 'end'] : ['in', 'typ', 'end']).map(n => act[n][1] - (n == 'in' ? .46 : n == 'end' ? .02 : .2));
+  P.stops = stops; P.held = false; P.calm = !!opt.calm;
+  let raf = 0, prev = 0, slow = 0, seen = 0, odd = 0, stop = 0;
+  const stopAt = t => { const i = stops.findIndex(x => x >= t - 1e-6); return i < 0 ? stops.length - 1 : i };
+  function loop(now) { if (P.dead || !P.playing) return; raf = requestAnimationFrame(loop); const dt = Math.min(prev ? (now - prev) / 1000 : 0, .1);
+    if (P.held && (odd ^= 1)) return;                                                   // kartada yarim tezlik — telefon qizimasin
+    prev = now; if (!P.held && dt > .05) slow++; if (++seen == 45 && slow > 22 && !P.small) { P.small = true; size(LK, .6) }        // sekin telefon: 3D past aniqlikda, yozuvlar tiniq qoladi
+    if (P.held) { idle += dt; amp = Math.min(1, amp + dt) } else { amp = Math.max(0, amp - dt * 4); P.t = Math.min(stops[stop], P.t + dt); if (P.t >= stops[stop]) P.held = true }
+    draw(P.t); opt.tick && opt.tick(P.t) }
+  P.play = () => { if (P.dead || P.playing || P.busy) return; if (P.calm) { P.seek(stops[stop]); P.held = true; return } P.playing = true; prev = 0; raf = requestAnimationFrame(loop) };
   P.pause = () => { P.playing = false; cancelAnimationFrame(raf) };
-  P.seek = t => { P.t = cl(t, 0, LEN); lastT = -1; draw(P.t); opt.tick && opt.tick(P.t) };
-  /* Stories rasmi: eng ma'noli kadr — treyder turi */
-  P.still = () => { P.pause(); P.seek(P.stillAt); return new Promise((ok, no) => canvas.toBlob(b => b ? ok(b) : no(Error('blob')), 'image/jpeg', .92)) };
-  /* Stories videosi: kadrma-kadr H.264 → MP4 (real vaqtdan mustaqil). Qurilma qo'llamasa — null */
-  P.video = async on => {
+  /* bosilganda: karta turgan bo'lsa davom etadi, hali o'ynayotgan bo'lsa keyingi bo'limga o'tadi; oxirida — boshidan */
+  P.next = () => { if (P.busy) return; if (stop >= stops.length - 1) { stop = 0; P.held = false; P.seek(0) } else { stop++; if (!P.held || P.calm) P.seek(P.calm ? stops[stop] : stops[stop - 1] + .2); P.held = P.calm } P.play() };
+  P.prev = () => { if (P.busy) return; stop = Math.max(0, stop - 1); P.held = P.calm; P.seek(P.calm ? stops[stop] : stop ? stops[stop - 1] + .2 : 0); P.play() };
+  P.seek = t => { P.t = cl(t, 0, LEN); stop = stopAt(P.t); lastT = -1; draw(P.t); opt.tick && opt.tick(P.t) };
+  /* rasm: hozir ekrandagi karta, 4K */
+  P.still = () => { const was = P.playing; P.pause(); const [i0, a0] = [idle, amp]; idle = amp = 0; size(3); draw(P.t); idle = i0; amp = a0; return new Promise((ok, no) => canvas.toBlob(b => { if (!P.dead) { size(LK, P.small ? .6 : LK); draw(P.t); was && P.play() } b ? ok(b) : no(Error('blob')) }, 'image/jpeg', .92)) };
+  /* Stories videosi: kadrma-kadr H.264 (4K'da kerak bo'lsa HEVC) → MP4, real vaqtdan mustaqil. Hech bir sifat qo'llanmasa — null */
+  P.video = async (on, o = {}) => {
     if (typeof VideoEncoder == 'undefined' || typeof VideoFrame == 'undefined') return null;
-    let cfg = null; for (const codec of ['avc1.4d401f', 'avc1.42e01f', 'avc1.640028']) { const c = {codec, width: W, height: H, bitrate: 2_000_000, framerate: FPS, avc: {format: 'avc'}}; try { if ((await VideoEncoder.isConfigSupported(c)).supported) { cfg = c; break } } catch (e) {} }
-    if (!cfg) return null;
-    const {Muxer, ArrayBufferTarget} = await import('./mp4-muxer-5.1.5.js');
-    P.pause(); P.busy = true; lastT = -1; gl.setSize(W, H, false);
-    const target = new ArrayBufferTarget(), mx = new Muxer({target, video: {codec: 'avc', width: W, height: H, frameRate: FPS}, fastStart: 'in-memory'}); let err = null;
-    const en = new VideoEncoder({output: (c, m) => mx.addVideoChunk(c, m), error: e => { err = e }});
-    try { en.configure(cfg); const N = Math.floor(LEN * FPS);
-      for (let i = 0; i < N; i++) { if (P.dead) throw Error('stop'); if (err) throw err; draw(i / FPS); const f = new VideoFrame(canvas, {timestamp: Math.round(i * 1e6 / FPS), duration: Math.round(1e6 / FPS)}); en.encode(f, {keyFrame: i % (FPS * 2) == 0}); f.close();
-        if (i % 3 == 0) { on && on(i / N); await new Promise(r => setTimeout(r, 0)) } while (en.encodeQueueSize > 6 && !err) await new Promise(r => setTimeout(r, 8)) }
-      await en.flush(); if (err) throw err; mx.finalize(); return new Blob([target.buffer], {type: 'video/mp4'}) }
-    finally { P.busy = false; lastT = -1; try { en.close() } catch (e) {} if (P.small && !P.dead) gl.setSize(432, 768, false) } };
+    const {Muxer, ArrayBufferTarget} = await import('./mp4-muxer-5.1.5.js'); const was = P.playing, i0 = idle, a0 = amp; P.pause(); P.busy = true; idle = amp = 0;
+    try { for (const q of Q.slice(o.from || 0)) { const w = W * q.k, h = H * q.k; let cfg = null, hv = false;
+        for (const codec of q.c) { hv = codec[0] == 'h'; const c = {codec, width: w, height: h, bitrate: q.br, framerate: q.fps, ...(hv ? {hevc: {format: 'hevc'}} : {avc: {format: 'avc'}})}; try { if ((await VideoEncoder.isConfigSupported(c)).supported) { cfg = c; break } } catch (e) {} }
+        if (!cfg) continue;
+        const last = q == Q[Q.length - 1]; let en = null, err = null;
+        try { const target = new ArrayBufferTarget(), mx = new Muxer({target, video: {codec: hv ? 'hevc' : 'avc', width: w, height: h, frameRate: q.fps}, fastStart: 'in-memory'}); size(q.k);
+          en = new VideoEncoder({output: (c, m) => mx.addVideoChunk(c, m), error: e => { err = e }}); en.configure(cfg); const N = Math.floor(LEN * q.fps), t0 = performance.now(); let slowQ = false;
+          for (let i = 0; i < N; i++) { if (P.dead) throw Error('stop'); if (err) throw err; draw(i / q.fps); const f = new VideoFrame(canvas, {timestamp: Math.round(i * 1e6 / q.fps), duration: Math.round(1e6 / q.fps)}); en.encode(f, {keyFrame: i % (q.fps * 2) == 0}); f.close();
+            if (i % 3 == 0) { on && on(i / N, q.n); await new Promise(r => setTimeout(r, 0)) } while (en.encodeQueueSize > q.q && !err) await new Promise(r => setTimeout(r, 6));
+            if (!last && !o.force && i == 45 && (performance.now() - t0) / 1000 / 46 * N > SLOW) { slowQ = true; break } }
+          if (slowQ) continue;
+          await en.flush(); if (err) throw err; mx.finalize(); return Object.assign(new Blob([target.buffer], {type: 'video/mp4'}), {q: q.n}) }
+        catch (e) { if (P.dead || last) throw e; console.warn('recap video ' + q.n, e) }                      // kodlovchi yoki xotira yetmadi — pastroq sifat
+        finally { try { en && en.close() } catch (e) {} } }
+      return null }
+    finally { P.busy = false; idle = i0; amp = a0; if (!P.dead) { size(LK, P.small ? .6 : LK); draw(P.t); was && P.play() } } };
   P.destroy = () => { P.dead = true; P.pause(); sc.traverse(o => { o.geometry && o.geometry.dispose() }); gl.dispose(); gl.forceContextLoss() };
-  draw(0);
+  size(LK); draw(0);
   return P;
 }

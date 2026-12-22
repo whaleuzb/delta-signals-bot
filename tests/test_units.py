@@ -1304,7 +1304,7 @@ async def yearly_recap():
     check("708: Stories rasmi 1080x1920, barcha tur va tillar", ok)
     h = recap.page({**p, "name": 'x"><script>'}, "yr0", 1, "https://t.test", "b")
     check("708: ochiq sahifa: havola, og:image, HTML ekranlangan", "startapp=recap" in h and "https://t.test/y/yr0.jpg?v=1" in h and "/r3/recap3d.js?v=" in h and h.count("<script") == 2)
-    # Vaqtinchalik fayl: imzosiz rad, faqat MP4/JPEG, 12 MB chegarasi, https havoladan yuklab olinadi
+    # Vaqtinchalik fayl: imzosiz rad, faqat MP4/JPEG, hajm chegarasi (yarim fayl qolmaydi), https havoladan yuklab olinadi
     from aiohttp import web as aw
     from aiohttp.test_utils import TestClient, TestServer
     ov = webapp.VERIFY
@@ -1318,13 +1318,16 @@ async def yearly_recap():
             async def go(m, u, **k):
                 async with c.request(m, u, **k) as x:
                     return x.status, x.headers, await x.read()
-            st = [(await go("POST", "/api/app/recapfile", data=b, headers=h2))[0] for b, h2 in ((mp4, {}), (b"<html>", H), (mp4 + b"x" * 8_000_000, H))]
+            om, webapp._RF_MAX = webapp._RF_MAX, 6_000_000
+            st = [(await go("POST", "/api/app/recapfile", data=b, headers=h2))[0] for b, h2 in ((mp4, {}), (b"<html>", H), (mp4 + b"x" * 3_000_000, H))]
+            webapp._RF_MAX = om
+            left = [f for f in os.listdir(webapp._RF_DIR) if "." not in f]
             j = json.loads((await go("POST", "/api/app/recapfile", data=mp4, headers=H))[2])
             gs, gh, body = await go("GET", "/rf/" + j["url"].split("/rf/")[1])
             s3 = [(await go("GET", "/r3/" + n))[0] for n in ("recap3d.js", "three-0.170.0.min.js", "glyphs.json", "unbounded.woff2", "LICENSE-three", "..%2F..%2Fconfig.py")]
     finally:
         webapp.VERIFY = ov
-    check(f"708: video fayli {st}, {gs} {gh['Content-Type']}, statik {s3}", st == [403, 400, 413] and gs == 200 and body == mp4
+    check(f"708: video fayli {st}, {gs} {gh['Content-Type']}, statik {s3}", st == [403, 400, 413] and not left and gs == 200 and body == mp4
           and gh["Content-Type"] == "video/mp4" and "attachment" in gh["Content-Disposition"] and s3 == [200, 200, 200, 200, 404, 404])
     # Manba: eng ko'p savdoli bitta joy; real savdo bo'lsa simulyator olinmaydi
     async def ret(v): return v

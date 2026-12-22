@@ -5844,7 +5844,8 @@ async def api_recap(request):
 
 
 _RF_DIR = os.path.join(tempfile.gettempdir(), "tc_recap")
-_RF_MAX = 12 * 1024 * 1024
+_RF_MAX = 120 * 1024 * 1024      # 709: 4K 60 fps ~70 MB
+_RF_TOTAL = 2 * 1024 ** 3         # diskdagi jami — oshsa eng eskisi o'chiriladi
 _RF_RL: dict = {}
 
 
@@ -5861,22 +5862,37 @@ async def api_recapfile(request):
     if len(hits) >= 12:
         raise web.HTTPTooManyRequests()
     _RF_RL[uid] = hits + [now]
-    buf = bytearray()
-    async for part in request.content.iter_chunked(65536):       # ilovaning umumiy 4 MB chegarasi o'rniga alohida
-        buf += part
-        if len(buf) > _RF_MAX:
-            raise web.HTTPRequestEntityTooLarge(max_size=_RF_MAX, actual_size=len(buf))
-    ext = "mp4" if bytes(buf[4:8]) == b"ftyp" else "jpg" if bytes(buf[:3]) == b"\xff\xd8\xff" else None
-    if not ext:
-        raise web.HTTPBadRequest()
     os.makedirs(_RF_DIR, exist_ok=True)
-    old = sorted((os.path.join(_RF_DIR, f) for f in os.listdir(_RF_DIR)), key=os.path.getmtime)
-    for i, f in enumerate(old):                                  # 1 soatdan eski yoki 60 tadan ortig'i
-        if now - os.path.getmtime(f) > 3600 or i < len(old) - 60:
-            os.remove(f)
-    name = f"{secrets.token_urlsafe(16)}.{ext}"
-    with open(os.path.join(_RF_DIR, name), "wb") as fh:
-        fh.write(buf)
+    left = _RF_TOTAL - _RF_MAX
+    for f in sorted((x for x in os.scandir(_RF_DIR)), key=lambda x: -x.stat().st_mtime):      # yangisidan eskisiga: 1 soat va jami hajm chegarasi
+        left -= f.stat().st_size
+        if left < 0 or now - f.stat().st_mtime > 3600:
+            os.remove(f.path)
+    tmp, n, ext = os.path.join(_RF_DIR, secrets.token_urlsafe(16)), 0, None
+    try:
+        with open(tmp, "wb") as fh:                              # xotirada emas, oqim bilan diskka (umumiy 4 MB chegarasi bu yo'lda ishlamaydi)
+            head = b""
+            async for part in request.content.iter_chunked(262144):
+                if ext is None:
+                    head += part
+                    if len(head) < 12:
+                        continue
+                    ext = "mp4" if head[4:8] == b"ftyp" else "jpg" if head[:3] == b"\xff\xd8\xff" else None
+                    if not ext:
+                        raise web.HTTPBadRequest()
+                    part = head
+                n += len(part)
+                if n > _RF_MAX:
+                    raise web.HTTPRequestEntityTooLarge(max_size=_RF_MAX, actual_size=n)
+                fh.write(part)
+        if not ext:
+            raise web.HTTPBadRequest()
+        name = f"{os.path.basename(tmp)}.{ext}"
+        os.replace(tmp, os.path.join(_RF_DIR, name))
+    except BaseException:                                        # uzilgan yuklash yarim fayl qoldirmasin
+        if os.path.exists(tmp):
+            os.remove(tmp)
+        raise
     return web.json_response({"ok": True, "url": f"{_recap_base(request)}/rf/{name}"}, headers=NO_CACHE)
 
 

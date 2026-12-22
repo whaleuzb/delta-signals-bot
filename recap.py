@@ -131,7 +131,11 @@ TX = {
     "pf": ("Foyda omili", "Профит-фактор", "Profit factor"), "share": ("Savdolar ulushi", "Доля сделок", "Share of trades"),
     "coins": ("Turli juftliklar", "Разных пар", "Different pairs"), "wd": ("Eng faol kun", "Самый активный день", "Busiest day"),
     "part": ("Kun vaqti", "Время дня", "Time of day"), "pw": ("Haftasiga savdo", "Сделок в неделю", "Trades a week"),
-    "xavg": ("O'rtacha foydadan", "Больше средней прибыли", "Versus average win"), "again": ("Qayta ko'rish", "Смотреть снова", "Watch again"),
+    "xavg": ("O'rtacha foydadan", "Больше средней прибыли", "Versus average win"),
+    "tap": ("Davom etish uchun bosing", "Нажмите, чтобы продолжить", "Tap to continue"),
+    "keep": ("4K video bir necha daqiqa tayyorlanishi mumkin. Bu sahifani yopmang, ekran o'chmasin.",
+             "4K-видео может готовиться несколько минут. Не закрывайте страницу и не гасите экран.",
+             "A 4K video can take a few minutes. Keep this page open and the screen on."),
     "vid": ("Video tayyorlanmoqda", "Готовим видео", "Making the video"), "nov": ("Bu qurilmada video tayyorlab bo'lmadi — rasm ulashiladi",
             "На этом устройстве не удалось собрать видео — отправим картинку", "Video isn't supported on this device, sharing the image instead"),
     "n3d": ("3D ko'rinish bu qurilmada ishlamadi", "3D не поддерживается на этом устройстве", "3D isn't supported on this device"),
@@ -278,7 +282,7 @@ def view(p: dict) -> dict:
     ks = list(CH) if p["n"] else ["in", "typ"]
     t = TYPES[p["type"]]
     return {**p, "x": {"ch": [[k, CH[k][i], [q for q in cells.get(k, []) if q and (q[1] or q[2] is not None)]] for k in ks], "mon": MON[i], "wd": WD[i],
-                       "type": t[0][i], "desc": t[1][i], "hello": tx("yours", lang, y=p["y"]), "cta": tx("cta", lang),
+                       "type": t[0][i], "desc": t[1][i], "hello": tx("yours", lang, y=p["y"]), "cta": tx("cta", lang), "tap": tx("tap", lang),
                        "head": tx("plus" if p["up"] else "minus", lang), "note": tx("paper", lang) if p["paper"] else tx("sum_pct", lang) if p["unit"] == "%" and p["n"] else ""}}
 
 
@@ -419,10 +423,9 @@ def page(p: dict, key: str, ver: int, base: str, bot: str) -> str:
 .v{{position:relative;height:min(calc(100dvh - 130px),calc((100vw - 32px)*16/9));aspect-ratio:9/16;border-radius:20px;overflow:hidden;background:#0b0c0a}}.v>*{{position:absolute;inset:0;width:100%;height:100%}}
 .v button{{border:0;background:none;cursor:pointer}}.b{{display:block;width:100%;max-width:380px;text-align:center;background:#c2f23a;color:#0b0c0a;text-decoration:none;padding:15px 18px;border-radius:14px;font-weight:700}}
 .b:focus-visible,.v button:focus-visible{{outline:3px solid #fff;outline-offset:-3px}}.s{{font-size:14px;color:#9da197}}</style></head><body>
-<div class="v"><img src="{e(img)}" alt="{e(title)}"><canvas hidden></canvas><button aria-label="{e(tx('again', lang))}"></button></div>
+<div class="v"><img src="{e(img)}" alt="{e(title)}"><canvas hidden></canvas><button aria-label="{e(tx('tap', lang))}"></button></div>
 <a class="b" href="{e(go)}">{e(tx('cta', lang))}</a><a class="s" href="{e(base)}/">tradecontroller.app</a>
 <script type="application/json" id="d">{data}</script><script type="module">
-const c=document.querySelector('canvas');try{{const m=await import('/r3/recap3d.js?v={JSV}');const p=await m.mount(c,JSON.parse(document.getElementById('d').textContent));
-c.hidden=false;document.querySelector('.v img').remove();document.querySelector('.v button').onclick=()=>p.playing?p.pause():p.play();
-if(!matchMedia('(prefers-reduced-motion:reduce)').matches)p.play();else p.seek(p.stillAt)}}catch(e){{c.remove()}}
+const c=document.querySelector('canvas');try{{const m=await import('/r3/recap3d.js?v={JSV}');const p=await m.mount(c,JSON.parse(document.getElementById('d').textContent),{{calm:matchMedia('(prefers-reduced-motion:reduce)').matches}});
+c.hidden=false;document.querySelector('.v img').remove();document.querySelector('.v button').onclick=()=>p.next();p.play()}}catch(e){{c.remove()}}
 </script></body></html>"""

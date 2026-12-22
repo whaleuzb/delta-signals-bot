@@ -437,6 +437,13 @@ const TG = () => { window.Telegram = {WebApp: {initData: 'user=%7B%22id%22%3A5%7
     const lime = []; for (const i of [0, 1, 2, 3, 4, 5, 6]) { await p.evaluate(i => YR.pl.seek(YR.pl.acts[i][0] + (i == 1 ? 7.6 : 2.4)), i); lime.push(await px()); if (process.env.SHOT) await p.screenshot({path: process.env.SHOT + i + '.png'}) }
     const lay = await p.evaluate(() => [document.querySelectorAll('.yrb i').length, document.documentElement.scrollWidth <= innerWidth, document.querySelector('.yr').textContent, YR.pl.acts.length]);
     if (process.env.SHOT) { await p.evaluate(() => { document.getElementById('page').scrollTop = 9999; scrollTo(0, 9999) }); await p.screenshot({path: process.env.SHOT + '7.png'}) }
+    // 710: bo'lim oxirida karta bo'lib turadi (o'zi o'tmaydi), bosilganda keyingisiga, chap tomonda — orqaga
+    const hd = await p.evaluate(async () => { const P = YR.pl, W = ms => new Promise(r => setTimeout(r, ms)), until = async () => { for (let i = 0; i < 200 && !P.held; i++) await W(100); return P.held }; P.calm = false; P.seek(P.stops[0] - .3); P.play(); const a = await until(), t0 = P.t; await W(1200); const stay = P.t == t0 && P.playing;
+      P.seek(P.stops[2] - .3); P.held = false; await until(); document.querySelector('.yrt.c').click(); await W(300); const go = P.t > P.stops[2] && !P.held; P.seek(P.stops[3] - .3); P.held = false; await until(); const card = Math.abs(P.t - P.stops[3]) < 1e-6; document.querySelector('.yrt.a').click(); await W(200); const back = P.t < P.stops[2]; P.pause(); P.calm = true; return [a, stay, go, card, back, P.stops.length] });
+    // 709: rasm 4K; video avval 4K 60 fps, kodlovchi rad etsa 1080p 60, undan keyin 720p 30; tugagach jonli o'lcham qaytadi
+    const v4 = await p.evaluate(async () => { const m = await import('/r3/recap3d.js'), c = document.getElementById('yrc'), w0 = c.width, im = await createImageBitmap(await YR.pl.still()), asked = []; window.VideoFrame = window.VideoFrame || class {}; window.VideoEncoder = window.VideoEncoder || class {};   // WebCodecs faqat https'da, test sahifasi http
+      const o = VideoEncoder.isConfigSupported;
+      VideoEncoder.isConfigSupported = async x => { asked.push(x.width + 'x' + x.height + '@' + x.framerate); return {supported: false} }; const n = await YR.pl.video(() => {}); VideoEncoder.isConfigSupported = o; return [im.width + 'x' + im.height, [...new Set(asked)].join(), n, c.width == w0 && !YR.pl.busy] });
     await p.evaluate(() => { YR.pl.video = f => { f(.5); return Promise.resolve(new Blob([new Uint8Array(20000)], {type: 'video/mp4'})) } });   // H.264 kodek test brauzerida yo'q — ulashish yo'li tekshiriladi
     const before = calls.join(); await p.evaluate(() => yrShare()); await p.waitForFunction(() => YR.file); const n1 = await p.evaluate(() => __sh.length); await p.evaluate(() => yrShare()); await p.waitForTimeout(200);
     await p.evaluate(() => yrMoney(true)); await p.waitForFunction(() => YR.pl, null, {timeout: 30000}); await p.evaluate(() => yrCopy(1)); await p.waitForTimeout(200);
@@ -444,6 +451,8 @@ const TG = () => { window.Telegram = {WebApp: {initData: 'user=%7B%22id%22%3A5%7
     const closed = await p.evaluate(x => x.dead && !document.getElementById('page').classList.contains('show'), pl);
     await b3.close();
     check(`708: 3D rolik — ${lay[0]} bo'lim, har birida 3D narsa (${lime.join(',')})`, lay[0] == 7 && lay[3] == 7 && lay[1] && lime.every(n => n > 25) && /Binance/.test(lay[2]) && !/undefined|NaN|null/.test(lay[2]));
+    check(`710: karta turadi, bosilganda o'tadi (${hd.join(',')})`, hd.slice(0, 5).every(Boolean) && hd[5] == 8);
+    check(`709: rasm ${v4[0]}, video sifat tartibi ${v4[1]}`, v4[0] == '2160x3840' && v4[1] == '2160x3840@60,1080x1920@60,720x1280@30' && v4[2] === null && v4[3]);
     check(`708: Stories — ${r[0]}; so'rovlar ${calls.join(',')}; yopilganda to'xtaydi`, before == 'get' && n1 == 0 && r[0].join() == 'video/mp4:true' && r[1][0] == fx.url && !r[2] && calls.join() == 'get,share,share$' && closed && !errs.length);
     if (errs.length) console.log('   ', errs.slice(0, 3).join(' | '));
   }
