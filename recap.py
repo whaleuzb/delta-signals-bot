@@ -187,6 +187,10 @@ TX = {
     "part": ("Kun vaqti", "Время дня", "Time of day"), "pw": ("Haftasiga savdo", "Сделок в неделю", "Trades a week"),
     "xavg": ("O'rtacha foydadan", "Больше средней прибыли", "Versus average win"),
     "snd": ("Tovush", "Звук", "Sound"),
+    "more": ("Ulashish va saqlash", "Поделиться и сохранить", "Share and save"),
+    "how_c": ("Havola nusxalanadi. Instagram'da rasmni Stories'ga qo'ying → stiker → «Havola» → joylang.",
+              "Ссылка копируется. В Instagram добавьте картинку в Stories → стикер → «Ссылка» → вставьте.",
+              "The link is copied. In Instagram, add the image to your story → sticker → Link → paste."),
     "tap": ("Davom etish uchun bosing", "Нажмите, чтобы продолжить", "Tap to continue"),
     "keep": ("4K video bir necha daqiqa tayyorlanishi mumkin. Bu sahifani yopmang, ekran o'chmasin.",
              "4K-видео может готовиться несколько минут. Не закрывайте страницу и не гасите экран.",
@@ -225,6 +229,11 @@ def season(now: datetime) -> int | None:
     if now.month == 12 and now.day >= 15:
         return now.year
     return now.year - 1 if now.month == 1 else None
+
+
+def cards_only(now: datetime) -> bool:
+    """713: 3-yanvar 00:00 (Toshkent) dan animatsiya va video yo'q — faqat kartalar (egasi qarori)."""
+    return now.month == 1 and now + LOCAL >= datetime(now.year, 1, 3, tzinfo=timezone.utc)
 
 
 def bounds(y: int) -> tuple[datetime, datetime]:
@@ -349,10 +358,10 @@ def view(p: dict) -> dict:
                        "url": re.sub(r"^https?://", "", p.get("join") or "")[:34], "head": tx("plus" if p["up"] else "minus", lang), "note": tx("paper", lang) if p["paper"] else tx("sum_pct", lang) if p["unit"] == "%" and p["n"] else ""}}
 
 
-def payload(s: dict, lang: str, url: str, live: bool) -> dict:
+def payload(s: dict, lang: str, url: str, live: bool, cards: bool = False) -> dict:
     """/api/app/recap javobi: rolik nusxasi $ siz (`p`) va $ bilan (`pm`) — almashtirish serverga qaytmasdan; yil matnlari."""
     i = LI[lang]
-    return {"ok": True, "url": url, "live": live, "p": view(public(s, s["name"], lang, False)), "pm": view(public(s, s["name"], lang, True)),
+    return {"ok": True, "url": url, "live": live, "cards": cards, "p": view(public(s, s["name"], lang, False)), "pm": view(public(s, s["name"], lang, True)),
             "src": s["src"], "srcs": s["srcs"], "first": s["first"], "costs": s["costs"], "adv": ttype(s, i)[2], "js": JSV, "tx": {k: v[i] for k, v in TX.items()}}
 
 
@@ -470,7 +479,7 @@ def story(p: dict) -> bytes:
     return out.getvalue()
 
 
-def page(p: dict, key: str, ver: int, base: str, bot: str) -> str:
+def page(p: dict, key: str, ver: int, base: str, bot: str, cards: bool = False) -> str:
     """Stories havolasi ochadigan sahifa: 3D rolik (ishlamasa — rasm) va «o'zimnikini ko'rish»."""
     lang, e = p["lang"], html.escape
     title = f"{p['name']} · {ttype(p, LI.get(lang, 0))[0]} · {p['y']}"
@@ -489,6 +498,6 @@ def page(p: dict, key: str, ver: int, base: str, bot: str) -> str:
 <button class="m" aria-pressed="false" aria-label="{e(tx('snd', lang))}" hidden><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="x" d="M17 9.5l5 5M22 9.5l-5 5"/><path class="w" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg></button></div>
 <a class="b" href="{e(go)}">{e(tx('cta_' + p['kind'] if p.get('join') else 'cta', lang))}</a><a class="s" href="{e(base)}/">tradecontroller.app</a>
 <script type="application/json" id="d">{data}</script><script type="module">
-const c=document.querySelector('canvas');try{{const m=await import('/r3/recap3d.js?v={JSV}');const p=await m.mount(c,JSON.parse(document.getElementById('d').textContent),{{calm:matchMedia('(prefers-reduced-motion:reduce)').matches}});
-c.hidden=false;document.querySelector('.v img').remove();document.querySelector('.n').onclick=()=>p.next();const s=document.querySelector('.m');s.hidden=false;s.onclick=()=>{{const v=p.muted;s.setAttribute('aria-pressed',v);p.sound(v).catch(()=>{{p.sound(false);s.setAttribute('aria-pressed',false)}})}};p.play()}}catch(e){{c.remove()}}
+const c=document.querySelector('canvas');try{{const m=await import('/r3/recap3d.js?v={JSV}');const p=await m.mount(c,JSON.parse(document.getElementById('d').textContent),{{calm:{str(cards).lower()}||matchMedia('(prefers-reduced-motion:reduce)').matches}});
+c.hidden=false;document.querySelector('.v img').remove();document.querySelector('.n').onclick=()=>p.next();const s=document.querySelector('.m');s.hidden={str(cards).lower()};s.onclick=()=>{{const v=p.muted;s.setAttribute('aria-pressed',v);p.sound(v).catch(()=>{{p.sound(false);s.setAttribute('aria-pressed',false)}})}};p.play()}}catch(e){{c.remove()}}
 </script></body></html>"""

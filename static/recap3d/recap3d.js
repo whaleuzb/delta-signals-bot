@@ -254,7 +254,7 @@ export async function mount(canvas, p, opt = {}) {
   const P = {len: LEN, t: 0, playing: false, dead: false, stillAt: act.typ[0] + 2.4, acts: X.ch.map(c => c[0] == 'run' ? [act.run[0], act.all[1]] : c[0] == 'typ' ? [act.typ[0], act.end[1]] : act[c[0]]), busy: false, small: false};
   const LK = cl((canvas.clientWidth || W) * (self.devicePixelRatio || 1) / W, .75, 1.5);      // jonli ko'rinish: ekran aniqligida, 1080p gacha
   /* 710: har bo'lim oxirida to'xtash nuqtasi (yozuvlar so'nishidan oldin) — kadr karta bo'lib turadi, keyingisiga faqat `next` o'tkazadi */
-  const stops = (has ? ['in', 'all', 'res', 'top', 'hit', 'rit', 'typ', 'end'] : ['in', 'typ', 'end']).map(n => act[n][1] - (n == 'in' ? .46 : n == 'end' ? .02 : .2));
+  const stops = (has ? ['in', 'all', 'res', 'top', 'hit', 'rit', 'typ', 'end'] : ['in', 'typ', 'end']).filter(n => n != 'end' || !opt.own).map(n => act[n][1] - (n == 'in' ? .46 : n == 'end' ? .02 : .2));
   P.stops = stops; P.held = false; P.calm = !!opt.calm;
   let raf = 0, prev = 0, slow = 0, seen = 0, odd = 0, stop = 0;
   const stopAt = t => { const i = stops.findIndex(x => x >= t - 1e-6); return i < 0 ? stops.length - 1 : i };

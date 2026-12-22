@@ -455,11 +455,23 @@ const TG = () => { window.Telegram = {WebApp: {initData: 'user=%7B%22id%22%3A5%7
     // 712: kanal — o'z kartasi va o'z sarxisobi (ws bilan so'raladi)
     const gr = await p.evaluate(async () => { S.ws = [{id: 1, type: 'personal', name: 'P', open: 0}, {id: 7, type: 'group', channel: true, name: 'Delta', open: 0}]; S.tab = 'profile'; render(); await new Promise(r => setTimeout(r, 300)); const c = [...document.querySelectorAll('.yrcard')]; c[1].click(); for (let i = 0; i < 200 && !(YR && YR.pl); i++) await new Promise(r => setTimeout(r, 50));
       const o = [c.length, c[1].textContent, YR.d.p.x.ch.map(x => x[1]).pop(), document.querySelector('.yr').textContent, !!document.querySelector('.yrl')]; closeGroup(); return o });
+    // 713: birinchi kirish — butun ekranda o'zi ochiladi, oxirgi kartada tugma; aniq havola bilan kirilsa ochilmaydi; 3-yanvardan — faqat kartalar
+    const nCalls = calls.length;
+    const one = async (url, extra) => { const q = await ctx.newPage(); q.on('pageerror', e => errs.push(e.message)); await q.clock.setFixedTime(new Date('2026-12-22T10:00:00Z'));
+      await q.route('**/api/app/me', r => r.fulfill({body: JSON.stringify({ws: [], pro: {on: true}, lang: 'uz', bot: 'x', yr: true}), contentType: 'application/json'}));
+      if (extra) await q.route('**/api/app/recap', r => r.fulfill({body: JSON.stringify({...fx, ...extra}), contentType: 'application/json'}));
+      await q.goto(url); await q.waitForTimeout(1500); return q };
+    let q = await one('http://x.test/app'); await q.waitForFunction(() => YR && YR.pl, null, {timeout: 30000});
+    const o1 = await q.evaluate(() => { const v = document.getElementById('yrv').getBoundingClientRect(), b = document.getElementById('yrbg'), r = [Math.round(v.top) == 0 && Math.round(v.height) == innerHeight && Math.round(v.width) == innerWidth, b.hidden]; admMaybe(); r.push(!document.getElementById('adm')); for (let i = 0; i < 6; i++) yrGo(1); r.push(!b.hidden); return r });
+    if (process.env.SHOT) await q.screenshot({path: process.env.SHOT + '8.png'}); o1.push(await q.evaluate(() => { yrGo(1); const v = document.getElementById('yrv').getBoundingClientRect(); return v.height < innerHeight && !!document.querySelector('#yrs .btn.p') })); await q.close();
+    q = await one('http://x.test/app?tab=top'); o1.push(await q.evaluate(() => !(S.page && S.page.id == 'yr'))); await q.close();
+    q = await one('http://x.test/app', {cards: true}); await q.waitForFunction(() => YR && YR.pl, null, {timeout: 30000}); o1.push(await q.evaluate(() => YR.pl.calm && document.getElementById('yrsn').hidden && !/video/i.test(document.getElementById('yrs').textContent))); await q.close(); calls.length = nCalls;
     await b3.close();
+    check(`713: birinchi kirishda butun ekranda, keyin karta (${o1.join(',')})`, o1.length == 7 && o1.every(Boolean));
     check(`708: 3D rolik — ${lay[0]} bo'lim, har birida 3D narsa (${lime.join(',')})`, lay[0] == 7 && lay[3] == 7 && lay[1] && lime.every(n => n > 25) && /Binance/.test(lay[2]) && !/undefined|NaN|null/.test(lay[2]));
     check(`712: kanal sarxisobi (${gr[0]}, ${gr[2]}, ${calls[calls.length - 1]})`, gr[0] == 2 && /Kanal sarxisobi/.test(gr[1]) && gr[2] == 'Qanday kanal' && calls[calls.length - 1] == 'get#7' && /Delta/.test(gr[3]) && !gr[4]);
     check(`711: tovush tugmasi va rolik tovushi (${au.join(',')})`, au.every(Boolean));
-    check(`710: karta turadi, bosilganda o'tadi (${hd.join(',')})`, hd.slice(0, 5).every(Boolean) && hd[5] == 8);
+    check(`710: karta turadi, bosilganda o'tadi (${hd.join(',')})`, hd.slice(0, 5).every(Boolean) && hd[5] == 7);
     check(`709: rasm ${v4[0]}, video sifat tartibi ${v4[1]}`, v4[0] == '2160x3840' && v4[1] == '2160x3840@60,1080x1920@60,720x1280@30' && v4[2] === null && v4[3]);
     check(`708: Stories — ${r[0]}; so'rovlar ${calls.join(',')}; yopilganda to'xtaydi`, before == 'get' && n1 == 0 && r[0].join() == 'video/mp4:true' && r[1][0] == fx.url && !r[2] && calls.join() == 'get,share,share$,get#7' && closed && !errs.length);
     if (errs.length) console.log('   ', errs.slice(0, 3).join(' | '));

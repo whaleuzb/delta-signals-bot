@@ -1304,6 +1304,39 @@ async def yearly_recap():
     check("708: Stories rasmi 1080x1920, barcha tur va tillar", ok)
     h = recap.page({**p, "name": 'x"><script>'}, "yr0", 1, "https://t.test", "b")
     check("708: ochiq sahifa: havola, og:image, HTML ekranlangan", "startapp=recap" in h and "https://t.test/y/yr0.jpg?v=1" in h and "/r3/recap3d.js?v=" in h and h.count("<script") == 2)
+    # 713: 3-yanvar 00:00 Toshkentdan faqat kartalar; videolar diskdan o'chadi, rasm qoladi; katta ko'rsatish odamga bir marta
+    U = lambda m, d, h, y=2027: datetime(y, m, d, h, tzinfo=timezone.utc)
+    gate = [recap.cards_only(x) for x in (U(12, 31, 23, 2026), U(1, 2, 18), U(1, 2, 19), U(1, 20, 5))]
+    import tempfile
+    od_, webapp._RF_DIR = webapp._RF_DIR, tempfile.mkdtemp()
+    try:
+        for n in ("a.mp4", "b.jpg", "yarim"):
+            open(os.path.join(webapp._RF_DIR, n), "w").close()
+        nw = datetime.fromtimestamp(time.time(), timezone.utc)
+        k0 = webapp.recap_sweep(nw)
+        oc, recap.cards_only = recap.cards_only, lambda x: True
+        try:
+            webapp.recap_sweep(nw)
+        finally:
+            recap.cards_only = oc
+        kept = os.listdir(webapp._RF_DIR)
+    finally:
+        webapp._RF_DIR = od_
+    pg = recap.page(p, "yr0", 1, "", "b", True)
+    check(f"713: 3-yanvardan faqat kartalar ({gate}), qolgan fayl {kept}", gate == [False, False, True, True] and k0 == 0 and kept == ["b.jpg"] and "calm:true||" in pg and "calm:false||" in recap.page(p, "yr0", 1, "", "b"))
+    st_, ogs = {}, db.get_setting
+    async def gs(k): return st_.get(k)
+    db.get_setting, os_, oc = gs, recap.season, recap.cards_only
+    try:
+        recap.season, recap.cards_only = (lambda n: 2026), (lambda n: False)
+        a1 = await webapp._recap_show(5)
+        st_["yrseen:2026:5"] = "1"
+        a2 = await webapp._recap_show(5), await webapp._recap_show(6)
+        recap.cards_only = lambda n: True
+        a3 = await webapp._recap_show(6)
+    finally:
+        db.get_setting, recap.season, recap.cards_only = ogs, os_, oc
+    check("713: katta ko'rsatish — bir marta, 3-yanvardan keyin yo'q", (a1, a2, a3) == (True, (False, True), False))
     # Vaqtinchalik fayl: imzosiz rad, faqat MP4/JPEG, hajm chegarasi (yarim fayl qolmaydi), https havoladan yuklab olinadi
     from aiohttp import web as aw
     from aiohttp.test_utils import TestClient, TestServer

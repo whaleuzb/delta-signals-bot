@@ -531,6 +531,7 @@ def build_app() -> web.Application:
     import monitor
     app.on_startup.append(monitor.loop)            # 639: xatolar admin'ga        # 636: ishga tushgach birjalar bo'yicha o'z-o'zini tekshirish (log)
     app.on_startup.append(webapp.cg_map_warm)
+    app.on_startup.append(webapp.recap_sweep_loop)   # 713: sarxisob vaqtinchalik fayllari
     app.on_startup.append(webapp.auth_warm)        # 683: Telegram -> Telegram'siz hisob xaritasi
     if os.getenv("STAGING") == "1":
         # 636: staging — Telegramga xabar yuboradigan, to'lov/birja hisoblarini o'zgartiradigan fon ishlari o'chiq

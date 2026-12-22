@@ -861,6 +861,7 @@ async def api_me(request):
                               # 346: Dip Funded birjalar qatorida — foydalanuvchi "uzgan"mi
                               "df_off": bool(await db.get_setting(f"dfoff:{uid}")),
                               "ntf_off": bool(await db.get_setting(f"ntf_off:{uid}")),
+                              "yr": await _recap_show(uid),
                               "pro": await pro_status(uid), "ind_max": FREE_IND_MAX, "dom_days": FREE_DOM_DAYS},
                              headers=NO_CACHE)
 
@@ -5826,6 +5827,45 @@ async def _recap_stats(uid: int, y: int) -> dict:
     return st
 
 
+async def _recap_show(uid: int) -> bool:
+    """713: ilovaga kirganda sarxisob butun ekranda ochilsinmi — odamga yilda bir marta, 3-yanvargacha."""
+    import recap
+    from datetime import datetime, timezone
+    now = datetime.now(timezone.utc)
+    y = recap.season(now)
+    return bool(y and not recap.cards_only(now) and not await db.get_setting(f"yrseen:{y}:{uid}"))
+
+
+def recap_sweep(now=None) -> int:
+    """Vaqtinchalik fayllar: 1 soatdan eskisi; 713: 3-yanvardan barcha videolar."""
+    import recap
+    from datetime import datetime, timezone
+    now = now or datetime.now(timezone.utc)
+    n = 0
+    if os.path.isdir(_RF_DIR):
+        for f in os.scandir(_RF_DIR):
+            try:
+                if now.timestamp() - f.stat().st_mtime > 3600 or recap.cards_only(now) and not f.name.endswith(".jpg"):
+                    os.remove(f.path)
+                    n += 1
+            except FileNotFoundError:
+                pass
+    return n
+
+
+async def recap_sweep_loop(_app=None):
+    async def go():
+        while True:
+            try:
+                n = await asyncio.to_thread(recap_sweep)
+                if n:
+                    log.info("Sarxisob: %s ta vaqtinchalik fayl o'chirildi", n)
+            except Exception:
+                log.warning("Sarxisob fayllari tozalanmadi", exc_info=True)
+            await asyncio.sleep(600)
+    _CEX_BG.add(asyncio.get_running_loop().create_task(go()))
+
+
 def _recap_base(request) -> str:
     return _SITE if os.getenv("STAGING") != "1" else f"https://{request.host}"
 
@@ -5862,7 +5902,9 @@ async def api_recap(request):
     key = "yr" + hmac.new(config.BOT_TOKEN.encode(), (f"recap:{y}:ws{ws['id']}" if ws else f"recap:{y}:{uid}").encode(), hashlib.sha256).hexdigest()[:18]
     url = f"{_recap_base(request)}/y/{key}"
     if op == "get":
-        return web.json_response(recap.payload(st, lang, url, now.year == y), headers=NO_CACHE)
+        if not ws:                                           # 713: bir martalik katta ko'rsatish tugadi
+            await db.set_setting(f"yrseen:{y}:{uid}", "1")
+        return web.json_response(recap.payload(st, lang, url, now.year == y, recap.cards_only(now)), headers=NO_CACHE)
     if op != "share":
         raise web.HTTPBadRequest()
     p = recap.public(st, st["name"], lang, bool(body.get("money")))
@@ -5880,6 +5922,8 @@ async def api_recapfile(request):
     """Telegram ichida fayl faqat https havoladan saqlanadi: telefonda tayyorlangan video/rasm 1 soatga vaqtinchalik diskka yoziladi.
     shortcut: bitta nusxa (replica) uchun, web ko'paytirilsa umumiy xotiraga o'tkazish."""
     import secrets
+    import recap
+    from datetime import datetime, timezone
     from urllib.parse import unquote
     uid = _verify(unquote(request.headers.get("X-Init", "")))
     if uid is None:
@@ -5907,6 +5951,8 @@ async def api_recapfile(request):
                     ext = "mp4" if head[4:8] == b"ftyp" else "jpg" if head[:3] == b"\xff\xd8\xff" else None
                     if not ext:
                         raise web.HTTPBadRequest()
+                    if ext == "mp4" and recap.cards_only(datetime.now(timezone.utc)):
+                        raise web.HTTPGone()
                     part = head
                 n += len(part)
                 if n > _RF_MAX:
@@ -5964,9 +6010,10 @@ async def _recap_row(request):
 
 async def recap_page(request):
     import recap
+    from datetime import datetime, timezone
     r = await _recap_row(request)
     return web.Response(text=recap.page(json.loads(r["data"]), r["key"], int(r["at"].timestamp()), _recap_base(request),
-                                        request.app.get("bot_username") or ""), content_type="text/html",
+                                        request.app.get("bot_username") or "", recap.cards_only(datetime.now(timezone.utc))), content_type="text/html",
                         headers={"Cache-Control": "public, max-age=60"})
 
 
