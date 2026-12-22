@@ -19,6 +19,7 @@ import re
 import time
 import logging
 import os
+import tempfile
 
 from aiohttp import web
 
@@ -5687,10 +5688,11 @@ def _cx_summary(ev: list) -> dict:
             "syms": sorted([[k, round(v[0], 2), v[1]] for k, v in syms.items()], key=lambda x: -abs(x[1]))[:15]}
 
 
-def _cx_stats(rows, since_ms: int) -> dict:
-    """Saqlangan tarixdan: futures yopilishlari (REALIZED_PNL, 60 s ichidagi fill'lar bitta),
+def _cx_events(rows, since_ms: int) -> tuple:
+    """(futures yopilishlari, spot sotishlari, komissiya jami, funding jami, [(t, komissiya/funding)]).
+    Saqlangan tarixdan: futures yopilishlari (REALIZED_PNL, 60 s ichidagi fill'lar bitta),
     komissiya/funding; spot — o'rtacha tannarx bo'yicha realizatsiya qilingan PnL."""
-    fut, by_trade, fees, funding = [], {}, 0.0, 0.0
+    fut, by_trade, fees, funding, costs = [], {}, 0.0, 0.0, []
     spot_orders = {}
     for r in rows:
         tm = int(r["t"].timestamp() * 1000)
@@ -5707,6 +5709,7 @@ def _cx_stats(rows, since_ms: int) -> dict:
                     by_trade[(sym, r["ref"])] = e
             elif typ == "FUNDING_FEE" and tm >= since_ms:
                 funding += amt
+                costs.append((tm, amt))
         elif r["kind"] == "spot":
             key = (r["sym"], r["ref"] or str(tm))
             o = spot_orders.get(key)
@@ -5723,6 +5726,7 @@ def _cx_stats(rows, since_ms: int) -> dict:
                 e["fee"] += float(r["amt"] or 0)
             if tm >= since_ms:
                 fees += float(r["amt"] or 0)
+                costs.append((tm, float(r["amt"] or 0)))
     spot_ev, held = [], {}
     for o in sorted(spot_orders.values(), key=lambda o: o["t"]):
         h = held.setdefault(o["sym"], [0.0, 0.0])
@@ -5738,6 +5742,11 @@ def _cx_stats(rows, since_ms: int) -> dict:
             spot_ev.append({"sym": o["sym"], "t": o["t"], "pnl": pnl, "mkt": "spot"})
     fut_p = [e for e in fut if e["t"] >= since_ms]
     spot_p = [e for e in spot_ev if e["t"] >= since_ms]
+    return fut_p, spot_p, fees, funding, costs
+
+
+def _cx_stats(rows, since_ms: int) -> dict:
+    fut_p, spot_p, fees, funding, _ = _cx_events(rows, since_ms)
     f = _cx_summary(fut_p)
     f.update({"fees": round(fees, 2), "funding": round(funding, 2), "net": round(f["pnl"] + fees + funding, 2)})
     sp = _cx_summary(spot_p)
@@ -5745,6 +5754,188 @@ def _cx_stats(rows, since_ms: int) -> dict:
     al["net"] = round(al["pnl"] + fees + funding, 2)
     return {"all": al, "fut": f, "spot": sp,
             "first": int(rows[0]["t"].timestamp() * 1000) if rows else None}
+
+
+# ─────────────── 708: yillik sarxisob ───────────────
+_RECAP_C: dict = {}          # uid -> (vaqt, stat)
+_RECAP_IMG: dict = {}        # (key, at) -> JPEG
+
+
+async def _recap_stats(uid: int, y: int) -> dict:
+    """Bitta manba — eng ko'p savdo bo'lgan joy (birjalar birga / Dip Funded / bitta jurnal); hammasi bo'sh bo'lsa simulyator.
+    Aralashtirilmaydi: birlik har xil ($ va %) va bir savdo ham birjada, ham jurnalda bo'lishi mumkin."""
+    import recap
+    from datetime import datetime, timezone
+    a, b = recap.bounds(y)
+    since, until, now = int(a.timestamp() * 1000), int(b.timestamp() * 1000), datetime.now(timezone.utc)
+    cand = []                                              # (manba, nom, birlik, savdolar, xarajatlar)
+    ev, costs, exs = [], [], []
+    for r in await db.cex_list(uid):
+        rows = [x for x in await db.cex_tr_rows(uid, r["exchange"]) if x["t"] < b]
+        f, s, _, _, c = _cx_events(rows, since)
+        if f or s:
+            ev += f + s
+            costs += c
+            exs.append(r["exchange"])
+    cand.append(("cex", exs, "$", ev, costs))
+    if _df_direct() and not await db.get_setting(f"dfoff:{uid}"):
+        import dipfunded
+        try:                                               # yiqilgan hisoblar ham: faqat faollari olinsa natija bo'yab ko'rsatiladi
+            ev = []
+            for x in ((await dipfunded.accounts(uid)).get("accounts") or [])[:12]:
+                ok, res = await dfapp.stats(uid, x["id"])
+                for q in (json.loads(res).get("trades") or []) if ok else []:
+                    t = datetime.strptime(str(q["t"]), "%Y-%m-%d %H:%M:%S").replace(tzinfo=timezone.utc)
+                    ev.append({"sym": str(q.get("sym") or ""), "t": int(t.timestamp() * 1000), "pnl": float(q.get("pnl") or 0)})
+            cand.append(("df", ["dipfunded"], "$", [e for e in ev if since <= e["t"] < until], []))
+        except dipfunded.NotLinked:
+            pass
+        except Exception as e:
+            log.warning("Sarxisob: Dip Funded olinmadi: %s", e)
+    ws: dict = {}
+    for r in await db.recap_signals(uid, a, b):
+        ws.setdefault((r["workspace_id"], r["name"]), []).append(
+            {"sym": r["symbol"], "t": int(r["closed_at"].timestamp() * 1000), "pnl": float(r["pnl"])})
+    cand += [("journal", [k[1]], "%", v, []) for k, v in ws.items()]
+    best = max(cand, key=lambda c: len(c[3]))
+    if not best[3]:
+        best = ("paper", [], "$", [{"sym": r["sym"], "t": int(r["at"].timestamp() * 1000), "pnl": float(r["pnl"])}
+                                   for r in await db.recap_paper(uid, a, b)], [])
+    st = recap.build(best[3], best[4], y, now)
+    u = await db.get_user(uid)
+    st.update({"src": best[0], "srcs": best[1], "unit": best[2], "costs": bool(best[4]), "name": (u["first_name"] if u else "") or "",
+               "joined": max(1, (min(now, b) - max(a, u["first_seen"])).days) if u and u["first_seen"] < b else None})
+    return st
+
+
+def _recap_base(request) -> str:
+    return _SITE if os.getenv("STAGING") != "1" else f"https://{request.host}"
+
+
+async def api_recap(request):
+    """op: get — rolik ma'lumoti va matnlar; share — ochiq havola yaratiladi/yangilanadi (shungacha hech narsa ochiq emas)."""
+    import hashlib
+    import hmac
+    import recap
+    from datetime import datetime, timezone
+    body, uid = await _body(request)
+    lang = body.get("lang") if body.get("lang") in recap.LI else "uz"
+    now = datetime.now(timezone.utc)
+    y = recap.season(now)
+    if y is None:
+        return web.json_response({"ok": False, "msg": recap.tx("off", lang)}, headers=NO_CACHE)
+    hit = _RECAP_C.get(uid)
+    if not hit or time.monotonic() - hit[0] > 600 or hit[1]["y"] != y:
+        if not _act_allowed(uid):
+            raise web.HTTPTooManyRequests()
+        if len(_RECAP_C) > 1000:
+            _RECAP_C.clear()
+        hit = _RECAP_C[uid] = (time.monotonic(), await _recap_stats(uid, y))
+    st, op = hit[1], body.get("op") or "get"
+    key = "yr" + hmac.new(config.BOT_TOKEN.encode(), f"recap:{y}:{uid}".encode(), hashlib.sha256).hexdigest()[:18]
+    url = f"{_recap_base(request)}/y/{key}"
+    if op == "get":
+        return web.json_response(recap.payload(st, lang, url, now.year == y), headers=NO_CACHE)
+    if op != "share":
+        raise web.HTTPBadRequest()
+    p = recap.public(st, st["name"], lang, bool(body.get("money")))
+    await db.chart_share_put(key, uid, "yr", None, None, json.dumps(p, ensure_ascii=False))
+    return web.json_response({"ok": True, "url": url, "img": f"{url}.jpg?v={int(time.time())}"}, headers=NO_CACHE)
+
+
+_RF_DIR = os.path.join(tempfile.gettempdir(), "tc_recap")
+_RF_MAX = 12 * 1024 * 1024
+_RF_RL: dict = {}
+
+
+async def api_recapfile(request):
+    """Telegram ichida fayl faqat https havoladan saqlanadi: telefonda tayyorlangan video/rasm 1 soatga vaqtinchalik diskka yoziladi.
+    shortcut: bitta nusxa (replica) uchun, web ko'paytirilsa umumiy xotiraga o'tkazish."""
+    import secrets
+    from urllib.parse import unquote
+    uid = _verify(unquote(request.headers.get("X-Init", "")))
+    if uid is None:
+        raise web.HTTPForbidden()
+    now = time.time()
+    hits = [x for x in _RF_RL.get(uid, []) if now - x < 3600]
+    if len(hits) >= 12:
+        raise web.HTTPTooManyRequests()
+    _RF_RL[uid] = hits + [now]
+    buf = bytearray()
+    async for part in request.content.iter_chunked(65536):       # ilovaning umumiy 4 MB chegarasi o'rniga alohida
+        buf += part
+        if len(buf) > _RF_MAX:
+            raise web.HTTPRequestEntityTooLarge(max_size=_RF_MAX, actual_size=len(buf))
+    ext = "mp4" if bytes(buf[4:8]) == b"ftyp" else "jpg" if bytes(buf[:3]) == b"\xff\xd8\xff" else None
+    if not ext:
+        raise web.HTTPBadRequest()
+    os.makedirs(_RF_DIR, exist_ok=True)
+    old = sorted((os.path.join(_RF_DIR, f) for f in os.listdir(_RF_DIR)), key=os.path.getmtime)
+    for i, f in enumerate(old):                                  # 1 soatdan eski yoki 60 tadan ortig'i
+        if now - os.path.getmtime(f) > 3600 or i < len(old) - 60:
+            os.remove(f)
+    name = f"{secrets.token_urlsafe(16)}.{ext}"
+    with open(os.path.join(_RF_DIR, name), "wb") as fh:
+        fh.write(buf)
+    return web.json_response({"ok": True, "url": f"{_recap_base(request)}/rf/{name}"}, headers=NO_CACHE)
+
+
+async def recap_file(request):
+    name = request.match_info["name"]
+    f = os.path.join(_RF_DIR, name)
+    if not os.path.isfile(f):
+        raise web.HTTPNotFound()
+    return web.FileResponse(f, headers={"Cache-Control": "private, no-store", "Content-Type": "video/mp4" if name.endswith("mp4") else "image/jpeg",
+                                        "Content-Disposition": f'attachment; filename="trade-controller-recap{name[-4:]}"'})
+
+
+_R3_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static", "recap3d")
+_R3_T = {".js": "text/javascript", ".json": "application/json", ".woff2": "font/woff2"}
+_R3_C: dict = {}
+
+
+async def recap_static(request):
+    """3D rolik fayllari (three.js ~690 KB) — siqilgan nusxasi xotirada."""
+    import gzip
+    name = request.match_info["name"]
+    f, t = os.path.join(_R3_DIR, name), _R3_T.get(os.path.splitext(name)[1])
+    if not t or not os.path.isfile(f):
+        raise web.HTTPNotFound()
+    if name not in _R3_C:
+        with open(f, "rb") as fh:
+            raw = fh.read()
+        _R3_C[name] = (raw, raw if t == "font/woff2" else gzip.compress(raw, 6))
+    raw, gz = _R3_C[name]
+    hdr = {"Cache-Control": "public, max-age=86400", "Vary": "Accept-Encoding"}
+    if gz is not raw and "gzip" in request.headers.get("Accept-Encoding", ""):
+        return web.Response(body=gz, content_type=t, headers={**hdr, "Content-Encoding": "gzip"})
+    return web.Response(body=raw, content_type=t, headers=hdr)
+
+
+async def _recap_row(request):
+    r = await db.chart_share_get(request.match_info["key"])
+    if not r or r["kind"] != "yr":
+        raise web.HTTPNotFound()
+    return r
+
+
+async def recap_page(request):
+    import recap
+    r = await _recap_row(request)
+    return web.Response(text=recap.page(json.loads(r["data"]), r["key"], int(r["at"].timestamp()), _recap_base(request),
+                                        request.app.get("bot_username") or ""), content_type="text/html",
+                        headers={"Cache-Control": "public, max-age=60"})
+
+
+async def recap_jpg(request):
+    import recap
+    r = await _recap_row(request)
+    k = (r["key"], r["at"])
+    if k not in _RECAP_IMG:
+        if len(_RECAP_IMG) > 100:
+            _RECAP_IMG.clear()
+        _RECAP_IMG[k] = await asyncio.to_thread(recap.story, json.loads(r["data"]))
+    return web.Response(body=_RECAP_IMG[k], content_type="image/jpeg", headers={"Cache-Control": "public, max-age=300"})
 
 
 async def api_ntf(request):
@@ -6032,6 +6223,12 @@ async def api_ver(request):
 def routes() -> list:
     return [
         web.get("/app", app_page),
+        web.post("/api/app/recap", api_recap),
+        web.post("/api/app/recapfile", api_recapfile),
+        web.get(r"/rf/{name:[A-Za-z0-9_-]{16,40}\.(?:mp4|jpg)}", recap_file),
+        web.get(r"/r3/{name:[A-Za-z0-9_.-]+}", recap_static),
+        web.get(r"/y/{key:yr[0-9a-f]{18}}", recap_page),
+        web.get(r"/y/{key:yr[0-9a-f]{18}}.jpg", recap_jpg),
         web.get("/api/app/ver", api_ver),
         web.get("/invite.jpg", invite_jpg),
         web.get("/desktop", desktop_page),

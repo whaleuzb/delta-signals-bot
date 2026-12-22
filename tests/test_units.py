@@ -1260,6 +1260,99 @@ async def close_no_sl():
           a and a["status"] == "TP" and b is not None and len(saved) == 2 and all(f["sl"] is None for f in saved))
 
 
+async def yearly_recap():
+    """708: yillik sarxisob — mavsum, hisob, tur, maxfiylik ($ faqat ruxsat bilan), manba tanlash, rasm va sahifa."""
+    import json
+    from datetime import datetime, timezone
+    import recap
+    import webapp
+    D = lambda m, d, y=2026: datetime(y, m, d, 12, tzinfo=timezone.utc)
+    ms = lambda x: int(x.timestamp() * 1000)
+    now = D(12, 22)
+    check("708: mavsum 15-dekabr – 31-yanvar", [recap.season(x) for x in (D(12, 14), D(12, 15), D(1, 31, 2027), D(2, 1, 2027))] == [None, 2026, 2026, None])
+    E = lambda m, d, p, s="BTCUSDT", y=2026: {"sym": s, "t": ms(D(m, d, y)), "pnl": p}
+    s = recap.build([E(12, 31, 999, y=2025), E(1, 5, 10), E(1, 6, -4), E(3, 1, 6, "ETHUSDT"), E(1, 1, 999, y=2027)], [(ms(D(3, 2)), -1.0)], 2026, now)
+    check(f"708: faqat shu yil, komissiya ayriladi, shamlar uzluksiz ({s['n']}, {s['net']})",
+          s["n"] == 3 and s["net"] == 11 and s["months"][0] == [0, 10, 0, 6] and s["months"][1] is None and s["months"][2] == [6, 12, 6, 11]
+          and s["bm"] == 0 and s["sym"] == "BTCUSDT" and s["streak"] == 1 and s["type"] == "rookie")
+    P = lambda **k: recap.trader_type({"n": 40, "net": 5, "wr": 60, "rr": 1.2, "per_week": 1, "months": [[0, 0, 0, 1], [1, 1, 0, 0]], **k})
+    dn = [[0, 0, -9, -9], [-9, -9, -12, -12], [-12, -8, -12, -8], [-8, -5, -8, -5]]
+    got = [P(n=0), P(n=4), P(), P(per_week=9), P(wr=40, rr=2.5), P(wr=52), P(months=[[0, 1, 0, 1]] * 4), P(net=-5, months=dn), P(net=-5, per_week=30),
+           P(net=-5, rr=.5), P(net=-5, wr=30)]
+    check(f"708: treyder turlari ({','.join(got)})", got == ["observer", "rookie", "sniper", "machine", "hunter", "strategist", "marathon", "comeback",
+                                                          "adrenaline", "believer", "resilient"] and set(got) == set(recap.TYPES))
+    s.update(unit="$", src="cex", joined=10)
+    p, q = recap.public(s, "Ali <b>\U0001F680", "uz", False), recap.public(s, "Ali", "uz", True)
+    check("708: ochiq nusxada $ faqat ruxsat bilan, shamlar nisbiy, ism tozalangan", p["net"] is None and q["net"] == 11 and p["name"] == "Ali b"
+          and all(0 <= v <= 1 for c in p["c"] if c for v in c) and p["best"][1] is None and q["best"][1] == 10
+          and "$" not in json.dumps(recap.view(p)["x"]) and "$" in json.dumps(recap.view(q)["x"]))
+    v = {lang: recap.view({**p, "lang": lang})["x"]["ch"] for lang in recap.LI}
+    check(f"708: 7 ta nomli bo'lim, har birida statistika ({', '.join(c[1] for c in v['uz'])})",
+          all([c[0] for c in x] == list(recap.CH) and all(c[2] for c in x[:-1]) for x in v.values()))
+    z = recap.build([], [], 2026, now)
+    z.update(unit="$", src="paper", joined=10)
+    check("708: savdosi yo'q odam — bo'sh bo'limlar o'rniga qisqa rolik", [c[0] for c in recap.view(recap.public(z, "", "uz", False))["x"]["ch"]] == ["in", "typ"])
+    G = json.load(open(os.path.join(os.path.dirname(recap.__file__), "static/recap3d/glyphs.json"), encoding="utf-8"))
+    miss = {ch for a in ([x for ty in recap.TYPES.values() for x in ty[0]], *recap.MON, *recap.WD) for w in a for ch in w} - set(G)
+    check(f"708: 3D harflar to'liq (yetishmaydi: {miss or '-'})", not miss)
+    from PIL import Image
+    import io
+    ok = True
+    for i, ty in enumerate(recap.TYPES):
+        im = Image.open(io.BytesIO(recap.story({**p, "lang": list(recap.LI)[i % 3], "type": ty, "n": 0 if ty == "observer" else 9})))
+        ok = ok and im.size == (1080, 1920)
+    check("708: Stories rasmi 1080x1920, barcha tur va tillar", ok)
+    h = recap.page({**p, "name": 'x"><script>'}, "yr0", 1, "https://t.test", "b")
+    check("708: ochiq sahifa: havola, og:image, HTML ekranlangan", "startapp=recap" in h and "https://t.test/y/yr0.jpg?v=1" in h and "/r3/recap3d.js?v=" in h and h.count("<script") == 2)
+    # Vaqtinchalik fayl: imzosiz rad, faqat MP4/JPEG, 12 MB chegarasi, https havoladan yuklab olinadi
+    from aiohttp import web as aw
+    from aiohttp.test_utils import TestClient, TestServer
+    ov = webapp.VERIFY
+    webapp.VERIFY = lambda x: 5 if x == "ok ў" else None
+    app = aw.Application()
+    app.add_routes([x for x in webapp.routes() if "/rf/" in x.path or "recapfile" in x.path or "/r3/" in x.path])
+    try:
+        async with TestClient(TestServer(app)) as c:
+            H = {"X-Init": "ok%20%D1%9E"}
+            mp4 = b"\0\0\0\x20ftypisom" + b"x" * 5_000_000
+            async def go(m, u, **k):
+                async with c.request(m, u, **k) as x:
+                    return x.status, x.headers, await x.read()
+            st = [(await go("POST", "/api/app/recapfile", data=b, headers=h2))[0] for b, h2 in ((mp4, {}), (b"<html>", H), (mp4 + b"x" * 8_000_000, H))]
+            j = json.loads((await go("POST", "/api/app/recapfile", data=mp4, headers=H))[2])
+            gs, gh, body = await go("GET", "/rf/" + j["url"].split("/rf/")[1])
+            s3 = [(await go("GET", "/r3/" + n))[0] for n in ("recap3d.js", "three-0.170.0.min.js", "glyphs.json", "unbounded.woff2", "LICENSE-three", "..%2F..%2Fconfig.py")]
+    finally:
+        webapp.VERIFY = ov
+    check(f"708: video fayli {st}, {gs} {gh['Content-Type']}, statik {s3}", st == [403, 400, 413] and gs == 200 and body == mp4
+          and gh["Content-Type"] == "video/mp4" and "attachment" in gh["Content-Disposition"] and s3 == [200, 200, 200, 200, 404, 404])
+    # Manba: eng ko'p savdoli bitta joy; real savdo bo'lsa simulyator olinmaydi
+    async def ret(v): return v
+    names = ("cex_list", "cex_tr_rows", "recap_signals", "recap_paper", "get_user", "get_setting")
+    old, od = {n: getattr(db, n) for n in names}, webapp._df_direct
+    inc = lambda d, a, ref: {"kind": "inc", "typ": "REALIZED_PNL", "sym": "BTCUSDT", "t": d, "amt": a, "qty": None, "quote": None, "ref": ref}
+    J = [{"workspace_id": 1, "name": "J", "symbol": "SOLUSDT", "closed_at": D(5, i + 1), "pnl": 2.0} for i in range(3)]
+    try:
+        webapp._df_direct = lambda: False
+        db.cex_list = lambda uid: ret([{"exchange": "binance"}])
+        db.cex_tr_rows = lambda uid, ex: ret([inc(D(2, 1), 5.0, "1"), inc(D(2, 2), 5.0, "2"), {**inc(D(2, 2), -1.0, "2"), "typ": "COMMISSION"}, inc(D(1, 1, 2027), 5.0, "3")])
+        db.recap_signals = lambda *a: ret(J)
+        db.recap_paper = lambda *a: ret([{"sym": "X", "at": D(6, 1), "pnl": 1.0}])
+        db.get_user = lambda uid: ret({"first_name": "Ali", "first_seen": D(1, 1)})
+        db.get_setting = lambda k: ret(None)
+        a = await webapp._recap_stats(1, 2026)
+        db.recap_signals = lambda *x: ret(J[:1])
+        b = await webapp._recap_stats(1, 2026)
+        db.recap_signals, db.cex_list = (lambda *x: ret([])), (lambda uid: ret([]))
+        c = await webapp._recap_stats(1, 2026)
+    finally:
+        webapp._df_direct = od
+        for n, f in old.items():
+            setattr(db, n, f)
+    check(f"708: manba — {a['src']}/{b['src']}/{c['src']}, birja natijasi {b['net']}", (a["src"], a["unit"], a["n"]) == ("journal", "%", 3)
+          and (b["src"], b["n"], b["net"], b["srcs"]) == ("cex", 2, 9, ["binance"]) and c["src"] == "paper")
+
+
 async def main():
     await candles_live_src()
     await stocks()
@@ -1302,6 +1395,7 @@ async def main():
     await bpay_merchant()
     await bpay_via_relay()
     await close_no_sl()
+    await yearly_recap()
 
 
 asyncio.run(main())

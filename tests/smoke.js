@@ -419,6 +419,34 @@ const TG = () => { window.Telegram = {WebApp: {initData: 'user=%7B%22id%22%3A5%7
     check(`704: Binance Pay usuli ${r.ms.join(',')}, so'rov ${r.calls.join(',')}, ochildi ${r.opened.length}`,
       r.tb && r.ic.join('') == '111' && r.ms[0] == 'bpay*' && r.calls.indexOf('bpay_new') >= 0 && r.opened[0] == 'https://pay.test/x' && /14\.99 USDT/.test(r.txt) && !errs.length);
   }
+  // 708: yillik sarxisob — 3D rolik 7 bo'lim, Stories fayli ikkinchi bosishda ulashiladi, havola faqat bosilganda e'lon qilinadi, yopilganda rolik to'xtaydi
+  {
+    const b3 = await chromium.launch({args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']});
+    const ctx = await b3.newContext({...devices['iPhone 13'], reducedMotion: 'reduce'}); const p = await ctx.newPage(); const R = [], errs = [], calls = [];
+    p.on('pageerror', e => errs.push(e.message)); await ctx.addInitScript(TG); await p.clock.setFixedTime(new Date('2026-12-22T10:00:00Z')); await route(ctx, R);
+    const fx = JSON.parse(require('child_process').execFileSync('python3', [path.join(__dirname, 'recap_fixture.py')]));
+    await ctx.route('**/r3/**', r => { const f = path.join(ROOT, 'static/recap3d', new URL(r.request().url()).pathname.slice(4));
+      r.fulfill({body: fs.readFileSync(f), contentType: f.endsWith('.js') ? 'text/javascript' : f.endsWith('.json') ? 'application/json' : 'font/woff2'}) });
+    await ctx.route('**/api/app/recap', r => { const d = JSON.parse(r.request().postData() || '{}'); calls.push((d.op || 'get') + (d.money ? '$' : ''));
+      r.fulfill({body: JSON.stringify(d.op == 'share' ? {ok: true, url: fx.url} : fx), contentType: 'application/json'}) });
+    await p.goto('http://x.test/app'); await p.waitForTimeout(800);
+    await p.evaluate(() => { window.__sh = []; window.__cp = []; navigator.canShare = () => true; navigator.share = o => { __sh.push(o.files[0].type + ':' + (o.files[0].size > 10000)); return Promise.resolve() };
+      Object.defineProperty(navigator, 'clipboard', {configurable: true, value: {writeText: t => { __cp.push(t); return Promise.resolve() }}}); var a = document.getElementById('adm'); if (a) a.remove(); go('profile') });
+    await p.waitForTimeout(500); await p.evaluate(() => document.querySelector('.yrcard').click()); await p.waitForFunction(() => YR && YR.pl, null, {timeout: 30000});
+    const px = () => p.evaluate(() => { const c = document.getElementById('yrc'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 400) if (d[i + 1] > 90 && d[i] < 220 && d[i + 2] < 90) n++; return n });
+    const lime = []; for (const i of [0, 1, 2, 3, 4, 5, 6]) { await p.evaluate(i => YR.pl.seek(YR.pl.acts[i][0] + (i == 1 ? 7.6 : 2.4)), i); lime.push(await px()); if (process.env.SHOT) await p.screenshot({path: process.env.SHOT + i + '.png'}) }
+    const lay = await p.evaluate(() => [document.querySelectorAll('.yrb i').length, document.documentElement.scrollWidth <= innerWidth, document.querySelector('.yr').textContent, YR.pl.acts.length]);
+    if (process.env.SHOT) { await p.evaluate(() => { document.getElementById('page').scrollTop = 9999; scrollTo(0, 9999) }); await p.screenshot({path: process.env.SHOT + '7.png'}) }
+    await p.evaluate(() => { YR.pl.video = f => { f(.5); return Promise.resolve(new Blob([new Uint8Array(20000)], {type: 'video/mp4'})) } });   // H.264 kodek test brauzerida yo'q — ulashish yo'li tekshiriladi
+    const before = calls.join(); await p.evaluate(() => yrShare()); await p.waitForFunction(() => YR.file); const n1 = await p.evaluate(() => __sh.length); await p.evaluate(() => yrShare()); await p.waitForTimeout(200);
+    await p.evaluate(() => yrMoney(true)); await p.waitForFunction(() => YR.pl, null, {timeout: 30000}); await p.evaluate(() => yrCopy(1)); await p.waitForTimeout(200);
+    const r = await p.evaluate(() => [__sh, __cp, YR.file]); const pl = await p.evaluateHandle(() => YR.pl); await p.evaluate(() => closeGroup());
+    const closed = await p.evaluate(x => x.dead && !document.getElementById('page').classList.contains('show'), pl);
+    await b3.close();
+    check(`708: 3D rolik — ${lay[0]} bo'lim, har birida 3D narsa (${lime.join(',')})`, lay[0] == 7 && lay[3] == 7 && lay[1] && lime.every(n => n > 25) && /Binance/.test(lay[2]) && !/undefined|NaN|null/.test(lay[2]));
+    check(`708: Stories — ${r[0]}; so'rovlar ${calls.join(',')}; yopilganda to'xtaydi`, before == 'get' && n1 == 0 && r[0].join() == 'video/mp4:true' && r[1][0] == fx.url && !r[2] && calls.join() == 'get,share,share$' && closed && !errs.length);
+    if (errs.length) console.log('   ', errs.slice(0, 3).join(' | '));
+  }
   await b.close();
   console.log('brauzer:', FAIL ? 'XATO ' + FAIL : 'OK');
   process.exit(FAIL ? 1 : 0);

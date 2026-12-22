@@ -3404,6 +3404,20 @@ async def cex_tr_rows(uid: int, ex: str, since=None):
                              uid, ex, since)
 
 
+async def recap_signals(uid: int, since, until) -> list:
+    """708: foydalanuvchi o'z jurnallaridagi shu oraliqda yopilgan savdolar (foiz leveraj bilan)."""
+    async with pool().acquire() as c:
+        return await c.fetch(f"SELECT s.workspace_id, w.name, s.symbol, s.closed_at, s.pnl_pct * COALESCE(s.leverage, 1) AS pnl "
+                             f"FROM signals s JOIN workspaces w ON w.id = s.workspace_id WHERE w.owner_id=$1 AND s.status IN {CLOSED} "
+                             "AND NOT s.excluded AND s.pnl_pct IS NOT NULL AND s.closed_at >= $2 AND s.closed_at < $3 ORDER BY s.closed_at",
+                             uid, since, until)
+
+
+async def recap_paper(uid: int, since, until) -> list:
+    async with pool().acquire() as c:
+        return await c.fetch("SELECT sym, at, pnl FROM paper_hist WHERE user_id=$1 AND at >= $2 AND at < $3 ORDER BY at", uid, since, until)
+
+
 async def cex_tr_spot_syms(uid: int, ex: str) -> list:
     async with pool().acquire() as c:
         return [r["sym"] for r in await c.fetch(
