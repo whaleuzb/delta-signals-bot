@@ -2079,7 +2079,7 @@ function lwData(g){var c=g.c||[],se=LW.se;if(!se)return;var i=termItem();if(g.rp
   lwVdSet(c,rows,true);indApply(true,c,rows);lwView(g);LW.busy=0;if(!LW.sized){LW.sized=1;setTimeout(function(){if(LW.g===g)lwView(g)},60);setTimeout(function(){if(LW.g===g)lwView(g)},400)}}
  else if(rows.length){ctApply(rows,false);lwVdSet(c,rows,false);indApply(false,c,rows)}
  /* belgilar: xarid ▲ (oq, ostida), sotuv ▼ (sariq, ustida) — sham vaqtiga */
- var M=[];if(i&&c.length&&!g.view)termMarks(i).forEach(function(m){var k=-1;for(var j=c.length-1;j>=0;j--)if(c[j][0]<=m.t){k=j;break}if(k<0)return;
+ var M=[],rE=rpEnd(g);if(i&&c.length&&!g.view)termMarks(i).forEach(function(m){if(m.t>=rE)return;var k=-1;for(var j=c.length-1;j>=0;j--)if(c[j][0]<=m.t){k=j;break}if(k<0)return;
   M.push({time:rows[k].time,position:m.buy?'belowBar':'aboveBar',color:m.buy?'#ffffff':'#ffc83d',shape:m.buy?'arrowUp':'arrowDown',size:.8})});
  M.sort(function(a,b){return a.time-b.time});try{se.setMarkers(M)}catch(e){}}
 /* 387: chizish asboblari (TradingView uslubi) — trend, gorizontal, blok, Fibonachchi, anchored volume profile.
@@ -2437,7 +2437,7 @@ function sideSvg(P){var x=indList().filter(function(z){return z.on&&z.t=='sdp'})
  var yp=se.priceToCoordinate(V.lo+V.st*(V.poc+.5));if(yp!=null&&p.poc!==0&&+p.poc!==0)o+='<line x1="'+drN(x1)+'" y1="'+drN(yp)+'" x2="'+drN(x1+pw)+'" y2="'+drN(yp)+'" stroke="#ffd23f" stroke-width="1.2"/>';
  var td=sb-ss,yl0=se.priceToCoordinate(V.lo),yd=Math.min(P.h-8,(yl0==null?P.h:yl0)+15);o+='<text x="'+drN(cx)+'" y="'+drN(yd)+'" fill="'+(td>=0?up:dn)+'" font-size="'+(cmp?9:10.5)+'" font-weight="800" text-anchor="middle">Δ '+(td>=0?'+':'−')+lwK(Math.abs(td))+'</text>';
  return o}
-function obwSvg(P){var x=indList().filter(function(z){return z.on&&z.t=='obw'})[0];if(!x)return'';obwNeed();var D=LW.obwD||[],se=LW.se;if(!D.length||!se)return'';
+function obwSvg(P){var x=indList().filter(function(z){return z.on&&z.t=='obw'})[0];if(!x||LW.g&&LW.g.rp)return'';obwNeed();var D=LW.obwD||[],se=LW.se;if(!D.length||!se)return'';
  /* 522: ClusterBTC kabi DOM ustuni — o'ng chetda har narx qatorida hajm (tanga), chiziq uzunligi ∝ hajm; ask — qizil, bid — yashil;
     katta orderlar to'q rangda; qator past bo'lsa (uzoqlashganda) raqamlar yashiriladi, faqat chiziqlar qoladi */
  var p=x.p||{},mid=LW.rlast||D[0][0],y0=se.coordinateToPrice(0),y1=se.coordinateToPrice(100);if(y0==null||y1==null)return'';var pp=Math.abs(y0-y1)/100;if(!(pp>0))return'';
@@ -2467,7 +2467,8 @@ function ofNa(k,sup,pf){if(!k||k.m!='ix')return false;if(sup&&ixOF())return fals
 /* 636: order flow (footprint/delta/bubbles) faqat Binance manbasidagi grafikda — boshqa birja grafigiga Binance savdolari qo'yilmaydi */
 function ofSrcNa(d,pf){if(!d||d.err!='na')return false;LW[pf+'D']=null;LW.dv=(LW.dv||0)+1;if(pf=='db')indApply(true);else drDraw();var g=LW.g,L0=srcLbl(g)||'',q=(alKey(g)||{}).s+'|'+(g&&g.src);
  if(LW.naS!==q){LW.naS=q;toast(esc([L0+': footprint, delta va bubbles bu birja grafigida yo\'q — faqat Binance manbasida ishlaydi',L0+': футпринт, дельта и bubbles недоступны на графике этой биржи — только для Binance',L0+': footprint, delta and bubbles are not available for this exchange chart — Binance sources only'][gxL()]))}return true}
-function ofOn(t){if(t=='fp')return ctS().t=='fp'?{p:{up:'#22c55e',dn:'#ef4444'}}:null;   /* 501: footprint — grafik turi (ctS) */
+function ofOn(t){if(LW.g&&LW.g.rp&&(t=='oai'||t=='obw'))return null;   /* 716: «hozir» holati — replay'da yo'q */
+ if(t=='fp')return ctS().t=='fp'?{p:{up:'#22c55e',dn:'#ef4444'}}:null;   /* 501: footprint — grafik turi (ctS) */
  return indList().filter(function(z){return z.on&&z.t==t})[0]||null}
 function ofKey(){var g=LW.g;if(!g)return null;var k=alKey(g);return k?k.s+'|'+g.tf:null}
 function fpNeed(){var g=LW.g,k=alKey(g||{}),key=g&&k?k.s+'|'+g.tf+'|'+(g.src||''):'';if(LW.fpK!==key){LW.fpD=null;LW.fpK=key;LW.fpT=0}   /* 681: TF/juftlik almashsa eski ma'lumot darhol tozalanadi (shamlar hali yuklanmagan bo'lsa ham) */
@@ -2485,7 +2486,7 @@ var TPOL='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
 var TPOC=['#4da3ff','#5fb0ff','#2ed3b7','#3fe08f','#a6e22e','#c2f23a','#ffd23f','#ffb13d','#ff8a3d','#ff6b6b','#ff5ca8','#b48cff'];
 function tpoNeed(){var g=LW.g,k=alKey(g||{});if(!g||!k||ofNa(k,0,'tp'))return;var key=k.s;if(LW.tpK===key&&LW.tpT&&Date.now()-LW.tpT<60000)return;if(LW.tpK!==key)LW.tpD=null;LW.tpK=key;LW.tpT=Date.now();
  api('tpo',{sym:k.s,days:dw()?14:8}).then(function(d){if(LW.tpK!==key)return;LW.tpD=d;LW.dv=(LW.dv||0)+1;drDraw()}).catch(function(){LW.tpT=Date.now()-45000})}
-function tpoPaint(x,P,p){var D=LW.tpD,se=LW.se;if(!D||!se)return;var L=gxL();if(D.err||!(D.c||[]).length){x.font='600 11px sans-serif';x.fillStyle='rgba(232,236,223,.6)';x.fillText(['TPO: ma\'lumot yo\'q (Binance spot juftligi kerak)','TPO: нет данных (нужна пара Binance spot)','TPO: no data (Binance spot pair needed)'][L],10,30);return}
+function tpoPaint(x,P,p){var D=rpD(LW.tpD,18e5),se=LW.se;if(!D||!se)return;var L=gxL();if(D.err||!(D.c||[]).length){x.font='600 11px sans-serif';x.fillStyle='rgba(232,236,223,.6)';x.fillText(['TPO: ma\'lumot yo\'q (Binance spot juftligi kerak)','TPO: нет данных (нужна пара Binance spot)','TPO: no data (Binance spot pair needed)'][L],10,30);return}
  var off=(+p.sh||0)*3600000,va=Math.max(.5,Math.min(.95,(+p.va||70)/100)),lt=p.lt!==0&&p.lt!=='0',ib=+p.ib!==0,bg=p.bg==null||+p.bg!==0;
  var pr0=se.coordinateToPrice(P.h/2),rp=Math.abs(se.priceToCoordinate(pr0)-se.priceToCoordinate(pr0*1.001))/(pr0*.001);if(!isFinite(rp)||rp<=0)return;
  var step=(typeof nice2=='function'?0:0)||tpoNice(Math.max(11,+p.rh||11)/rp);
@@ -2515,7 +2516,7 @@ function tpoNice(v){if(!(v>0))return 1;var e=Math.pow(10,Math.floor(Math.log10(v
 function bubNeed(p){var g=LW.g,k=alKey(g||{}),thr=Math.max(1.5,+p.thr||3),key=g&&k?k.s+'|'+g.tf+'|'+thr+'|'+(g.src||''):'';if(LW.bbK!==key){LW.bbD=null;LW.bbK=key;LW.bbT=0}   /* 681: avval shamlar yo'q paytda (TF almashganda g.c=null) chiqib ketardi — eski TF pufakchalari qolardi */
  if(!key||ofNa(k,1,'bb'))return;if(!g.c||!g.c.length)return;if(LW.bbT&&Date.now()-LW.bbT<30000)return;LW.bbT=Date.now();
  api('bubbles',{sym:k.s,tf:g.tf,thr:thr,n:dw()?200:120,ix:k.m=='ix'?1:0,src:g.src||''}).then(function(d){if(LW.bbK!==key)return;if(ofSrcNa(d,'bb'))return;LW.bbD=d;if(d&&d.pro===false&&!LW.bbW&&!MCF){LW.bbW=1;proWall('bub')}LW.dv=(LW.dv||0)+1;drDraw()}).catch(function(){LW.bbT=Date.now()-20000})}
-function bubPaint(x,P,p){var D=LW.bbD,se=LW.se;if(!D||!se)return;var L=gxL();
+function bubPaint(x,P,p){var D=rpD(LW.bbD),se=LW.se;if(!D||!se)return;var L=gxL();
  if(D.pro===false){x.font='600 10.5px sans-serif';x.textAlign='left';x.fillStyle='rgba(232,236,223,.6)';x.fillText(['Bubbles — Pro','Bubbles — Pro','Bubbles — Pro'][L],10,P.h-38);return}   /* 575 */
  if(D.err){x.font='600 10.5px sans-serif';x.textAlign='left';x.fillStyle='rgba(232,236,223,.6)';x.fillText(D.err=='tf'?['Bubbles: bu TF uchun yo\'q','Bubbles: недоступно на этом ТФ','Bubbles: not available on this TF'][L]:['Bubbles: ma\'lumot yo\'q (Binance spot juftligi kerak)','Bubbles: нет данных','Bubbles: no data'][L],10,P.h-38);return}
  var B=(D.b||[]).filter(function(r){return ofVis(r[0]/1000)}).map(function(r){return{x:drBarX(r[0]/1000),y:se.priceToCoordinate(r[1]),v:r[2],br:r[3],px:+r[1]}}).filter(function(b){return b.x!=null&&b.y!=null&&b.x>-40&&b.x<P.w+40&&b.y>-40&&b.y<P.h+40});if(!B.length)return;
@@ -2531,7 +2532,7 @@ function bubPaint(x,P,p){var D=LW.bbD,se=LW.se;if(!D||!se)return;var L=gxL();
 function wallSync(p){var g=LW.g,k=g&&alKey(g);if(!k||k.m!='crypto')return;var on=p.ntf==1||p.ntf===true,mn=+p.ntfu||0,key=k.s+'|'+(on?1:0)+'|'+mn;if(LW.waK===key)return;var prev=LW.waK;LW.waK=key;
  if(!on&&!(prev&&prev.split('|')[0]===k.s&&prev.split('|')[1]==='1'))return;var L=gxL();
  api('wallalert',{op:on?'set':'del',sym:k.s,min:mn}).then(function(){if(prev&&prev.split('|')[0]===k.s)toast(on?[k.s.replace(/USDT$/,'')+': devor xabarlari yoqildi (bot orqali)',k.s.replace(/USDT$/,'')+': уведомления о стенах включены',k.s.replace(/USDT$/,'')+': wall alerts on'][L]:['Devor xabarlari o\'chirildi','Уведомления о стенах выключены','Wall alerts off'][L])}).catch(function(){LW.waK=''})}
-function domPaint(x,P,p){var D=LW.hmD,se=LW.se;if(!se)return;var L=gxL();try{wallSync(p)}catch(e){}
+function domPaint(x,P,p){var D=rpD(LW.hmD),se=LW.se;if(!se)return;var L=gxL();try{wallSync(p)}catch(e){}
  if(!D||!D.step||!D.sp){x.font='600 10.5px sans-serif';x.textAlign='left';x.fillStyle='rgba(232,236,223,.6)';x.fillText(D&&D.err?['DOM Levels: order book olinmadi','DOM Levels: стакан недоступен','DOM Levels: order book unavailable'][L]:['DOM Levels: yuklanmoqda…','DOM Levels: загрузка…','DOM Levels: loading…'][L],10,P.h-52);return}
  /* 519: siyrak ma'lumot ([t, o'rtacha, [[bin, usd]...]]) + masshtabga qarab guruhlash (ClusterBTC kabi «narx qadami»): bir qator ≈ 11–16px */
  var st=D.step,bs=8;try{bs=LW.ch.timeScale().options().barSpacing}catch(e){}var HMV=p.vs=='heat',thr=Math.max(1.2,+p.thr||3),top=Math.max(1,+p.mxn||8),px=LW.rlast||1,
@@ -2551,7 +2552,7 @@ function domPaint(x,P,p){var D=LW.hmD,se=LW.se;if(!se)return;var L=gxL();try{wal
  if(!HMV&&LV.length&&lx!=null){var lc=cols.length&&Math.abs(cols[cols.length-1].xa-(lx-cw/2))<1?cols[cols.length-1]:null;if(lc)lc.L=LV;else cols.push({xa:lx-cw/2,xb:lx+cw/2,L:LV});LV=[]}
  var yOf=function(g){var ya=se.priceToCoordinate((g+1)*gs),yb=se.priceToCoordinate(g*gs);return ya==null||yb==null?null:[Math.min(ya,yb),Math.abs(yb-ya)]};
  /* 554: narxga yopishgan darajalar — shu ustun shamining high–low oralig'iga (±1 qator) tushgan bloklar chizilmaydi (sham ustiga chiqmasin) */
- if(p.hc!==0&&+p.hc!==0){var GC0=(LW.g&&LW.g.c)||[],CM0={};GC0.forEach(function(q){CM0[q[0]]=q});var lastC=GC0[GC0.length-1];
+ if(p.hc!==0&&+p.hc!==0){var GC0=rpC(LW.g),CM0={};GC0.forEach(function(q){CM0[q[0]]=q});var lastC=GC0[GC0.length-1];
   cols.forEach(function(c){var q=c.t!=null?CM0[c.t]:lastC;if(!q)return;var lo=+q[3]-gs,hi=+q[2]+gs;c.L=c.L.filter(function(l){return!((l[0]+1)*gs>lo&&l[0]*gs<hi)})});
   if(LV.length&&lastC){var lo2=+lastC[3]-gs,hi2=+lastC[2]+gs;LV=LV.filter(function(l){return!((l[0]+1)*gs>lo2&&l[0]*gs<hi2)})}}
  /* 525: har daraja necha sham ketma-ket turgani (run) va «spoof» — katta, ≤2 sham turib, narx tegmasdan yo'qolgan devor */
@@ -2591,7 +2592,7 @@ function ofTip(pr){var el=document.getElementById('oftip'),box=document.getEleme
  var H=LW.obH;if(H&&ofOn('obw')){H.R.forEach(function(r){if(Y>=r.t&&Y<r.t+r.h&&X>=H.xe-Math.max(r.w,40)){var p0=r.g*H.gs;T.push('<b>Order Book</b> · '+(r.ask?['Sotuv (ask)','Продажа (ask)','Ask'][L]:['Xarid (bid)','Покупка (bid)','Bid'][L])+'<br>'+fp2(p0)+' – '+fp2(p0+H.gs)+'<br>'+aK(r.v)+' · $'+aK(r.v*(p0+H.gs/2)))}})}
  var D=LW.domH;if(!T.length&&D&&ofOn('doml')){var g=Math.floor(px/D.gs);D.cols.some(function(c){if(X<c.xa||X>=c.xb)return false;var l=c.L.filter(function(z){return z[0]==g})[0];if(!l)return true;
    var p0=g*D.gs,q=l[1]/(p0+D.gs/2),R=c.R&&c.R[g],n=R?R[1]-R[0]+1:1;T.push('<b>DOM Levels</b><br>'+fp2(p0)+' – '+fp2(p0+D.gs)+'<br>'+aK(q)+' · $'+aK(l[1])+'<br>'+['Turgan: ','Стоял: ','Stood: '][L]+(n>1?dur(n,D.sec):'≤ '+dur(1,D.sec))+(c.SP&&c.SP[g]?'<br><span style="color:#ffb35c">'+['Ehtimoliy spoof: narx tegmasdan yo\'qoldi','Возможный спуфинг: снят до касания','Possible spoof: pulled before price touched'][L]+'</span>':''));return true})}
- var Q=LW.lqD,lq=ofOn('lqm');if(!T.length&&Q&&Q.step&&lq){var t=LW.ch.timeScale().coordinateToTime(X),cs=Q.cols||[],c=null;if(t!=null){var tm=t*1000;for(var i=cs.length-1;i>=0;i--)if(cs[i][0]<=tm){c=cs[i];break}}if(!c&&Q.live)c=Q.live;
+ var Q=rpD(LW.lqD),lq=ofOn('lqm');if(!T.length&&Q&&Q.step&&lq){var t=LW.ch.timeScale().coordinateToTime(X),cs=Q.cols||[],c=null;if(t!=null){var tm=t*1000;for(var i=cs.length-1;i>=0;i--)if(cs[i][0]<=tm){c=cs[i];break}}if(!c&&Q.live)c=Q.live;
    if(c){var i2=Math.floor(px/Q.step)-c[1],tot=(c[2]||[])[i2]||0,lg=(c[3]||[])[i2]||0;if(tot>0){var p0=Math.floor(px/Q.step)*Q.step;T.push('<b>'+['Likvidatsiya (model)','Ликвидации (модель)','Liquidations (model)'][L]+'</b><br>'+fp2(p0)+' – '+fp2(p0+Q.step)+'<br>Long: $'+aK(lg)+'<br>Short: $'+aK(Math.max(0,tot-lg)))}}}
  var OH=LW.oaH;if(!T.length&&OH&&ofOn('oai')){OH.some(function(h){if(h.k=='s'&&Math.abs(X-h.x)<10&&Math.abs(Y-h.y)<12){var s2=h.s;T.push('<b>'+(s2.side=='long'?'LONG':'SHORT')+' · '+s2.tf+' · '+['ball ','балл ','score '][L]+s2.score+'</b><br>'+['Kirish ','Вход ','Entry ']+fp2(s2.p)+'<br>SL '+fp2(s2.sl)+' · TP '+s2.tp.map(fp2).join(' / ')+'<br>R:R '+s2.rr+'<br>'+['Zonalar: ','Зоны: ','Zones: '][L]+s2.zones.map(oaiNm).join(', ')+'<br>'+['Tasdiq: ','Подтверждение: ','Confirmation: '][L]+s2.conf.map(function(c){return(OAIC[c]||[c])[L]||c}).join(', '));return true}
    if(h.k=='u'&&Y>=h.ya&&Y<=h.yb&&X>=h.x0){var u=h.u;T.push('<b>'+(u.side=='long'?'LONG':'SHORT')+' · '+['setup','сетап','setup'][L]+' · '+['ball ','балл ','score '][L]+u.score+'</b><br>'+['Zona ','Зона ','Zone '][L]+fp2(u.lo)+' – '+fp2(u.hi)+'<br>'+['Kirish ','Вход ','Entry '][L]+fp2(u.e)+' · SL '+fp2(u.sl)+'<br>TP '+u.tp.map(fp2).join(' / ')+' · R:R '+u.rr+'<br>'+['Klaster/zonalar: ','Кластеры/зоны: ','Clusters/zones: '][L]+u.why.map(oaiNm).join(', ')+'<br>'+['Tasdiq: ','Подтверждение: ','Confirmation: '][L]+(u.conf.length?u.conf.map(function(c){return(OAIC[c]||[c])[L]||c}).join(', '):['hali yo\'q — zonaga kelib absorbsiya yoki delta burilishi kerak','пока нет — нужна абсорбция или разворот дельты в зоне','none yet — needs absorption or delta flip in the zone'][L])
@@ -2614,13 +2615,13 @@ function palCol(P0){return function(n){for(var i=1;i<P0.length;i++)if(n<=P0[i][0
 function lqSide(D,sd){if(!D||!D.step||sd=='all'||!sd)return D;var k=sd+'|'+(D.cols||[]).length;if(D.__k===k)return D.__v;
  var f=function(c){if(!c)return c;var T=c[2],Lg=c[3]||[];return[c[0],c[1],T.map(function(v,i){var l=Lg[i]||0;return sd=='long'?l:Math.max(0,v-l)})]};
  var v={step:D.step,cols:(D.cols||[]).map(f),live:f(D.live)};D.__k=k;D.__v=v;return v}
-function lqPaint(x,P,p){var cf=p.pal=='inf'?palCol(INF):p.pal=='heat'?hmCol:virCol;hmPaint(x,P,{op:+p.op||.8,ct:+p.ct||1,lin:1,mn:+p.mn||0},lqSide(LW.lqD,p.sd),cf,LQL)}
+function lqPaint(x,P,p){var cf=p.pal=='inf'?palCol(INF):p.pal=='heat'?hmCol:virCol;hmPaint(x,P,{op:+p.op||.8,ct:+p.ct||1,lin:1,mn:+p.mn||0},lqSide(rpD(LW.lqD),p.sd),cf,LQL)}
 /* ===== 526: Time & Sales — katta savdolar lentasi (Binance aggTrade WebSocket, brauzerdan to'g'ridan-to'g'ri): vaqt, narx, hajm;
    xarid — yashil, sotuv — qizil; chegaradan (mnu $) 5× katta savdolar to'q fonda ===== */
 var TNS={ws:null,key:'',rows:[],tm:0,p:null,n:0,us:[],src:'',st:'',cs:{}};
 /* 558: manba avtomatik (Binance futures → Binance spot → MEXC futures): 12 s ichida birorta savdo kelmasa yoki ulanish uzilsa —
    keyingisi; chegara «avto» (mnu=0 yoki eski standart 20000) — shu juftlik savdolarining 90-persentili ($500–$50k) */
-function tnsOn(){return indList().filter(function(z){return z.on&&z.t=='tns'})[0]||null}
+function tnsOn(){return LW.g&&LW.g.rp?null:indList().filter(function(z){return z.on&&z.t=='tns'})[0]||null}
 function tnsSync(P){var x=tnsOn(),el=document.getElementById('tns'),box=document.getElementById('lwfsc');
  if(!x||!box){tnsStop();TNS.key='';if(el)el.style.display='none';return}
  var p=TNS.p=x.p||{},g=LW.g,k=g&&alKey(g);if(!k||k.m!='crypto'){ofNa(k);if(el)el.style.display='none';return}
@@ -2660,7 +2661,7 @@ function tnsRender(){var el=document.getElementById('tns');if(!el||el.style.disp
    ko'p bajarilgan, lekin daraja turibdi (◆, «ICE ×6 $1.2M»); absorbsiya — kuchli delta, narx teskari yopildi (▲/▼ «ABS») ===== */
 function iceNeed(){var g=LW.g,k=g&&alKey(g);if(!k||k.m!='crypto')return;if(LW.icK===k.s&&LW.icT&&Date.now()-LW.icT<15000)return;if(LW.icK!==k.s)LW.icD=null;LW.icK=k.s;LW.icT=Date.now();
  api('oflive',{sym:k.s}).then(function(d){if(LW.icK!==k.s)return;LW.icD=d;if(d&&d.pro===false&&!LW.icW){LW.icW=1;proWall('ice')}LW.dv=(LW.dv||0)+1;drDraw()}).catch(function(){LW.icT=Date.now()-10000})}
-function icePaint(x,P,p){var D=LW.icD,se=LW.se,L=gxL();if(!se)return;x.font='600 10.5px sans-serif';x.textAlign='left';x.fillStyle='rgba(232,236,223,.6)';
+function icePaint(x,P,p){var D=rpD(LW.icD),se=LW.se,L=gxL();if(!se)return;x.font='600 10.5px sans-serif';x.textAlign='left';x.fillStyle='rgba(232,236,223,.6)';
  if(!D){x.fillText(['Aysberglar: yuklanmoqda…','Айсберги: загрузка…','Icebergs: loading…'][L],10,P.h-76);return}
  if(D.pro===false){x.fillText(['Avto aysberglar — Pro','Авто-айсберги — Pro','Auto icebergs — Pro'][L],10,P.h-76);return}
  if(D.na&&!(D.ev||[]).length){x.fillText(['Aysberglar: bu juftlik Binance va Bybit futures\'da yo\'q — aysberglar shu birjalar bo\'yicha','Айсберги: пары нет на фьючерсах Binance и Bybit','Icebergs: pair is not on Binance or Bybit futures'][L],10,P.h-76);return}
@@ -2672,7 +2673,7 @@ function icePaint(x,P,p){var D=LW.icD,se=LW.se,L=gxL();if(!se)return;x.font='600
  var aK=function(v){return v>=1e6?(v/1e6).toFixed(1)+'M':v>=1e3?Math.round(v/1e3)+'k':Math.round(v)+''},used=[];
  /* 544: aysberg — oldinga qaraydigan daraja: keyin narx 0.08% dan ortiq yorib o'tmagan bo'lsa «ushlab turibdi» (kelajakka cho'ziladi),
     yorilganlari faqat «Buzilganlarini ko'rsatish» yoqilsa (xira) */
- var GC=(LW.g&&LW.g.c)||[],tfm=GC.length>1?GC[1][0]-GC[0][0]:60000,held=function(e){var q=e.p;for(var i=GC.length-1;i>=0;i--){var b=GC[i];if(b[0]+tfm<=e.t+60000)break;if(e.sd=='bid'?b[3]<q*(1-0.0008):b[2]>q*(1+0.0008))return false}return true},ob=p.ob==1||p.ob===true,seen={};
+ var GC=rpC(LW.g),tfm=GC.length>1?GC[1][0]-GC[0][0]:60000,held=function(e){var q=e.p;for(var i=GC.length-1;i>=0;i--){var b=GC[i];if(b[0]+tfm<=e.t+60000)break;if(e.sd=='bid'?b[3]<q*(1-0.0008):b[2]>q*(1+0.0008))return false}return true},ob=p.ob==1||p.ob===true,seen={};
  (D.ev||[]).forEach(function(e){if(e.usd<mn||(e.k=='abs'&&!sa))return;var t=e.t/1000,y=se.priceToCoordinate(e.p);if(y==null||y<-10||y>P.h+10)return;
   var bid=e.sd=='bid',c=bid?(p.up||'#3fd17f'):(p.dn||'#ff5c6c');
   if(e.k=='ice'){var hd=held(e);if(!hd&&!ob)return;var xs=drX(t);if(xs==null)xs=0;var sk=e.sd+Math.round(Math.log(e.p)*1500);if(hd&&seen[sk])return;if(hd)seen[sk]=1;
@@ -2771,7 +2772,7 @@ function ofCv(P){try{tnsSync(P)}catch(e){}var oa=ofOn('oai'),x8;if((x8=ofCtx('hc
  if(!ok)Q.forEach(function(c){LW.sv.parentNode.insertBefore(c,LW.sv)})}
 var HMR=[[0,[8,14,48]],[.18,[18,40,140]],[.38,[21,101,255]],[.58,[0,229,255]],[.76,[255,230,0]],[.9,[255,80,30]],[1,[255,255,255]]];
 function hmCol(n){for(var i=1;i<HMR.length;i++)if(n<=HMR[i][0]){var a=HMR[i-1],b=HMR[i],f=(n-a[0])/(b[0]-a[0]);return[0,1,2].map(function(k){return Math.round(a[1][k]+(b[1][k]-a[1][k])*f)})}return HMR[HMR.length-1][1]}
-function hmPaint(x,P,p,D0,cf,lb){var D=D0||LW.hmD,se=LW.se;cf=cf||hmCol;if(!se)return;if(lb&&(!D||!D.step)){x.font='600 10.5px sans-serif';x.textAlign='left';x.fillStyle='rgba(232,236,223,.6)';x.fillText(lb[D&&D.err?1:0][gxL()],10,P.h-38);return}if(!D||!D.step){x.font='600 10.5px sans-serif';x.textAlign='left';x.fillStyle='rgba(232,236,223,.6)';x.fillText(D&&D.err?['Heatmap: order book olinmadi','Heatmap: стакан недоступен','Heatmap: order book unavailable'][gxL()]:['Heatmap: yuklanmoqda…','Heatmap: загрузка…','Heatmap: loading…'][gxL()],10,P.h-24);return}var st=D.step,bs=8;try{bs=LW.ch.timeScale().options().barSpacing}catch(e){}
+function hmPaint(x,P,p,D0,cf,lb){var D=D0||rpD(LW.hmD),se=LW.se;cf=cf||hmCol;if(!se)return;if(lb&&(!D||!D.step)){x.font='600 10.5px sans-serif';x.textAlign='left';x.fillStyle='rgba(232,236,223,.6)';x.fillText(lb[D&&D.err?1:0][gxL()],10,P.h-38);return}if(!D||!D.step){x.font='600 10.5px sans-serif';x.textAlign='left';x.fillStyle='rgba(232,236,223,.6)';x.fillText(D&&D.err?['Heatmap: order book olinmadi','Heatmap: стакан недоступен','Heatmap: order book unavailable'][gxL()]:['Heatmap: yuklanmoqda…','Heatmap: загрузка…','Heatmap: loading…'][gxL()],10,P.h-24);return}var st=D.step,bs=8;try{bs=LW.ch.timeScale().options().barSpacing}catch(e){}
 /* holat yozuvi (ma'lumot yo'q bo'lsa ham) */
  var y0=se.coordinateToPrice(0),y1=se.coordinateToPrice(P.h);if(y0==null||y1==null)return;var pHi=Math.max(y0,y1),pLo=Math.min(y0,y1);
  var rowPx=Math.abs(se.priceToCoordinate(pLo+st)-se.priceToCoordinate(pLo)),gk=Math.max(1,Math.ceil(2/Math.max(.01,rowPx))),gs=st*gk;
@@ -2834,7 +2835,7 @@ function fpWide(x,P,p,D,bs,C){var se=LW.se,st=D.step,BU='#3c9d6a',SE='#c8505e',w
  BOT.forEach(function(b){x.fillStyle='rgba(40,110,130,.55)';x.fillRect(b[0],P.h-32,w-1,14);x.fillStyle='rgba(11,11,12,.85)';x.fillRect(b[0],P.h-16,w-1,14);
   x.font='600 10px ui-monospace,Menlo,monospace';x.textAlign='left';x.textBaseline='middle';x.fillStyle='#e8ecdf';x.fillText(fpV(b[1]),b[0]+4,P.h-25);x.fillStyle=b[2]>=0?'#5fd08d':'#ff6f7d';x.fillText((b[2]<0?'-':'')+fpV(Math.abs(b[2])),b[0]+4,P.h-9)});
  x.textBaseline='alphabetic'}
-function fpPaint(x,P,p){var D=LW.fpD,se=LW.se,g=LW.g;if(!D||!se||!g)return;var L=gxL();
+function fpPaint(x,P,p){var D=rpD(LW.fpD),se=LW.se,g=LW.g;if(!D||!se||!g)return;var L=gxL();
  if(D.err){x.font='600 11px sans-serif';x.fillStyle='rgba(232,236,223,.6)';x.textAlign='left';x.fillText([['Footprint: bu TF uchun yo\'q (3m dan 1W gacha)','Footprint: недоступен на этом ТФ (от 3m до 1W)','Footprint: not available on this TF (3m–1W)'],['Footprint: ma\'lumot yo\'q','Footprint: нет данных','Footprint: no data']][D.err=='tf'?0:1][L],10,16);return}
  var bs=8;try{bs=LW.ch.timeScale().options().barSpacing}catch(e){}var st=D.step,up=p.up||'#22c55e',dn=p.dn||'#ef4444',C={};(g.c||[]).forEach(function(r){C[r[0]]=r});
  if(bs<8){x.font='600 10.5px sans-serif';x.fillStyle='rgba(232,236,223,.6)';x.textAlign='left';x.fillText(['Footprint — kataklar uchun grafikni yaqinlashtiring','Footprint — приблизьте график','Footprint — zoom in to see the cells'][L],10,P.h-10);
@@ -2881,7 +2882,7 @@ function sessForm(x,i){var p=sessP(x),P='L.'+i+'.p.',ck=function(k,l){return'<la
  h+=hd(stl('ss_div'))+setRow(stl('ss_sdv'),setCtl(P+'sdv','ck',p.sdv))+setRow(stl('ss_ddv'),setCtl(P+'ddv','ck',p.ddv))+setRow(stl('ss_dbg'),setCtl(P+'dbg','ck',p.dbg));return h}
 /* 479: Ichimoku buluti (Kumo) — Senkou A va B orasini bo'yash (A≥B — up rangi, aks holda dn; kesishishda bo'linadi), p.cf / p.fo */
 function ichSvg(P){var tu=indTfU(LW.g&&LW.g.tf),o='';if(!LW.g||!LW.g.c||!LW.se||!LW.rt||!LW.rt.length)return'';
- indList().filter(function(z){return z.on&&z.t=='ich'&&z.p.cf!==0&&indTfOk(z,tu)}).forEach(function(z){var p=z.p,c=LW.g.c,n=c.length,sh=+p.kj||26,sec=TFS[LW.g.tf]||3600,T=LW.rt;
+ indList().filter(function(z){return z.on&&z.t=='ich'&&z.p.cf!==0&&indTfOk(z,tu)}).forEach(function(z){var p=z.p,c=rpC(LW.g),n=c.length,sh=+p.kj||26,sec=TFS[LW.g.tf]||3600,T=LW.rt;
   var mid=function(i,m){if(i<m-1)return null;var hh=-1e99,ll=1e99;for(var j=i-m+1;j<=i;j++){hh=Math.max(hh,+c[j][2]);ll=Math.min(ll,+c[j][3])}return(hh+ll)/2};
   var pts=[];for(var i=0;i<n;i++){var tk=mid(i,+p.tk||9),kj=mid(i,+p.kj||26),b=mid(i,+p.sb||52);if(tk==null||kj==null||b==null)continue;var k=i+sh-1,t=k<T.length?T[k]:T[T.length-1]+(k-T.length+1)*sec,xx=drX(t);if(xx==null)continue;
    var ya=LW.se.priceToCoordinate((tk+kj)/2),yb=LW.se.priceToCoordinate(b);if(ya==null||yb==null)continue;pts.push([xx,ya,yb])}
@@ -3703,7 +3704,7 @@ function ofNeed(t){var g=LW.g;if(!g)return;var k=alKey(g);if(!k||k.m!='crypto'){
 /* 509: pastki panel indikatori YANGI yoqilganda panellar yashirin bo'lsa (ikki marta bosish bilan) — ochiladi, aks holda «ishlamayapti» ko'rinardi */
 function paneAuto(){var on=indList().filter(function(x){return x.on&&INDC[x.t]&&!INDC[x.t].ov}).map(function(x){return x.id}).sort().join(',');var pv=LW.pnOn;LW.pnOn=on;
  if(pv==null||!paneHid())return;var nw=on.split(',').filter(function(id){return id&&(','+pv+',').indexOf(','+id+',')<0});if(nw.length){try{localStorage.setItem('tc_ph','0')}catch(e){}indLayout();toast(esc(stl('ph_shw')))}}
-function indApply(full,c,rows){try{paneAuto()}catch(e){}var ch=LW.ch,g=LW.g;if(!ch||!g)return;c=c||g.c||[];if(!rows)rows=c.map(function(x){return{time:Math.floor(x[0]/1000),open:+x[1],high:+x[2],low:+x[3],close:+x[4]}});
+function indApply(full,c,rows){try{paneAuto()}catch(e){}var ch=LW.ch,g=LW.g;if(!ch||!g)return;c=c||rpC(g);if(!rows)rows=c.map(function(x){return{time:Math.floor(x[0]/1000),open:+x[1],high:+x[2],low:+x[3],close:+x[4]}});
  if(rows.length&&LW.rlast){rows=rows.slice();var lr=rows[rows.length-1];rows[rows.length-1]={time:lr.time,open:lr.open,high:Math.max(lr.high,LW.rlast),low:Math.min(lr.low,LW.rlast),close:LW.rlast}}
  var tu=indTfU(g.tf),L=indList().filter(function(x){return x.on&&INDC[x.t]&&x.t!='vd'&&indTfOk(x,tu)}),key=JSON.stringify(L)+tu;
  if(LW.indKey!==key){(LW.indSer||[]).forEach(function(z){z.s.forEach(function(s){try{ch.removeSeries(s)}catch(e){}})});LW.indSer=[];LW.indKey=key;full=true;
@@ -3922,7 +3923,7 @@ function indAct(el){var W=SET&&SET.W;if(!W||!W.L)return;var a=el.getAttribute('d
  if(a=='add'){if(!proIndOk(W.L,el.getAttribute('data-it')))return;var t=el.getAttribute('data-it'),x={id:t=='vd'?'vd':t+Date.now().toString(36),t:t,on:1,p:indLastP(t)};W.L.push(x);W.op=x.id}
  else if(a=='open'){var id=W.L[i]&&W.L[i].id;W.op=W.op===id?null:id}else if(a=='del')W.L.splice(i,1);SET.ap(W);setDraw()}
 function indChip(){try{ilgDraw()}catch(e){}var on=indList().some(function(x){return x.on});[].forEach.call(document.querySelectorAll('.lwtb [data-t=ind]'),function(b){b.classList.toggle('on',on)})}
-function lwVdRefresh(){var g=LW.g;if(!g||!LW.vd)return;lwVdSet(g.c||[],(g.c||[]).map(function(x){return{time:Math.floor(x[0]/1000),open:+x[1],high:+x[2],low:+x[3],close:+x[4]}}),true)}
+function lwVdRefresh(){var g=LW.g;if(!g||!LW.vd)return;var c=rpC(g);lwVdSet(c,c.map(function(x){return{time:Math.floor(x[0]/1000),open:+x[1],high:+x[2],low:+x[3],close:+x[4]}}),true)}
 /* tanlangan chizma ustidagi kichik panel (TradingView kabi): ⚙ · 🔒 · nusxa · 🗑 */
 var MTI={set:'<svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8" cy="8" r="2.2"/><path d="M8 1.8v1.6M8 12.6v1.6M1.8 8h1.6M12.6 8h1.6M3.6 3.6l1.1 1.1M11.3 11.3l1.1 1.1M3.6 12.4l1.1-1.1M11.3 4.7l1.1-1.1"/></svg>',
  lk:'<svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3.5" y="7" width="9" height="6.5" rx="1.2"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg>',
@@ -4085,7 +4086,7 @@ function idPos(){var g=LW.g;if(!g||!LW.ch||!LW.se)return;idLoad(false);var D=idM
  var stack={},H=LW.el.clientHeight-28,W=LW.el.clientWidth-(LW.ch.priceScale('right').width()||60),dots=ly.children;
  for(var i=0;i<D.length;i++){var x=D[i],el=dots[i];if(!el)continue;var lo=0,hi=c.length-1,k=-1;
   if(x.t>=c[0][0]){while(lo<=hi){var md=(lo+hi)>>1;if(c[md][0]<=x.t){k=md;lo=md+1}else hi=md-1}}
-  if(k<0){el.style.display='none';continue}var px=LW.ch.timeScale().timeToCoordinate(rt[k]),n=stack[k]=(stack[k]||0)+1,py=LW.se.priceToCoordinate(+c[k][2]);
+  if(k<0||x.t>=rpEnd(g)){el.style.display='none';continue}var px=LW.ch.timeScale().timeToCoordinate(rt[k]),n=stack[k]=(stack[k]||0)+1,py=LW.se.priceToCoordinate(+c[k][2]);
   if(px==null||py==null||px<0||px>W){el.style.display='none';continue}py=py-8-n*13;if(py<4||py>H){el.style.display='none';continue}
   el.style.display='';el.style.transform='translate('+Math.round(px-5)+'px,'+Math.round(py-5)+'px)'}}
 function idTip(d){var it=(LW.idD||[])[+d.getAttribute('data-i')];if(!it)return;idTipX();var t=document.createElement('div');t.id='idtip';
@@ -4483,7 +4484,7 @@ function ilgDraw(){var c=document.getElementById('lwfsc');if(!c||!LW.g)return;va
  var ph=paneHid();b.innerHTML=(col?'':L.map(function(x){var hp=ph&&x.on&&!INDC[x.t].ov;return'<div class="ilr'+(x.on&&!hp?'':' off')+'"'+(hp?' title="'+esc(stl('ph_hid'))+'"':'')+'><span class="iln">'+esc(indName(x))+(hp?' ⤓':'')+'</span><span class="ilb"><i data-ia="eye" data-id="'+esc(x.id)+'" title="'+esc(['Ko\'rsatish/yashirish','Показать/скрыть','Show/hide'][gxL()])+'">'+(x.on?ILI.eye:ILI.eyx)+'</i><i data-ia="set" data-id="'+esc(x.id)+'" title="'+esc(stl('cs'))+'">'+ILI.set+'</i><i data-ia="rm" data-id="'+esc(x.id)+'" title="✕">'+ILI.x+'</i></span></div>'}).join(''))
   +'<div class="ilr ilc" data-ia="col" title="'+esc(col?L.length+' ind':'')+'"><i style="transform:rotate('+(col?180:0)+'deg)">'+ILI.up+'</i>'+(col?'<span class="iln" style="opacity:.6">'+L.filter(function(x){return x.on}).length+'/'+L.length+'</span>':'')+'</div>'}
 function ilgApply(L){indLSave(L);indApply(true);try{lwVdRefresh()}catch(e){}indLayout();indChip();LW.dsig='';haptic('success');ilgDraw()}
-function lwLeg(pr){if(DESK)bsbDraw();ilgDraw();var o=document.getElementById('lwfso');if(!o||!LW.g)return;var c=LW.g.c||[];if(!c.length){o.innerHTML='';return}
+function lwLeg(pr){if(DESK)bsbDraw();ilgDraw();var o=document.getElementById('lwfso');if(!o||!LW.g)return;var c=rpC(LW.g);if(!c.length){o.innerHTML='';return}
  var k=c.length-1;if(pr&&pr.time!=null&&LW.rt){var t=pr.time,lo=0,hi=LW.rt.length-1;while(lo<hi){var m=(lo+hi+1)>>1;if(LW.rt[m]<=t)lo=m;else hi=m-1}k=lo}
  var x=c[k],op=+x[1],hh=+x[2],ll=+x[3],cl=k==c.length-1&&LW.rlast?LW.rlast:+x[4],ch=op?(cl-op)/op*100:0,col=cl>=op?'#c2f23a':'#ff5c5c',v=+x[5]||0;
  var dl=x[6]!=null&&v>0?2*x[6]-v:null;
@@ -4561,6 +4562,11 @@ function ctSet(k,v){var C=ctS();C[k]=v;if(k=='log')C.pm=v?1:0;if(k=='pm')C.log=v
 /* 423: Bar Replay — boshlanish shamini bosing, keyin ▶ (o'ynatish), ⏭ (bitta sham), tezlik, ✕. Grafik faqat g.rp.t gacha bo'lgan shamlarni ko'rsatadi
    (indikatorlar, VΔ, chizmalar ham); jonli narx va yangi shamlar replay paytida qo'shilmaydi. TF almashsa vaqt bo'yicha davom etadi */
 var RPI={mc:'<svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="2" width="5.2" height="5.2" rx="1"/><rect x="8.8" y="2" width="5.2" height="5.2" rx="1"/><rect x="2" y="8.8" width="5.2" height="5.2" rx="1"/><rect x="8.8" y="8.8" width="5.2" height="5.2" rx="1"/></svg>',rp:'<svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v10M6 4l7 4-7 4z"/></svg>'};
+/* 716: replay — faqat g.rp.t shamigacha bo'lgan ma'lumot. rpEnd — shu sham yopilishi (ms); rpC — shamlar; rpD — server qatlami nusxasi
+   (c/b/cols/ev ichida vaqti o'tmaganlari olib tashlanadi, «hozirgi» live yo'q; dur — davr uzunligi, u ham tugagan bo'lishi kerak) */
+function rpEnd(g){if(!g||!g.rp)return Infinity;var B=rpBars(g),t=g.rp.t;for(var j=0;j<B.length;j++)if(B[j]>t)return B[j]*1000;return(t+(TFS[g.tf]||3600))*1000}
+function rpC(g){var c=g&&g.c||[];if(!g||!g.rp)return c;var e=g.rp.t*1000;return c.filter(function(x){return x[0]<=e})}
+function rpD(D,dur){var g=LW.g;if(!D||!g||!g.rp)return D;var e=rpEnd(g),o=Object.assign({},D,{live:null,__k:null});['c','b','cols','ev'].forEach(function(k){if(Array.isArray(D[k]))o[k]=D[k].filter(function(q){var t=q.t!=null?q.t:q[0];return dur?t+dur<=e:t<e})});return o}
 function rpTog(){var g=LW.g;if(!g)return;if(g.rp){rpStop(g);return}drTool('rp')}
 function rpBars(g){return(g.c||[]).map(function(x){return Math.floor(x[0]/1000)})}
 function rpStart(g,t){var B=rpBars(g),k=-1;for(var j=B.length-1;j>=0;j--)if(B[j]<=t){k=j;break}if(k<0)k=0;g.rp={t:B[k],on:0,sp:1,tm:null};LW.dk='';lwData(g);rpUi(g);drTb();haptic('success')}

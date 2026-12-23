@@ -502,6 +502,29 @@ const TG = () => { window.Telegram = {WebApp: {initData: 'user=%7B%22id%22%3A5%7
     check(`715: ovozli xabar — o'chiqda ${off} so'rov, ovoz ${t[0]} ta, «${t[1]}»`, off == 0 && row && t[0] == 2 && /Narx alerti · SOLUSDT/.test(t[1]) && t[2] && t[3] && t[4] == 'uz-f10' && got[0] == 'ev-uz-m' && got.indexOf('ev-en-1') > 0 && polls >= 2 && !errs.length);
     if (errs.length) console.log('   ', errs.slice(0, 3).join(' | '));
   }
+  // 716: replay — indikatorlar va server qatlamlari to'xtagan shamdan keyingisini chizmaydi (kechikib kelgan javobda ham)
+  {
+    const ctx = await b.newContext({...devices['iPhone 13']}); const p = await ctx.newPage(); const errs = [], R = [];
+    p.on('pageerror', e => errs.push(e.message)); await ctx.addInitScript(TG); await route(ctx, R);
+    await p.goto('http://x.test/app'); await p.waitForTimeout(1000);
+    await p.evaluate(() => { var a = document.getElementById('adm'); if (a) a.remove();
+      ['tpoNeed', 'bubNeed', 'fpNeed', 'hmNeed', 'obwNeed', 'oaiNeed'].forEach(k => window[k] = () => {}); try { localStorage.setItem('tc_tut', '1') } catch (e) {}
+      indLSave(['ema', 'ich', 'tpo', 'bub', 'obw', 'oai'].map((t, i) => ({id: 'r' + i, t, on: 1, p: Object.assign({}, INDC[t].p, t == 'ich' ? {tk: 3, kj: 5, sb: 8} : t == 'ema' ? {len: 3} : {})}))); chTerm('CC') });
+    await p.waitForTimeout(1500);
+    const f = async rp => p.evaluate(async rp => {
+      const g = LW.g, C = g.c, H = 3600e3; LW.tpD = {c: []}; for (let t = C[0][0]; t < C[49][0] + H; t += H / 2) LW.tpD.c.push([t, 0.0708, 0.0695]);
+      LW.bbD = {b: C.map((c, i) => [c[0] + 6e5, 0.07, 100 + i, .9])}; LW.obwD = [[0.0699, 5], [0.0703, 5]]; LW.oaD = {zones: [], mtf: {}};
+      if (rp) { rpStart(g, C[12][0] / 1000); indApply(true); lwVdRefresh() } LW.ch.timeScale().setVisibleLogicalRange({from: 0, to: 58}); await new Promise(z => setTimeout(z, 500)); LW.dv++; drDraw(); ofCv(drPlot()); await new Promise(z => setTimeout(z, 200));
+      const day = Math.floor(C[12][0] / 864e5 + 1) * 864e5, bar = drX(C[11][0] / 1000) - drX(C[10][0] / 1000), x12 = drX(C[12][0] / 1000);
+      const ink = (k, x) => { const c = LW[k]; if (!c || c.style.display == 'none') return -1; const d = devicePixelRatio, X = Math.ceil(x * d), w = c.width - X; if (w < 1) return 0; const a = c.getContext('2d').getImageData(X, 0, w, c.height).data; let n = 0; for (let i = 3; i < a.length; i += 4) if (a[i]) n++; return n };
+      const xd = x12 + (day - C[12][0]) / H * bar, em = (LW.indSer.filter(z => z.x.t == 'ema')[0].s[0].data()).filter(z => z.value != null);
+      return {tpo: ink('hc3', xd + 3), bub: ink('hc4', x12 + 3 * bar + 12), oai: ink('hc8', 0), ema: em[em.length - 1].time - C[12][0] / 1000, obw: obwSvg(drPlot()).length, rows: LW.rt.length}
+    }, rp);
+    const a = await f(0), z = await f(1); if (process.env.SHOT) await p.screenshot({path: process.env.SHOT + 'r.png'}); await ctx.close();
+    check(`716: replay kelajakni ko'rsatmaydi (oddiy ${JSON.stringify(a)} → replay ${JSON.stringify(z)})`,
+      a.tpo > 0 && a.bub > 0 && a.ema > 0 && a.obw > 0 && z.tpo == 0 && z.bub == 0 && z.ema == 0 && z.obw == 0 && z.oai <= 0 && z.rows == 13 && !errs.length);
+    if (errs.length) console.log('   ', errs.slice(0, 3).join(' | '));
+  }
   await b.close();
   console.log('brauzer:', FAIL ? 'XATO ' + FAIL : 'OK');
   process.exit(FAIL ? 1 : 0);
