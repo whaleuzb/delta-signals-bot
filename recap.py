@@ -205,6 +205,8 @@ TX = {
              "The year isn't over yet. Numbers update until December 31"),
     "ig": ("Instagram Stories'ga ulashish", "Поделиться в Instagram Stories", "Share to Instagram Stories"),
     "fl": ("Asl sifatda fayl qilib olish", "Скачать файлом в исходном качестве", "Get the original file"),
+    "nosnd": ("Tovush qo'shilmadi — internetni tekshirib, videoni qayta tayyorlang", "Звук не добавился — проверьте интернет и подготовьте видео заново",
+              "The sound wasn't added. Check your connection and make the video again"),
     "sent": ("Fayl bot chatiga yuborildi", "Файл отправлен в чат бота", "The file is in your bot chat"),
     "mk": ("Stories videosini tayyorlash", "Подготовить видео для Stories", "Make the Stories video"),
     "sum_pct": ("Savdolar foizi yig'indisi", "Сумма процентов по сделкам", "Sum of trade percentages"),

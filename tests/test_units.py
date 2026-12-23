@@ -1356,11 +1356,11 @@ async def yearly_recap():
             webapp._RF_MAX = om
             left = [f for f in os.listdir(webapp._RF_DIR) if "." not in f]
             j = json.loads((await go("POST", "/api/app/recapfile", data=mp4, headers=H))[2])
-            # 718: tovush serverda AAC (ADTS) bo'ladi; fayl bot chatiga hujjat — hajm va hisob chegarasi bilan
+            # 719: rolik tovushi serverda yig'iladi (hodisalar → ADTS); 718: fayl bot chatiga hujjat — hajm va hisob chegarasi bilan
             import httpx
-            import math
-            pcm = b"".join(int(9000 * math.sin(i / 8)).to_bytes(2, "little", signed=True) * 2 for i in range(48000))
-            ac = [await go("POST", "/api/app/recapaac", data=b, headers=h2) for b, h2 in ((pcm, H), (b"x", {}), (b"", H))]
+            Q = lambda *q, ln=1: json.dumps({"len": ln, "cues": q})
+            ac = [await go("POST", "/api/app/recapaac", data=b, headers=h2) for b, h2 in (
+                (Q([.2, .1, 2.6, -9, 1, -.5]), H), ("{}", {}), ("", H), (Q([.2, .1, 2.6, -9, 0, 0]), H), (Q([.2, .1, float("nan"), -9, 1, 0]), H), (Q(ln=90), H))]
             fr, a, k = 0, ac[0][2], 0
             while k + 7 < len(a) and a[k] == 255:
                 k += (a[k + 3] & 3) << 11 | a[k + 4] << 3 | a[k + 5] >> 5
@@ -1376,7 +1376,7 @@ async def yearly_recap():
                 sd.append(await webapp._recap_doc(webapp._EXT0 + 1, __file__, "x"))
             finally:
                 httpx.AsyncClient.post = op
-            check(f"718: AAC {[x[0] for x in ac]}, {fr} kadr; hujjat {docs[0][:3]}, {[x['sent'] for x in sd[:2]]}", [x[0] for x in ac] == [200, 403, 400] and 46 <= fr <= 50 and k == len(a)
+            check(f"718: AAC {[x[0] for x in ac]}, {fr} kadr; hujjat {docs[0][:3]}, {[x['sent'] for x in sd[:2]]}", [x[0] for x in ac] == [200, 403, 400, 400, 400, 400] and 46 <= fr <= 50 and k == len(a)
                   and docs[0] == ("sendDocument", {"chat_id": "5", "disable_content_type_detection": "true"}, "trade-controller-recap.mp4", len(mp4)) and sd[0]["sent"] and not sd[1]["sent"] and sd[1]["url"] and sd[2] is False and len(docs) == 2)
             gs, gh, body = await go("GET", "/rf/" + j["url"].split("/rf/")[1])
             s3 = [(await go("GET", "/r3/" + n))[0] for n in ("recap3d.js", "three-0.170.0.min.js", "glyphs.json", "unbounded.woff2", "LICENSE-three", "..%2F..%2Fconfig.py")]

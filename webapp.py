@@ -5232,7 +5232,7 @@ async def self_check(_app=None):
         bad += 0 if ok_m else 1
         log.info("SELFCHECK mexc spot — BTC/ETH %s", "ok" if ok_m else "XATO")
         try:                                                   # 718: sarxisob tovushi (ffmpeg) shu serverda ishlaydimi
-            aac = await _aac(bytes(192000))
+            aac = await asyncio.to_thread(recap_aac, 2.0, [[.1, .1, 1.5, -9, 1, 0]])
         except Exception as e:
             log.warning("SELFCHECK AAC: %s", type(e).__name__)
             aac = None
@@ -5962,42 +5962,69 @@ _RF_RL: dict = {}
 _AAC_SEM = asyncio.Semaphore(2)
 
 
-async def _aac(pcm: bytes) -> bytes | None:
-    """PCM (s16le, 48 kHz, stereo) → AAC (ADTS); xato bo'lsa None."""
+_SFX: dict = {}
+
+
+def _ff(args: list, data: bytes) -> bytes:
+    import subprocess
     import imageio_ffmpeg
-    async with _AAC_SEM:
-        p = await asyncio.create_subprocess_exec(
-            imageio_ffmpeg.get_ffmpeg_exe(), "-v", "error", "-f", "s16le", "-ar", "48000", "-ac", "2", "-i", "-", "-c:a", "aac", "-b:a", "128k", "-f", "adts", "-",
-            stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
-        try:
-            out, err = await asyncio.wait_for(p.communicate(pcm), 30)
-        except BaseException:
-            if p.returncode is None:
-                p.kill()
-            raise
-    if p.returncode or not out:
-        log.warning("Sarxisob tovushi kodlanmadi: %s", err.decode(errors="replace")[:200])
-        return None
-    return out
+    r = subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(), "-v", "error", *args], input=data, capture_output=True, timeout=30)
+    if r.returncode or not r.stdout:
+        raise RuntimeError(r.stderr.decode(errors="replace")[:200] or "bo'sh")
+    return r.stdout
+
+
+def recap_aac(length: float, cues: list) -> bytes:
+    """719: rolik tovushi. cues: [boshlanish s, sprite'dagi joyi s, uzunlik s, dB, tezlik, chap/o'ng] (recap3d.js `P.cues`) → AAC (ADTS, 48 kHz stereo).
+    Zanjir ilovadagi `bus` kabi: ostida past bas, ×2.1, kompressor."""
+    import numpy as np
+    sr = 48000
+    if "a" not in _SFX:
+        with open(os.path.join(_R3_DIR, "sfx.mp3"), "rb") as fh:
+            raw = _ff(["-i", "-", "-f", "f32le", "-ac", "2", "-ar", str(sr), "-"], fh.read())
+        _SFX["a"] = np.frombuffer(raw, np.float32).reshape(-1, 2)
+    src, n = _SFX["a"], round(length * sr)
+    t = np.arange(n) / sr
+    out = np.repeat(sum(v * np.sin(2 * np.pi * h * t) for h, v in ((55, 1), (82.4, .5), (110.3, .25)))[:, None] * .014, 2, 1)
+    for at, off, ln, g, r, p in cues:
+        a, m = round(at * sr), int(ln / r * sr)
+        m = min(m, n - a)
+        x = off * sr + np.arange(max(0, m)) * r                 # qayta o'qish tezligi — ohang
+        x = x[x < len(src) - 1]
+        if not len(x):
+            continue
+        i = x.astype(int)
+        w = src[i] + (src[i + 1] - src[i]) * (x - i)[:, None]
+        w = w * (10 ** (g / 20) * np.minimum(1, np.arange(len(x)) / 288))[:, None]      # 6 ms kirish
+        out[a:a + len(x)] += w * [1 - max(p, 0), 1 + min(p, 0)]
+    return _ff(["-f", "f32le", "-ar", str(sr), "-ac", "2", "-i", "-", "-af", "volume=2.1,acompressor=threshold=-9dB:ratio=12:attack=2:release=120:knee=4:makeup=2.1,alimiter=limit=0.95:level=0",
+                "-c:a", "aac", "-b:a", "160k", "-f", "adts", "-"], out.astype(np.float32).tobytes())
 
 
 async def api_recapaac(request):
-    """718: rolik tovushi PCM (s16le, 48 kHz, stereo) → AAC (ADTS). iPhone brauzeri AAC kodlay olmaydi, tovushsiz MP4'ni Telegram GIF qiladi."""
+    """719: {len, cues} → rolik tovushi (AAC). Telefon tovush kodlamaydi — iPhone'da video ovozsiz chiqardi."""
+    import math
     from urllib.parse import unquote
     uid = _verify(unquote(request.headers.get("X-Init", "")))
     if uid is None:
         raise web.HTTPForbidden()
+    try:
+        d = await request.json()
+        ln, cues = float(d["len"]), [[float(v) for v in q] for q in d["cues"]]
+        ok = 1 <= ln <= 45 and len(cues) <= 200 and all(
+            len(q) == 6 and all(map(math.isfinite, q)) and 0 <= q[0] < ln and 0 <= q[1] < 60 and 0 < q[2] <= 5 and -60 <= q[3] <= 12 and .25 <= q[4] <= 4 and -1 <= q[5] <= 1
+            for q in cues)
+    except (KeyError, TypeError, ValueError):
+        ok = False
+    if not ok:
+        raise web.HTTPBadRequest()
     if not _act_allowed(uid):
         raise web.HTTPTooManyRequests()
-    pcm = bytearray()
-    async for part in request.content.iter_chunked(262144):
-        pcm += part
-        if len(pcm) > 45 * 192000:                               # 45 s
-            raise web.HTTPRequestEntityTooLarge(max_size=45 * 192000, actual_size=len(pcm))
-    if not pcm:
-        raise web.HTTPBadRequest()
-    out = await _aac(bytes(pcm))
-    if not out:
+    try:
+        async with _AAC_SEM:
+            out = await asyncio.to_thread(recap_aac, ln, cues)
+    except Exception as e:
+        log.warning("Sarxisob tovushi yasalmadi: %s: %s", type(e).__name__, e)
         raise web.HTTPServiceUnavailable()
     return web.Response(body=out, content_type="audio/aac", headers=NO_CACHE)
 
@@ -6069,6 +6096,8 @@ async def api_recapfile(request):
         if os.path.exists(tmp):
             os.remove(tmp)
         raise
+    if ext == "mp4":
+        log.info("Sarxisob videosi: %.1f MB, tovush=%s", n / 1e6, re.sub(r"[^a-z]", "", request.headers.get("X-Snd", "?"))[:8] or "?")
     sent = request.headers.get("X-Send") == "1" and await _recap_doc(uid, os.path.join(_RF_DIR, name), f"trade-controller-recap.{ext}")
     return web.json_response({"ok": True, "sent": sent, "url": f"{_recap_base(request)}/rf/{name}"}, headers=NO_CACHE)
 

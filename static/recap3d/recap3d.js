@@ -273,19 +273,13 @@ export async function mount(canvas, p, opt = {}) {
   /* tovush tugmasi: boshida o'chiq; birinchi yoqilganda (bosish ichida) kontekst ochiladi va fayl yuklanadi */
   P.sound = async v => { AU.on = !!v; if (!v) { AU.ac && AU.ac.suspend(); return false } if (!AU.ac) { AU.ac = new (self.AudioContext || self.webkitAudioContext)(); AU.out = bus(AU.ac) } const w = AU.ac.resume(); if (!AU.buf) AU.buf = await sound(AU.ac); await w; return AU.on };
   Object.defineProperty(P, 'muted', {get: () => !AU.on});
-  /* rolik tovushi to'liq (video uchun) */
-  P.audio = async () => { const ac = new OfflineAudioContext(2, Math.round(LEN * 48000), 48000), buf = await sound(ac), out = bus(ac); CUES.forEach(q => hit(ac, out, buf, q, q.s)); return ac.startRendering() };
-  /* 718: AAC yo'lagi. iPhone brauzeri AAC kodlay olmaydi — tovushsiz MP4'ni Telegram GIF'ga aylantiradi. Tartib: qurilma o'zi → server
-     (opt.aac: PCM → ADTS) → jim yo'lak; yo'lak har doim bor. Qaytadi: [muxer'ga qo'shuvchi funksiyalar] */
-  P.track = async () => { let b = null; try { b = await P.audio() } catch (e) { console.warn('recap audio', e) }
-    if (b && typeof AudioEncoder != 'undefined') try { const c = {codec: 'mp4a.40.2', sampleRate: 48000, numberOfChannels: 2, bitrate: 128000};
-      if ((await AudioEncoder.isConfigSupported(c)).supported) { const L = b.getChannelData(0), Rr = b.getChannelData(1), ch = []; let er = null; const e = new AudioEncoder({output: (x, m) => ch.push(mx => mx.addAudioChunk(x, m)), error: x => { er = x }}); e.configure(c);
-        for (let i = 0; i < L.length; i += 4800) { const n = Math.min(4800, L.length - i), d = new Float32Array(n * 2); d.set(L.subarray(i, i + n)); d.set(Rr.subarray(i, i + n), n); const x = new AudioData({format: 'f32-planar', sampleRate: 48000, numberOfFrames: n, numberOfChannels: 2, timestamp: Math.round(i / 48000 * 1e6), data: d}); e.encode(x); x.close() }
-        await e.flush(); e.close(); if (er) throw er; if (ch.length) return Object.assign(ch, {snd: 1}) } } catch (e) { console.warn('recap audio', e) }
-    let fr = [], snd = 0;
-    if (b && opt.aac) try { const L = b.getChannelData(0), Rr = b.getChannelData(1), d = new Int16Array(L.length * 2); for (let i = 0; i < L.length; i++) { d[i * 2] = cl(L[i], -1) * 32767; d[i * 2 + 1] = cl(Rr[i], -1) * 32767 }
-      const a = new Uint8Array(await opt.aac(d.buffer)); for (let i = 0; i + 7 < a.length;) { const n = (a[i + 3] & 3) << 11 | a[i + 4] << 3 | a[i + 5] >> 5; if (a[i] != 255 || n < 8 || i + n > a.length) throw Error('adts'); fr.push(a.slice(i + 7, i + n)); i += n } snd = 1 } catch (e) { fr = []; console.warn('recap aac', e) }
-    if (!fr.length) { snd = 0; fr = Array(Math.ceil(LEN * 48000 / 1024)).fill(new Uint8Array([33, 0, 73, 144, 2, 25, 0, 35, 128])) }
+  /* 719: video tovushi serverda yig'iladi (opt.aac: hodisalar ro'yxati → ADTS) — telefon brauzerining tovush kodlovchisiga tayanilmaydi
+     (iPhone: video ovozsiz chiqardi). Olinmasa jim yo'lak: tovushsiz MP4'ni Telegram GIF'ga aylantiradi. snd — tovush haqiqatan bormi */
+  P.cues = CUES.map(q => [q.s, q.o, q.len, q.g, q.r, q.p].map(v => Math.round(v * 1e4) / 1e4));
+  P.track = async () => { let fr = [], snd = false;
+    for (let k = 0; k < 2 && opt.aac && !snd; k++) try { const a = new Uint8Array(await opt.aac({len: LEN, cues: P.cues})); fr = [];
+      for (let i = 0; i < a.length;) { const n = (a[i + 3] & 3) << 11 | a[i + 4] << 3 | a[i + 5] >> 5; if (a[i] != 255 || n < 8 || i + n > a.length) throw Error('adts'); fr.push(a.slice(i + 7, i + n)); i += n } snd = fr.length > 40 } catch (e) { console.warn('recap aac', e) }
+    if (!snd) fr = Array(Math.ceil(LEN * 48000 / 1024)).fill(new Uint8Array([33, 0, 73, 144, 2, 25, 0, 35, 128]));
     const us = i => Math.round(i * 1024 / 48000 * 1e6), m = {decoderConfig: {codec: 'mp4a.40.2', sampleRate: 48000, numberOfChannels: 2, description: new Uint8Array([17, 144])}};
     return Object.assign(fr.map((x, i) => mx => mx.addAudioChunkRaw(x, 'key', us(i), us(i + 1) - us(i), i ? undefined : m)), {snd}) };
   /* rasm: hozir ekrandagi karta, 4K */

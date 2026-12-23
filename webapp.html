@@ -5593,8 +5593,8 @@ function yrSnd(){var Y=YR,p=Y&&Y.pl;if(!p||p.busy)return;tick();var on=p.muted,b
 function yrSmall(){YR.big=0;var e=document.querySelector('.yr.big');if(e)e.classList.remove('big');var b=document.getElementById('yrbg');if(b)b.hidden=true}
 /* 718: tovushni server AAC qiladi (iPhone); yrFile — asl sifatda fayl: Telegram'da bot chatiga hujjat, aks holda yuklab olinadi */
 function yrInit(){return{'X-Init':encodeURIComponent(tg&&tg.initData||'')}}
-function yrAac(b){return fetch('/api/app/recapaac',{method:'POST',headers:yrInit(),body:b}).then(function(r){if(!r.ok)throw r.status;return r.arrayBuffer()})}
-function yrFile(){var Y=YR,f=Y.file;if(!f||Y.up)return;if(!tg||!tg.downloadFile){yrDl(f);return}var h=yrInit();h['Content-Type']=f.type;h['X-Send']='1';Y.up=1;yrBtns();
+function yrAac(b){return fetch('/api/app/recapaac',{method:'POST',headers:yrInit(),body:JSON.stringify(b)}).then(function(r){if(!r.ok)throw r.status;return r.arrayBuffer()})}
+function yrFile(){var Y=YR,f=Y.file;if(!f||Y.up)return;if(!tg||!tg.downloadFile){yrDl(f);return}var h=yrInit();h['Content-Type']=f.type;h['X-Send']='1';h['X-Snd']=Y.sn||'';Y.up=1;yrBtns();
  fetch('/api/app/recapfile',{method:'POST',headers:h,body:f}).then(function(r){if(!r.ok)throw r.status;return r.json()}).then(function(r){if(r.sent){toast(esc(Y.d.tx.sent));haptic('success')}else try{tg.downloadFile({url:r.url,file_name:f.name})}catch(e){openLink(r.url)}})
  .catch(function(){toast(esc(Y.d.tx.err))}).then(function(){Y.up=0;if(YR===Y)yrBtns()})}
 function yrTick(t){var p=YR&&YR.pl;if(!p)return;if(YR.big){var g=document.getElementById('yrbg'),fin=t>=p.stops[p.stops.length-1]-.001;if(g&&g.hidden==fin)g.hidden=!fin}var u=document.querySelectorAll('.yrb u'),n=p.acts.length;p.acts.forEach(function(a,i){var e=i==n-1?p.stops[n-1]:p.stops[i];if(u[i])u[i].style.transform='scaleX('+Math.max(0,Math.min(1,(t-a[0])/(e-a[0])))+')'})}
@@ -5608,11 +5608,11 @@ function yrShare(){var Y=YR;if(!Y.pl||Y.busy)return;if(Y.d.cards){yrCopy();Y.pl.
  if(Y.file){yrCopy();yrSend(Y.file);return}
  Y.busy=1;yrBtns();var pc=function(k,q){var e=document.getElementById('yrpc');if(e)e.textContent=Y.d.tx.vid+' '+(q?q+' ':'')+Math.round(k*100)+'%'},pl=Y.pl;
  pl.video(pc).catch(function(e){try{console.warn('recap video',e)}catch(_){}return null}).then(function(b){if(YR!==Y||Y.pl!==pl)return;if(b)return b;toast(esc(Y.d.tx.nov));return pl.still()})
-  .then(function(b){if(YR!==Y||!b)return;Y.busy=0;Y.file=yrF(b);Y.q=b.q||'';yrBtns();haptic('success')}).catch(function(){Y.busy=0;if(YR===Y){yrBtns();toast(esc(Y.d.tx.err))}})}
+  .then(function(b){if(YR!==Y||!b)return;Y.busy=0;Y.file=yrF(b);Y.q=b.q||'';Y.sn=b.snd?'ha':'yoq';yrBtns();haptic('success');if(b.type=='video/mp4'&&b.snd===false)toast(esc(Y.d.tx.nosnd),6000)}).catch(function(){Y.busy=0;if(YR===Y){yrBtns();toast(esc(Y.d.tx.err))}})}
 function yrImg(){var Y=YR;if(!Y.pl||Y.busy)return;Y.pl.still().then(function(b){yrDl(yrF(b))}).catch(function(){toast(esc(Y.d.tx.err))})}
 function yrSend(f){try{if(navigator.canShare&&navigator.canShare({files:[f]})){navigator.share({files:[f]}).catch(function(e){if(e&&e.name!='AbortError')yrDl(f)});return}}catch(e){}yrDl(f)}
 function yrDl(f){var Y=YR;if(tg&&tg.downloadFile&&(!tg.isVersionAtLeast||tg.isVersionAtLeast('8.0'))){   /* Telegram: fayl faqat https havoladan saqlanadi */
-  toast(esc(t('wait')));fetch('/api/app/recapfile',{method:'POST',headers:{'X-Init':encodeURIComponent(tg.initData||''),'Content-Type':f.type},body:f}).then(function(r){if(!r.ok)throw r.status;return r.json()}).then(function(r){try{tg.downloadFile({url:r.url,file_name:f.name})}catch(e){openLink(r.url)}}).catch(function(){toast(esc(Y.d.tx.err))});return}
+  toast(esc(t('wait')));fetch('/api/app/recapfile',{method:'POST',headers:Object.assign(yrInit(),{'Content-Type':f.type,'X-Snd':Y.sn||''}),body:f}).then(function(r){if(!r.ok)throw r.status;return r.json()}).then(function(r){try{tg.downloadFile({url:r.url,file_name:f.name})}catch(e){openLink(r.url)}}).catch(function(){toast(esc(Y.d.tx.err))});return}
  var a=document.createElement('a'),u=URL.createObjectURL(f);a.href=u;a.download=f.name;document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(u)},60000)}
 
 /* 615: Kontent mukofoti — Instagram/TikTok video, ko'rishlar bosqichi uchun $ (admin qo'lda tekshiradi) */
