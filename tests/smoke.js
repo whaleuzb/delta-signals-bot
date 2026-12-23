@@ -379,6 +379,8 @@ const TG = () => { window.Telegram = {WebApp: {initData: 'user=%7B%22id%22%3A5%7
     await p.click('#lwset .shd b'); await p.waitForTimeout(100);
     const closed = await p.evaluate(() => !document.getElementById('cpop'));
     const dr = await p.evaluate(() => { const h = setCtl('s.c', 'c', '#ffffff'); return h.indexOf('cpb') > 0 && h.indexOf('data-ca') < 0 });
+    const it = await p.evaluate(() => { indLSave([{id: 'zz', t: 'ema', p: {len: 20}}]); indDlg('zz'); return document.getElementById('lwset').textContent });
+    check(`715: indikator sozlamasida o'z yozuvlari («${it.slice(0, 60)}»)`, /Kirish/.test(it) && /Uslub/.test(it) && !/G'oya/.test(it));
     await ctx.close();
     check(`701: rang oynasi — qatorlar ${JSON.stringify(rows)}, palitra ${JSON.stringify(pal)}, tana ${s1.cs.up}, chegara ${s2.bu}`,
       JSON.stringify(rows) == '[2,2,2]' && pal && pal.rows == 9 && pal.sw == 80 && pal.op && s1.cs.up == '#2962ff' && !s1.open
