@@ -487,10 +487,13 @@ const TG = () => { window.Telegram = {WebApp: {initData: 'user=%7B%22id%22%3A5%7
     const p = await ctx.newPage(); p.on('pageerror', e => errs.push(e.message)); await p.addInitScript(() => localStorage.getItem('tc_voice') || localStorage.setItem('tc_voice', '0'));
     await p.goto('http://x.test/app'); await p.waitForTimeout(1000); const off = polls;
     await p.evaluate(() => { var a = document.getElementById('adm'); if (a) a.remove(); go('profile') }); await p.waitForTimeout(300); const row = await p.evaluate(() => /Ovozli xabarlar/.test(document.getElementById('view').textContent));
+    const got = []; p.on('request', r => { const m = /voice\/(ev-.*)\.mp3/.exec(r.url()); if (m) got.push(m[1]) });
     await p.click('button[aria-pressed=false]'); await p.waitForTimeout(3500);
     const t = await p.evaluate(() => [__pl.length, document.getElementById('toast').textContent, evVoice(), !document.querySelector('#toast b b')]);
+    await p.evaluate(() => [...document.querySelectorAll('.chip[onclick*=evPack]')].filter(x => x.textContent == 'Luna ♀')[0].click()); await p.waitForTimeout(150);
+    await p.evaluate(() => [...document.querySelectorAll('.chip[onclick*=evPack]')].filter(x => x.textContent == 'Dilzoda ♀')[0].click()); await p.waitForTimeout(500); t.push(await p.evaluate(() => evPack() + document.querySelectorAll('.chip[onclick*=evPack]').length)); if (process.env.SHOT) { await p.evaluate(() => [...document.querySelectorAll('h3')].filter(x => /Ovozli/.test(x.textContent))[0].scrollIntoView()); await p.screenshot({path: process.env.SHOT + 'v.png'}) }
     await ctx.close();
-    check(`715: ovozli xabar — o'chiqda ${off} so'rov, ovoz ${t[0]} ta, «${t[1]}»`, off == 0 && row && t[0] == 2 && /Narx alerti · SOLUSDT/.test(t[1]) && t[2] && t[3] && polls >= 2 && !errs.length);
+    check(`715: ovozli xabar — o'chiqda ${off} so'rov, ovoz ${t[0]} ta, «${t[1]}»`, off == 0 && row && t[0] == 2 && /Narx alerti · SOLUSDT/.test(t[1]) && t[2] && t[3] && t[4] == 'uz-f10' && got[0] == 'ev-uz-m' && got.indexOf('ev-en-1') > 0 && polls >= 2 && !errs.length);
     if (errs.length) console.log('   ', errs.slice(0, 3).join(' | '));
   }
   await b.close();

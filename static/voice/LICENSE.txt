@@ -1,1 +1,2 @@
-ev.mp3 — «Order filled», «Take profit filled» va h.k.: Kokoro-82M ovoz modeli (Apache License 2.0, af_heart) bilan yaratilgan; ohanglar o'zimizniki.
+uz-m, en-m — loyiha egasining o'z ovozi (ElevenLabs, uning hisobi va ruxsati bilan); uz-f «Dilzoda», en-f «Mia» — ElevenLabs Voice Library.
+en-1..en-6 — Kokoro-82M ovoz modeli (Apache License 2.0) bilan yaratilgan. Ohanglar o'zimizniki.

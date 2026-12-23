@@ -1479,7 +1479,9 @@ async def voice_events():
     check(f"715: simulyator {ks}", ks == ["filled", "tp"])
     js = open(os.path.join(os.path.dirname(webapp.__file__), "static/voice/ev.js"), encoding="utf-8").read()
     M = json.loads(__import__("re").search(r"var M=(.*?);", js).group(1))
-    check("715: har ovoz turi uchun yozuv bor", set(M) == {"filled", "tp", "sl", "closed", "alert", "liq"})
+    vd = os.path.join(os.path.dirname(webapp.__file__), "static/voice")
+    check("715: har til/ovozda har hodisa yozuvi va fayli bor", set(M) == {"uz-m", "uz-f", "en-m", "en-f"} | {f"en-{i}" for i in range(1, 7)} and all(
+        set(v) == {"filled", "tp", "sl", "closed", "alert", "liq"} and os.path.getsize(f"{vd}/ev-{k}.mp3") > 50_000 for k, v in M.items()))
     for d in (notify.EV, notify.LIVE, notify.EV_WAIT, notify.STATE, notify.SIG_SEEN):
         d.clear()
 

@@ -6358,7 +6358,7 @@ def routes() -> list:
         web.get("/desk", desk_page),
         web.get("/upd.js", upd_js),
         web.post("/api/app/ev", api_ev),
-        web.get(r"/voice/{name:ev\.(?:js|mp3)}", voice_file),
+        web.get(r"/voice/{name:(?:ev\.js|ev-(?:en-[fm1-6]|uz-[fm])\.mp3)}", voice_file),
         web.get(r"/dl/{k:(apk|exe|dmg)}", dl_file),
         web.get("/api/app/ver", api_app_ver),
         web.get("/web", web_entry),
