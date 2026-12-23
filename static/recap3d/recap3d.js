@@ -4,8 +4,9 @@
 import * as T from './three-0.170.0.min.js';
 
 const W = 720, H = 1280;                                    // mantiqiy o'lcham; haqiqiy piksellar = W·k × H·k
+// 718: 4K 12.5 Mbit/s — ~45 MB (bot faylni 50 MB gacha yuboradi); 20 Mbit/s bilan farqi ko'zga ko'rinmaydi (SSIM 0.9982 / 0.9988)
 // video sifati: yuqoridan boshlanadi, qurilma ko'tarmasa yoki juda sekin bo'lsa — keyingisi
-export const Q = [{n: '4K · 60 fps', k: 3, fps: 60, br: 20e6, q: 2, c: ['avc1.640034', 'avc1.640033', 'hvc1.1.6.L156.B0']},
+export const Q = [{n: '4K · 60 fps', k: 3, fps: 60, br: 12.5e6, q: 2, c: ['avc1.640034', 'avc1.640033', 'hvc1.1.6.L156.B0']},
   {n: '1080p · 60 fps', k: 1.5, fps: 60, br: 8e6, q: 4, c: ['avc1.64002a', 'avc1.4d402a']}, {n: '720p · 30 fps', k: 1, fps: 30, br: 2e6, q: 6, c: ['avc1.4d401f', 'avc1.42e01f', 'avc1.640028']}];
 const SLOW = 240;                                          // s: shundan uzoq cho'zilsa sifat pasaytiriladi
 const LIME = '#c2f23a', RED = '#ff4d55', INK = '#f5f5f7', MUT = 'rgba(214,218,208,.72)';
@@ -274,27 +275,37 @@ export async function mount(canvas, p, opt = {}) {
   Object.defineProperty(P, 'muted', {get: () => !AU.on});
   /* rolik tovushi to'liq (video uchun) */
   P.audio = async () => { const ac = new OfflineAudioContext(2, Math.round(LEN * 48000), 48000), buf = await sound(ac), out = bus(ac); CUES.forEach(q => hit(ac, out, buf, q, q.s)); return ac.startRendering() };
+  /* 718: AAC yo'lagi. iPhone brauzeri AAC kodlay olmaydi — tovushsiz MP4'ni Telegram GIF'ga aylantiradi. Tartib: qurilma o'zi → server
+     (opt.aac: PCM → ADTS) → jim yo'lak; yo'lak har doim bor. Qaytadi: [muxer'ga qo'shuvchi funksiyalar] */
+  P.track = async () => { let b = null; try { b = await P.audio() } catch (e) { console.warn('recap audio', e) }
+    if (b && typeof AudioEncoder != 'undefined') try { const c = {codec: 'mp4a.40.2', sampleRate: 48000, numberOfChannels: 2, bitrate: 128000};
+      if ((await AudioEncoder.isConfigSupported(c)).supported) { const L = b.getChannelData(0), Rr = b.getChannelData(1), ch = []; let er = null; const e = new AudioEncoder({output: (x, m) => ch.push(mx => mx.addAudioChunk(x, m)), error: x => { er = x }}); e.configure(c);
+        for (let i = 0; i < L.length; i += 4800) { const n = Math.min(4800, L.length - i), d = new Float32Array(n * 2); d.set(L.subarray(i, i + n)); d.set(Rr.subarray(i, i + n), n); const x = new AudioData({format: 'f32-planar', sampleRate: 48000, numberOfFrames: n, numberOfChannels: 2, timestamp: Math.round(i / 48000 * 1e6), data: d}); e.encode(x); x.close() }
+        await e.flush(); e.close(); if (er) throw er; if (ch.length) return Object.assign(ch, {snd: 1}) } } catch (e) { console.warn('recap audio', e) }
+    let fr = [], snd = 0;
+    if (b && opt.aac) try { const L = b.getChannelData(0), Rr = b.getChannelData(1), d = new Int16Array(L.length * 2); for (let i = 0; i < L.length; i++) { d[i * 2] = cl(L[i], -1) * 32767; d[i * 2 + 1] = cl(Rr[i], -1) * 32767 }
+      const a = new Uint8Array(await opt.aac(d.buffer)); for (let i = 0; i + 7 < a.length;) { const n = (a[i + 3] & 3) << 11 | a[i + 4] << 3 | a[i + 5] >> 5; if (a[i] != 255 || n < 8 || i + n > a.length) throw Error('adts'); fr.push(a.slice(i + 7, i + n)); i += n } snd = 1 } catch (e) { fr = []; console.warn('recap aac', e) }
+    if (!fr.length) { snd = 0; fr = Array(Math.ceil(LEN * 48000 / 1024)).fill(new Uint8Array([33, 0, 73, 144, 2, 25, 0, 35, 128])) }
+    const us = i => Math.round(i * 1024 / 48000 * 1e6), m = {decoderConfig: {codec: 'mp4a.40.2', sampleRate: 48000, numberOfChannels: 2, description: new Uint8Array([17, 144])}};
+    return Object.assign(fr.map((x, i) => mx => mx.addAudioChunkRaw(x, 'key', us(i), us(i + 1) - us(i), i ? undefined : m)), {snd}) };
   /* rasm: hozir ekrandagi karta, 4K */
   P.still = () => { const was = P.playing; P.pause(); const [i0, a0] = [idle, amp]; idle = amp = 0; size(3); draw(P.t); idle = i0; amp = a0; return new Promise((ok, no) => canvas.toBlob(b => { if (!P.dead) { size(LK, P.small ? .6 : LK); draw(P.t); was && P.play() } b ? ok(b) : no(Error('blob')) }, 'image/jpeg', .92)) };
   /* Stories videosi: kadrma-kadr H.264 (4K'da kerak bo'lsa HEVC) → MP4, real vaqtdan mustaqil. Hech bir sifat qo'llanmasa — null */
   P.video = async (on, o = {}) => {
     if (typeof VideoEncoder == 'undefined' || typeof VideoFrame == 'undefined') return null;
     const {Muxer, ArrayBufferTarget} = await import('./mp4-muxer-5.1.5.js'); const was = P.playing, i0 = idle, a0 = amp; P.pause(); P.busy = true; idle = amp = 0; AU.ac && AU.ac.suspend();
-    let au = null; try { const c = {codec: 'mp4a.40.2', sampleRate: 48000, numberOfChannels: 2, bitrate: 128000};         // AAC bo'lmasa video ovozsiz chiqadi
-      if (typeof AudioEncoder != 'undefined' && (await AudioEncoder.isConfigSupported(c)).supported) { const b = await P.audio(), L = b.getChannelData(0), Rr = b.getChannelData(1), ch = []; let er = null; const e = new AudioEncoder({output: (x, m) => ch.push([x, m]), error: x => { er = x }}); e.configure(c);
-        for (let i = 0; i < L.length; i += 4800) { const n = Math.min(4800, L.length - i), d = new Float32Array(n * 2); d.set(L.subarray(i, i + n)); d.set(Rr.subarray(i, i + n), n); const x = new AudioData({format: 'f32-planar', sampleRate: 48000, numberOfFrames: n, numberOfChannels: 2, timestamp: Math.round(i / 48000 * 1e6), data: d}); e.encode(x); x.close() }
-        await e.flush(); e.close(); if (er) throw er; au = ch } } catch (e) { console.warn('recap audio', e) }
+    const au = await P.track();
     try { for (const q of Q.slice(o.from || 0)) { const w = W * q.k, h = H * q.k; let cfg = null, hv = false;
         for (const codec of q.c) { hv = codec[0] == 'h'; const c = {codec, width: w, height: h, bitrate: q.br, framerate: q.fps, ...(hv ? {hevc: {format: 'hevc'}} : {avc: {format: 'avc'}})}; try { if ((await VideoEncoder.isConfigSupported(c)).supported) { cfg = c; break } } catch (e) {} }
         if (!cfg) continue;
         const last = q == Q[Q.length - 1]; let en = null, err = null;
-        try { const target = new ArrayBufferTarget(), mx = new Muxer({target, video: {codec: hv ? 'hevc' : 'avc', width: w, height: h, frameRate: q.fps}, ...(au ? {audio: {codec: 'aac', numberOfChannels: 2, sampleRate: 48000}} : {}), fastStart: 'in-memory'}); size(q.k); au && au.forEach(([x, m]) => mx.addAudioChunk(x, m));
+        try { const target = new ArrayBufferTarget(), mx = new Muxer({target, video: {codec: hv ? 'hevc' : 'avc', width: w, height: h, frameRate: q.fps}, audio: {codec: 'aac', numberOfChannels: 2, sampleRate: 48000}, fastStart: 'in-memory'}); size(q.k); au.forEach(f => f(mx));
           en = new VideoEncoder({output: (c, m) => mx.addVideoChunk(c, m), error: e => { err = e }}); en.configure(cfg); const N = Math.floor(LEN * q.fps), t0 = performance.now(); let slowQ = false;
           for (let i = 0; i < N; i++) { if (P.dead) throw Error('stop'); if (err) throw err; draw(i / q.fps); const f = new VideoFrame(canvas, {timestamp: Math.round(i * 1e6 / q.fps), duration: Math.round(1e6 / q.fps)}); en.encode(f, {keyFrame: i % (q.fps * 2) == 0}); f.close();
             if (i % 3 == 0) { on && on(i / N, q.n); await new Promise(r => setTimeout(r, 0)) } while (en.encodeQueueSize > q.q && !err) await new Promise(r => setTimeout(r, 6));
             if (!last && !o.force && i == 45 && (performance.now() - t0) / 1000 / 46 * N > SLOW) { slowQ = true; break } }
           if (slowQ) continue;
-          await en.flush(); if (err) throw err; mx.finalize(); return Object.assign(new Blob([target.buffer], {type: 'video/mp4'}), {q: q.n, snd: !!au}) }
+          await en.flush(); if (err) throw err; mx.finalize(); return Object.assign(new Blob([target.buffer], {type: 'video/mp4'}), {q: q.n, snd: !!au.snd}) }
         catch (e) { if (P.dead || last) throw e; console.warn('recap video ' + q.n, e) }                      // kodlovchi yoki xotira yetmadi — pastroq sifat
         finally { try { en && en.close() } catch (e) {} } }
       return null }

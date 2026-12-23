@@ -1343,7 +1343,7 @@ async def yearly_recap():
     ov = webapp.VERIFY
     webapp.VERIFY = lambda x: 5 if x == "ok ў" else None
     app = aw.Application()
-    app.add_routes([x for x in webapp.routes() if "/rf/" in x.path or "recapfile" in x.path or "/r3/" in x.path])
+    app.add_routes([x for x in webapp.routes() if "/rf/" in x.path or "/recapfile" in x.path or "/recapaac" in x.path or "/r3/" in x.path])
     try:
         async with TestClient(TestServer(app)) as c:
             H = {"X-Init": "ok%20%D1%9E"}
@@ -1356,6 +1356,28 @@ async def yearly_recap():
             webapp._RF_MAX = om
             left = [f for f in os.listdir(webapp._RF_DIR) if "." not in f]
             j = json.loads((await go("POST", "/api/app/recapfile", data=mp4, headers=H))[2])
+            # 718: tovush serverda AAC (ADTS) bo'ladi; fayl bot chatiga hujjat — hajm va hisob chegarasi bilan
+            import httpx
+            import math
+            pcm = b"".join(int(9000 * math.sin(i / 8)).to_bytes(2, "little", signed=True) * 2 for i in range(48000))
+            ac = [await go("POST", "/api/app/recapaac", data=b, headers=h2) for b, h2 in ((pcm, H), (b"x", {}), (b"", H))]
+            fr, a, k = 0, ac[0][2], 0
+            while k + 7 < len(a) and a[k] == 255:
+                k += (a[k + 3] & 3) << 11 | a[k + 4] << 3 | a[k + 5] >> 5
+                fr += 1
+            docs, op = [], httpx.AsyncClient.post
+            async def fake(self, u, **q):
+                docs.append((u.rsplit("/", 1)[1], q["data"], q["files"]["document"][0], len(q["files"]["document"][1].read())))
+                return httpx.Response(200, json={"ok": len(docs) < 2, "description": "blocked"})
+            httpx.AsyncClient.post = fake
+            try:
+                X = {**H, "X-Send": "1"}
+                sd = [json.loads((await go("POST", "/api/app/recapfile", data=mp4, headers=X))[2]) for _ in range(2)]
+                sd.append(await webapp._recap_doc(webapp._EXT0 + 1, __file__, "x"))
+            finally:
+                httpx.AsyncClient.post = op
+            check(f"718: AAC {[x[0] for x in ac]}, {fr} kadr; hujjat {docs[0][:3]}, {[x['sent'] for x in sd[:2]]}", [x[0] for x in ac] == [200, 403, 400] and 46 <= fr <= 50 and k == len(a)
+                  and docs[0] == ("sendDocument", {"chat_id": "5", "disable_content_type_detection": "true"}, "trade-controller-recap.mp4", len(mp4)) and sd[0]["sent"] and not sd[1]["sent"] and sd[1]["url"] and sd[2] is False and len(docs) == 2)
             gs, gh, body = await go("GET", "/rf/" + j["url"].split("/rf/")[1])
             s3 = [(await go("GET", "/r3/" + n))[0] for n in ("recap3d.js", "three-0.170.0.min.js", "glyphs.json", "unbounded.woff2", "LICENSE-three", "..%2F..%2Fconfig.py")]
     finally:

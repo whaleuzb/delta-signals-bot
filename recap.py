@@ -204,6 +204,8 @@ TX = {
     "live": ("Yil hali tugamadi — raqamlar 31-dekabrgacha yangilanadi", "Год ещё не закончился — цифры обновляются до 31 декабря",
              "The year isn't over yet. Numbers update until December 31"),
     "ig": ("Instagram Stories'ga ulashish", "Поделиться в Instagram Stories", "Share to Instagram Stories"),
+    "fl": ("Asl sifatda fayl qilib olish", "Скачать файлом в исходном качестве", "Get the original file"),
+    "sent": ("Fayl bot chatiga yuborildi", "Файл отправлен в чат бота", "The file is in your bot chat"),
     "mk": ("Stories videosini tayyorlash", "Подготовить видео для Stories", "Make the Stories video"),
     "sum_pct": ("Savdolar foizi yig'indisi", "Сумма процентов по сделкам", "Sum of trade percentages"),
     "save": ("Rasmni saqlash", "Сохранить картинку", "Save image"), "copy": ("Havolani nusxalash", "Скопировать ссылку", "Copy link"),

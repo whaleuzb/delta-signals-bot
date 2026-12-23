@@ -5231,6 +5231,13 @@ async def self_check(_app=None):
             ok_m = False
         bad += 0 if ok_m else 1
         log.info("SELFCHECK mexc spot — BTC/ETH %s", "ok" if ok_m else "XATO")
+        try:                                                   # 718: sarxisob tovushi (ffmpeg) shu serverda ishlaydimi
+            aac = await _aac(bytes(192000))
+        except Exception as e:
+            log.warning("SELFCHECK AAC: %s", type(e).__name__)
+            aac = None
+        bad += not aac
+        log.info("SELFCHECK AAC — %s", "ok" if aac else "XATO")
         (log.info if not bad else log.warning)("SELFCHECK YAKUN: %s", "ok" if not bad else f"xato {bad}")
     _CEX_BG.add(asyncio.get_running_loop().create_task(run()))
 
@@ -5952,6 +5959,66 @@ _RF_DIR = os.path.join(tempfile.gettempdir(), "tc_recap")
 _RF_MAX = 120 * 1024 * 1024      # 709: 4K 60 fps ~70 MB
 _RF_TOTAL = 2 * 1024 ** 3         # diskdagi jami — oshsa eng eskisi o'chiriladi
 _RF_RL: dict = {}
+_AAC_SEM = asyncio.Semaphore(2)
+
+
+async def _aac(pcm: bytes) -> bytes | None:
+    """PCM (s16le, 48 kHz, stereo) → AAC (ADTS); xato bo'lsa None."""
+    import imageio_ffmpeg
+    async with _AAC_SEM:
+        p = await asyncio.create_subprocess_exec(
+            imageio_ffmpeg.get_ffmpeg_exe(), "-v", "error", "-f", "s16le", "-ar", "48000", "-ac", "2", "-i", "-", "-c:a", "aac", "-b:a", "128k", "-f", "adts", "-",
+            stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
+        try:
+            out, err = await asyncio.wait_for(p.communicate(pcm), 30)
+        except BaseException:
+            if p.returncode is None:
+                p.kill()
+            raise
+    if p.returncode or not out:
+        log.warning("Sarxisob tovushi kodlanmadi: %s", err.decode(errors="replace")[:200])
+        return None
+    return out
+
+
+async def api_recapaac(request):
+    """718: rolik tovushi PCM (s16le, 48 kHz, stereo) → AAC (ADTS). iPhone brauzeri AAC kodlay olmaydi, tovushsiz MP4'ni Telegram GIF qiladi."""
+    from urllib.parse import unquote
+    uid = _verify(unquote(request.headers.get("X-Init", "")))
+    if uid is None:
+        raise web.HTTPForbidden()
+    if not _act_allowed(uid):
+        raise web.HTTPTooManyRequests()
+    pcm = bytearray()
+    async for part in request.content.iter_chunked(262144):
+        pcm += part
+        if len(pcm) > 45 * 192000:                               # 45 s
+            raise web.HTTPRequestEntityTooLarge(max_size=45 * 192000, actual_size=len(pcm))
+    if not pcm:
+        raise web.HTTPBadRequest()
+    out = await _aac(bytes(pcm))
+    if not out:
+        raise web.HTTPServiceUnavailable()
+    return web.Response(body=out, content_type="audio/aac", headers=NO_CACHE)
+
+
+async def _recap_doc(uid: int, path: str, name: str) -> bool:
+    """718: faylni bot chatiga hujjat qilib yuborish — Telegram siqmaydi va GIF qilmaydi (Bot API chegarasi 50 MB)."""
+    import httpx
+    if uid >= _EXT0 or os.path.getsize(path) > 49_000_000:
+        return False
+    try:
+        with open(path, "rb") as fh:
+            async with httpx.AsyncClient(timeout=180) as c:
+                r = (await c.post(f"https://api.telegram.org/bot{config.BOT_TOKEN}/sendDocument",
+                                  data={"chat_id": str(uid), "disable_content_type_detection": "true"},
+                                  files={"document": (name, fh, "application/octet-stream")})).json()
+        if not r.get("ok"):
+            log.info("Sarxisob fayli yuborilmadi (%s): %s", uid, str(r.get("description"))[:120])
+        return bool(r.get("ok"))
+    except (httpx.HTTPError, ValueError) as e:
+        log.warning("Sarxisob fayli yuborilmadi (%s): %s", uid, type(e).__name__)
+        return False
 
 
 async def api_recapfile(request):
@@ -6002,7 +6069,8 @@ async def api_recapfile(request):
         if os.path.exists(tmp):
             os.remove(tmp)
         raise
-    return web.json_response({"ok": True, "url": f"{_recap_base(request)}/rf/{name}"}, headers=NO_CACHE)
+    sent = request.headers.get("X-Send") == "1" and await _recap_doc(uid, os.path.join(_RF_DIR, name), f"trade-controller-recap.{ext}")
+    return web.json_response({"ok": True, "sent": sent, "url": f"{_recap_base(request)}/rf/{name}"}, headers=NO_CACHE)
 
 
 async def recap_file(request):
@@ -6351,6 +6419,7 @@ def routes() -> list:
         web.get("/app", app_page),
         web.post("/api/app/recap", api_recap),
         web.post("/api/app/recapfile", api_recapfile),
+        web.post("/api/app/recapaac", api_recapaac),
         web.get(r"/rf/{name:[A-Za-z0-9_-]{16,40}\.(?:mp4|jpg)}", recap_file),
         web.get(r"/r3/{name:[A-Za-z0-9_.-]+}", recap_static),
         web.get(r"/y/{key:yr[0-9a-f]{18}}", recap_page),
