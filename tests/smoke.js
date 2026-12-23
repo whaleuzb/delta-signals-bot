@@ -274,10 +274,14 @@ const TG = () => { window.Telegram = {WebApp: {initData: 'user=%7B%22id%22%3A5%7
     const ctx = await b.newContext({viewport: {width: 1440, height: 900}}); const p = await ctx.newPage(); const errs = [], R = [];
     p.on('pageerror', e => errs.push(e.message)); await ctx.addInitScript(TG); await route(ctx, R);
     await ctx.addInitScript(() => { try { localStorage.setItem('tc_dsk', JSON.stringify({sid: 'test', user: {id: 5, first_name: 'T'}})) } catch (e) {} });
+    await ctx.route('**/voice/*', r => { const f = path.join(ROOT, 'static/voice', new URL(r.request().url()).pathname.slice(7)); r.fulfill({body: fs.readFileSync(f), contentType: f.endsWith('js') ? 'text/javascript' : 'audio/mpeg'}) });
     await p.goto('http://x.test/desk'); await p.waitForTimeout(2500);
     check('kompyuter: kirgan foydalanuvchi desk qobig\'ida qoladi', new URL(p.url()).pathname == '/desk');
     check('kompyuter: desk sahifasi xatosiz ochildi', errs.length == 0);
     check('kompyuter: yon ro\'yxat yorlig\'i birja/bozor bilan', await p.evaluate(() => sbL('CC.P@by') == 'CCUSDT.P · BY' && sbL('BTC') == 'BTCUSDT'));
+    await p.evaluate(() => topen('set')); await p.waitForTimeout(1000); const v0 = await p.evaluate(() => evPack()); await p.click('[data-a=evp][data-p=en-1]').catch(() => {}); await p.waitForTimeout(600);
+    const v1 = await p.evaluate(() => [evPack(), document.querySelectorAll('[data-a=evp]').length, (document.querySelector('[data-a=evp].on') || {}).textContent]); if (process.env.SHOT) await p.screenshot({path: process.env.SHOT + 'd.png'});
+    check(`715: kompyuter Sozlamalarida ovoz tanlanadi (${v0} → ${v1})`, v0 == 'uz-m' && v1[0] == 'en-1' && v1[1] == 10 && /Luna/.test(v1[2]) && errs.length == 0);
     if (errs.length) console.log('   ', errs.slice(0, 3).join(' | '));
     await ctx.close();
   }
