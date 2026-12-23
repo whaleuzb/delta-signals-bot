@@ -5571,10 +5571,11 @@ function yrOpen(wid,big,ex){tick();yrStop();YR={money:false,ws:wid||0,ex:ex||'',
  var Y=YR;api('recap',{lang:S.lang,ws:Y.ws,ex:Y.ex}).then(function(d){if(YR!==Y||!S.page||S.page.id!='yr')return;if(!d.ok){if(Y.big){closeGroup();return}yrMsg(d.msg);return}Y.d=d;yrDraw();yrMount()})
  .catch(function(){if(YR===Y&&Y.big){closeGroup();return}if(YR===Y)yrMsg(['Yuklanmadi. Qayta urinib ko\'ring.','Не загрузилось. Попробуйте ещё раз.','Couldn\'t load. Please try again.'][gxL()],1)})}
 function yrStop(){if(YR&&YR.pl){YR.pl.destroy();YR.pl=null}}
-function yrMsg(m,re){if(!S.page||S.page.id!='yr')return;document.getElementById('page').innerHTML='<div class="yr"><button class="btn" onclick="closeGroup()">✕</button><p>'+esc(m||'')+'</p>'+(re?'<button class="btn p" onclick="yrOpen('+(YR&&YR.ws||0)+',0,\''+(YR&&YR.ex||'')+'\')">↻</button>':'')+'</div>'}
+function yrMsg(m,re){if(!S.page||S.page.id!='yr')return;document.getElementById('page').innerHTML='<div class="yr"><button class="btn" onclick="closeGroup()">✕</button><p>'+esc(m||'')+'</p>'+(re?'<button class="btn p" onclick="yrTo('+(YR&&YR.ws||0)+',\''+(YR&&YR.ex||'')+'\')">↻</button>':'')+'</div>'}
 /* 717: har birja (Dip Funded, jurnal) alohida — bosilsa o'shaniki ochiladi */
+function yrTo(ws,ex){NAVT=1;setTimeout(function(){NAVT=0},0);yrOpen(ws,0,ex)}   /* 719: tarixga yozilmaydi — ✕ oldingi birjanikiga qaytarmay, yopadi */
 function yrAlts(d){var A=(d.alts||[]).slice();if(d.key&&!A.some(function(a){return a[0]==d.key}))A.push([d.key,0]);if(A.length<2)return'';
- return'<div class="chips" id="yral" style="flex-wrap:wrap">'+A.map(function(a){var n=a[0]=='journal'?d.tx.journal:a[0]=='paper'?d.tx.paper:cexMeta(a[0])[1];return'<span class="chip glass'+(a[0]==d.key?' on':'')+'" onclick="yrOpen(0,0,\''+a[0]+'\')">'+esc(n)+' · '+a[1]+'</span>'}).join('')+'</div>'}
+ return'<div class="chips" id="yral" style="flex-wrap:wrap">'+A.map(function(a){var n=a[0]=='journal'?d.tx.journal:a[0]=='paper'?d.tx.paper:cexMeta(a[0])[1];return'<span class="chip glass'+(a[0]==d.key?' on':'')+'" onclick="yrTo(0,\''+a[0]+'\')">'+esc(n)+' · '+a[1]+'</span>'}).join('')+'</div>'}
 function yrP(){return YR.money?YR.d.pm:YR.d.p}
 function yrDraw(){var Y=YR,d=Y.d,X=d.tx,p=d.p,src=d.src=='cex'||d.src=='df'?d.srcs.map(function(e){return e=='dipfunded'?'Dip Funded':(CEX.filter(function(c){return c[0]==e})[0]||[0,e])[1]}).join(', '):d.src=='journal'?X.journal+' «'+(d.srcs[0]||'')+'»':X.paper;
  document.getElementById('page').innerHTML='<div class="yr'+(Y.big?' big':'')+'"><div class="yrv" id="yrv"><canvas id="yrc" aria-label="'+esc(p.name+' · '+p.x.type+' · '+p.y)+'"></canvas><div class="yrb">'+p.x.ch.map(function(){return'<i><u></u></i>'}).join('')+'</div>'

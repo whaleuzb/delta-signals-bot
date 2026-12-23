@@ -473,7 +473,7 @@ return [m0, !m1, a1 == 'true', m2, P.cues.length > 30, P.cues.every(q => q.lengt
     // 717: birjalar alohida — tugmadan almashadi; tanlangan birja sahifasida o'z kartasi
     const xq = await p.evaluate(async () => { const W = async () => { for (let i = 0; i < 200 && !(YR && YR.pl); i++) await new Promise(r => setTimeout(r, 50)) }; yrOpen(); await W(); const c = [...document.querySelectorAll('#yral .chip')], a = c.map(x => x.textContent + (x.classList.contains('on') ? '*' : ''));
       c[1].click(); await W(); await yrPub(); const b = [document.querySelector('#yral .on').textContent, YR.d.p.x.hello, S.page.id]; return [a.join(), ...b, yrCard(0, {type: 'cex', id: 'cx:bybit', ex: 'bybit'})] });
-    if (process.env.SHOT) { await p.evaluate(() => { YR.pl.seek(2.4); document.getElementById('yral').scrollIntoView({block: 'end'}) }); await p.waitForTimeout(300); await p.screenshot({path: process.env.SHOT + 'x.png'}) } await p.evaluate(() => closeGroup());
+    if (process.env.SHOT) { await p.evaluate(() => { YR.pl.seek(2.4); document.getElementById('yral').scrollIntoView({block: 'end'}) }); await p.waitForTimeout(300); await p.screenshot({path: process.env.SHOT + 'x.png'}) } xq.push(await p.evaluate(async () => { closeGroup(); await new Promise(r => setTimeout(r, 300)); return !(S.page && S.page.id == 'yr') }));
     const xc = calls.splice(calls.length - 3);
     // 713: birinchi kirish — butun ekranda o'zi ochiladi, oxirgi kartada tugma; aniq havola bilan kirilsa ochilmaydi; 3-yanvardan — faqat kartalar
     const nCalls = calls.length;
@@ -490,7 +490,7 @@ return [m0, !m1, a1 == 'true', m2, P.cues.length > 30, P.cues.every(q => q.lengt
     await b3.close();
     check(`713: birinchi kirishda butun ekranda, keyin karta (${o1.join(',')})`, o1.length == 7 && o1.every(Boolean));
     check(`708: 3D rolik — ${lay[0]} bo'lim, har birida 3D narsa (${lime.join(',')})`, lay[0] == 7 && lay[3] == 7 && lay[1] && lime.every(n => n > 25) && /Binance/.test(lay[2]) && !/undefined|NaN|null/.test(lay[2]));
-    check(`717: birjalar alohida (${xq.slice(0, 4).join(' | ')}; ${xc})`, /^Binance · 140\*,Bybit · 31,Jurnal · 12$/.test(xq[0]) && /^Bybit/.test(xq[1]) && / · Bybit$/.test(xq[2]) && xq[3] == 'yr' && /Bybit sarxisobi/.test(xq[4]) && /yrOpen\(0,0,'bybit'\)/.test(xq[4]) && xc.join() == 'get,get@bybit,share@bybit');
+    check(`717: birjalar alohida (${xq.slice(0, 4).join(' | ')}; ${xc})`, /^Binance · 140\*,Bybit · 31,Jurnal · 12$/.test(xq[0]) && /^Bybit/.test(xq[1]) && / · Bybit$/.test(xq[2]) && xq[3] == 'yr' && xq[5] && /Bybit sarxisobi/.test(xq[4]) && /yrOpen\(0,0,'bybit'\)/.test(xq[4]) && xc.join() == 'get,get@bybit,share@bybit');
     check(`712: kanal sarxisobi (${gr[0]}, ${gr[2]}, ${calls[calls.length - 1]})`, gr[0] == 2 && /Kanal sarxisobi/.test(gr[1]) && gr[2] == 'Qanday kanal' && calls[calls.length - 1] == 'get#7' && /Delta/.test(gr[3]) && !gr[4]);
     check(`718: ovozsiz video yo'q (server ${m1}, jim ${m2}); fayl tugmasi ${ups.join('|')} «${fl[0]}»`, m1[0] && m1[1] == 29 && m1[2] > 15000 && m1[3] > 5000 && m2[0] === false && m2[1] == 29 && m2[2] < 5 && a1 == 1 && asks == 3 && ups.join('|') == '1,20000|1,20000' && fl[0] == fl[2] && fl[1].join() == 'http://x.test/rf/a.mp4');
     check(`711: tovush tugmasi va rolik tovushi (${au.join(',')})`, au.every(Boolean));
