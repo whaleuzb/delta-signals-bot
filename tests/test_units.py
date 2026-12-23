@@ -1352,10 +1352,23 @@ async def yearly_recap():
                 async with c.request(m, u, **k) as x:
                     return x.status, x.headers, await x.read()
             om, webapp._RF_MAX = webapp._RF_MAX, 6_000_000
-            st = [(await go("POST", "/api/app/recapfile", data=b, headers=h2))[0] for b, h2 in ((mp4, {}), (b"<html>", H), (mp4 + b"x" * 3_000_000, H))]
+            nup = [0]
+            async def up(data, h, lose=()):                      # 720: bo'laklab yuborish; lose — javobi yo'qolgan bo'laklar (qayta yuboriladi)
+                nup[0] += 1
+                off, i, h = 0, 0, {**h, "X-Up": f"testup{nup[0]:04d}", "X-Len": str(len(data))}
+                while True:
+                    c, _, b = await go("POST", "/api/app/recapfile", data=data[off:off + 2_000_000], headers={**h, "X-Off": str(off)})
+                    i += 1
+                    if i in lose:
+                        continue
+                    q = json.loads(b) if c == 200 else {}
+                    if c != 200 or q.get("ok"):
+                        return c, i, q
+                    off = q["have"]
+            st = [(await up(b, h2))[0] for b, h2 in ((mp4[:900], {}), (b"<html>" * 9, H), (mp4 + b"x" * 3_000_000, H))]
             webapp._RF_MAX = om
-            left = [f for f in os.listdir(webapp._RF_DIR) if "." not in f]
-            j = json.loads((await go("POST", "/api/app/recapfile", data=mp4, headers=H))[2])
+            left = [f for f in os.listdir(webapp._RF_DIR) if "." not in f and "testup" in f]
+            j = (await up(mp4, H))[2]
             # 719: rolik tovushi serverda yig'iladi (hodisalar → ADTS); 718: fayl bot chatiga hujjat — hajm va hisob chegarasi bilan
             import httpx
             Q = lambda *q, ln=1: json.dumps({"len": ln, "cues": q})
@@ -1372,12 +1385,13 @@ async def yearly_recap():
             httpx.AsyncClient.post = fake
             try:
                 X = {**H, "X-Send": "1"}
-                sd = [json.loads((await go("POST", "/api/app/recapfile", data=mp4, headers=X))[2]) for _ in range(2)]
+                r1 = await up(mp4, X, lose=(1, 3, 4))          # javob yo'qoldi: birinchi va oxirgi bo'lak (ikki marta) — fayl baribir bir marta yuboriladi
+                sd = [r1[2], (await up(mp4, X))[2]]
                 sd.append(await webapp._recap_doc(webapp._EXT0 + 1, __file__, "x"))
             finally:
                 httpx.AsyncClient.post = op
             check(f"718: AAC {[x[0] for x in ac]}, {fr} kadr; hujjat {docs[0][:3]}, {[x['sent'] for x in sd[:2]]}", [x[0] for x in ac] == [200, 403, 400, 400, 400, 400] and 46 <= fr <= 50 and k == len(a)
-                  and docs[0] == ("sendDocument", {"chat_id": "5", "disable_content_type_detection": "true"}, "trade-controller-recap.mp4", len(mp4)) and sd[0]["sent"] and not sd[1]["sent"] and sd[1]["url"] and sd[2] is False and len(docs) == 2)
+                  and docs[0] == ("sendDocument", {"chat_id": "5", "disable_content_type_detection": "true"}, "trade-controller-recap.mp4", len(mp4)) and sd[0]["sent"] and not sd[1]["sent"] and sd[1]["url"] and sd[2] is False and len(docs) == 2 and r1[1] > 4)
             gs, gh, body = await go("GET", "/rf/" + j["url"].split("/rf/")[1])
             s3 = [(await go("GET", "/r3/" + n))[0] for n in ("recap3d.js", "three-0.170.0.min.js", "glyphs.json", "unbounded.woff2", "LICENSE-three", "..%2F..%2Fconfig.py")]
     finally:

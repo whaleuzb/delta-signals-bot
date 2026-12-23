@@ -5959,6 +5959,8 @@ _RF_DIR = os.path.join(tempfile.gettempdir(), "tc_recap")
 _RF_MAX = 120 * 1024 * 1024      # 709: 4K 60 fps ~70 MB
 _RF_TOTAL = 2 * 1024 ** 3         # diskdagi jami — oshsa eng eskisi o'chiriladi
 _RF_RL: dict = {}
+_RF_PART = 3 * 1024 * 1024
+_RF_DONE: dict = {}                # 720: yuklash raqami -> (vaqt, yakuniy vazifa)
 _AAC_SEM = asyncio.Semaphore(2)
 
 
@@ -6048,58 +6050,78 @@ async def _recap_doc(uid: int, path: str, name: str) -> bool:
         return False
 
 
-async def api_recapfile(request):
-    """Telegram ichida fayl faqat https havoladan saqlanadi: telefonda tayyorlangan video/rasm 1 soatga vaqtinchalik diskka yoziladi.
-    shortcut: bitta nusxa (replica) uchun, web ko'paytirilsa umumiy xotiraga o'tkazish."""
+async def _recap_done(request, uid: int, tmp: str, n: int, send: bool, snd: str) -> dict:
+    """Yuklangan fayl to'liq: turi tekshiriladi, nom oladi, so'ralsa bot chatiga yuboriladi."""
     import secrets
     import recap
     from datetime import datetime, timezone
+    with open(tmp, "rb") as fh:
+        head = fh.read(12)
+    ext = "mp4" if head[4:8] == b"ftyp" else "jpg" if head[:3] == b"\xff\xd8\xff" else None
+    if not ext or ext == "mp4" and recap.cards_only(datetime.now(timezone.utc)):
+        os.remove(tmp)
+        raise web.HTTPGone() if ext else web.HTTPBadRequest()
+    name = f"{secrets.token_urlsafe(16)}.{ext}"
+    path = os.path.join(_RF_DIR, name)
+    os.replace(tmp, path)
+    if ext == "mp4":
+        log.info("Sarxisob videosi: %.1f MB, tovush=%s", n / 1e6, re.sub(r"[^a-z]", "", snd)[:8] or "?")
+    sent = send and await _recap_doc(uid, path, f"trade-controller-recap.{ext}")
+    return {"ok": True, "sent": sent, "url": f"{_recap_base(request)}/rf/{name}"}
+
+
+async def api_recapfile(request):
+    """Telegram ichida fayl faqat https havoladan saqlanadi: telefonda tayyorlangan video/rasm 1 soatga vaqtinchalik diskka yoziladi.
+    720: bo'laklab (X-Up — yuklash raqami, X-Off — o'rni, X-Len — jami): javob {have} — nechta bayt bor; aloqa uzilsa shu joydan davom etadi.
+    shortcut: bitta nusxa (replica) uchun, web ko'paytirilsa umumiy xotiraga o'tkazish."""
     from urllib.parse import unquote
-    uid = _verify(unquote(request.headers.get("X-Init", "")))
+    H = request.headers
+    uid = _verify(unquote(H.get("X-Init", "")))
     if uid is None:
         raise web.HTTPForbidden()
-    now = time.time()
-    hits = [x for x in _RF_RL.get(uid, []) if now - x < 3600]
-    if len(hits) >= 12:
-        raise web.HTTPTooManyRequests()
-    _RF_RL[uid] = hits + [now]
-    os.makedirs(_RF_DIR, exist_ok=True)
-    left = _RF_TOTAL - _RF_MAX
-    for f in sorted((x for x in os.scandir(_RF_DIR)), key=lambda x: -x.stat().st_mtime):      # yangisidan eskisiga: 1 soat va jami hajm chegarasi
-        left -= f.stat().st_size
-        if left < 0 or now - f.stat().st_mtime > 3600:
-            os.remove(f.path)
-    tmp, n, ext = os.path.join(_RF_DIR, secrets.token_urlsafe(16)), 0, None
     try:
-        with open(tmp, "wb") as fh:                              # xotirada emas, oqim bilan diskka (umumiy 4 MB chegarasi bu yo'lda ishlamaydi)
-            head = b""
-            async for part in request.content.iter_chunked(262144):
-                if ext is None:
-                    head += part
-                    if len(head) < 12:
-                        continue
-                    ext = "mp4" if head[4:8] == b"ftyp" else "jpg" if head[:3] == b"\xff\xd8\xff" else None
-                    if not ext:
-                        raise web.HTTPBadRequest()
-                    if ext == "mp4" and recap.cards_only(datetime.now(timezone.utc)):
-                        raise web.HTTPGone()
-                    part = head
-                n += len(part)
-                if n > _RF_MAX:
-                    raise web.HTTPRequestEntityTooLarge(max_size=_RF_MAX, actual_size=n)
-                fh.write(part)
-        if not ext:
-            raise web.HTTPBadRequest()
-        name = f"{os.path.basename(tmp)}.{ext}"
-        os.replace(tmp, os.path.join(_RF_DIR, name))
-    except BaseException:                                        # uzilgan yuklash yarim fayl qoldirmasin
-        if os.path.exists(tmp):
-            os.remove(tmp)
+        up, off, total = H["X-Up"], int(H["X-Off"]), int(H["X-Len"])
+    except (KeyError, ValueError):
+        raise web.HTTPBadRequest()
+    if not re.fullmatch(r"[a-z0-9]{8,40}", up) or not 12 <= total or not 0 <= off < total:
+        raise web.HTTPBadRequest()
+    if total > _RF_MAX:
+        raise web.HTTPRequestEntityTooLarge(max_size=_RF_MAX, actual_size=total)
+    now, key = time.time(), f"{uid}_{up}"
+    for k in [k for k, v in _RF_DONE.items() if now - v[0] > 3600]:
+        del _RF_DONE[k]
+    tmp = os.path.join(_RF_DIR, f"up_{key}")
+    have = lambda: os.path.getsize(tmp) if os.path.exists(tmp) else 0
+    if key not in _RF_DONE:
+        if not have() and off == 0:                              # yangi yuklash
+            hits = [x for x in _RF_RL.get(uid, []) if now - x < 3600]
+            if len(hits) >= 12:
+                raise web.HTTPTooManyRequests()
+            _RF_RL[uid] = hits + [now]
+            os.makedirs(_RF_DIR, exist_ok=True)
+            left = _RF_TOTAL - total
+            for f in sorted((x for x in os.scandir(_RF_DIR)), key=lambda x: -x.stat().st_mtime):      # yangisidan eskisiga: 1 soat va jami hajm chegarasi
+                left -= f.stat().st_size
+                if left < 0 or now - f.stat().st_mtime > 3600:
+                    os.remove(f.path)
+        part = bytearray()
+        async for b in request.content.iter_chunked(262144):
+            part += b
+            if len(part) > _RF_PART or off + len(part) > total:
+                raise web.HTTPRequestEntityTooLarge(max_size=_RF_PART, actual_size=len(part))
+        if key not in _RF_DONE:
+            if off == have() and part:                           # bo'lak to'liq kelgandagina yoziladi; takror kelgani tashlanadi
+                with open(tmp, "ab") as fh:
+                    fh.write(part)
+            if have() < total:
+                return web.json_response({"have": have()}, headers=NO_CACHE)
+            _RF_DONE[key] = (now, asyncio.create_task(_recap_done(request, uid, tmp, total, H.get("X-Send") == "1", H.get("X-Snd", ""))))
+    # oxirgi bo'lak: ish alohida vazifada — shu payt aloqa uzilsa ham fayl bir marta yuboriladi, qayta so'rov tayyor javobni oladi
+    try:
+        return web.json_response(await asyncio.shield(_RF_DONE[key][1]), headers=NO_CACHE)
+    except web.HTTPException:
+        _RF_DONE.pop(key, None)
         raise
-    if ext == "mp4":
-        log.info("Sarxisob videosi: %.1f MB, tovush=%s", n / 1e6, re.sub(r"[^a-z]", "", request.headers.get("X-Snd", "?"))[:8] or "?")
-    sent = request.headers.get("X-Send") == "1" and await _recap_doc(uid, os.path.join(_RF_DIR, name), f"trade-controller-recap.{ext}")
-    return web.json_response({"ok": True, "sent": sent, "url": f"{_recap_base(request)}/rf/{name}"}, headers=NO_CACHE)
 
 
 async def recap_file(request):
