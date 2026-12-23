@@ -5810,22 +5810,19 @@ async def _recap_ws(ws, y: int) -> dict:
 
 
 async def _recap_stats(uid: int, y: int) -> dict:
-    """Bitta manba — eng ko'p savdo bo'lgan joy (birjalar birga / Dip Funded / bitta jurnal); hammasi bo'sh bo'lsa simulyator.
+    """Har manba alohida: har bir birja / Dip Funded / shaxsiy jurnal (717). Qaytadi — eng ko'p savdoli manba (hammasi bo'sh bo'lsa
+    simulyator), `all` — hammasi {kalit: statistika}, `alts` — savdosi borlari [kalit, soni].
     Aralashtirilmaydi: birlik har xil ($ va %) va bir savdo ham birjada, ham jurnalda bo'lishi mumkin."""
+    import notify
     import recap
     from datetime import datetime, timezone
     a, b = recap.bounds(y)
     since, until, now = int(a.timestamp() * 1000), int(b.timestamp() * 1000), datetime.now(timezone.utc)
     cand = []                                              # (manba, nom, birlik, savdolar, xarajatlar)
-    ev, costs, exs = [], [], []
     for r in await db.cex_list(uid):
         rows = [x for x in await db.cex_tr_rows(uid, r["exchange"]) if x["t"] < b]
         f, s, _, _, c = _cx_events(rows, since)
-        if f or s:
-            ev += f + s
-            costs += c
-            exs.append(r["exchange"])
-    cand.append(("cex", exs, "$", ev, costs))
+        cand.append(("cex", [r["exchange"]], "$", f + s, c))
     if _df_direct() and not await db.get_setting(f"dfoff:{uid}"):
         import dipfunded
         try:                                               # yiqilgan hisoblar ham: faqat faollari olinsa natija bo'yab ko'rsatiladi
@@ -5843,15 +5840,22 @@ async def _recap_stats(uid: int, y: int) -> dict:
     jw = await db.get_personal_workspace(uid)                # 712: guruh/kanal signallari shaxsiy yilga qo'shilmaydi — ularning o'z sarxisobi bor
     if jw:
         cand.append(("journal", [jw["name"]], "%", [_recap_ev(r) for r in await db.recap_signals(jw["id"], a, b)], []))
-    best = max(cand, key=lambda c: len(c[3]))
-    if not best[3]:
-        best = ("paper", [], "$", [{"sym": r["sym"], "t": int(r["at"].timestamp() * 1000), "pnl": float(r["pnl"])}
-                                   for r in await db.recap_paper(uid, a, b)], [])
-    st = recap.build(best[3], best[4], y, now)
+    if not any(c[3] for c in cand):
+        cand.append(("paper", [], "$", [{"sym": r["sym"], "t": int(r["at"].timestamp() * 1000), "pnl": float(r["pnl"])}
+                                   for r in await db.recap_paper(uid, a, b)], []))
     u = await db.get_user(uid)
-    st.update({"src": best[0], "srcs": best[1], "unit": best[2], "costs": bool(best[4]), "name": (u["first_name"] if u else "") or "",
-               "joined": max(1, (min(now, b) - max(a, u["first_seen"])).days) if u and u["first_seen"] < b else None})
-    return st
+    al = {}
+    for src, srcs, unit, ev, costs in cand:
+        k = srcs[0] if src in ("cex", "df") else src
+        st = al[k] = recap.build(ev, costs, y, now)
+        st.update({"src": src, "srcs": srcs, "key": k, "unit": unit, "costs": bool(costs), "name": (u["first_name"] if u else "") or "",
+                   "ex": "Dip Funded" if src == "df" else notify.webapp_name(k) if src == "cex" else None,
+                   "joined": max(1, (min(now, b) - max(a, u["first_seen"])).days) if u and u["first_seen"] < b else None})
+    alts = [[k, s["n"]] for k, s in sorted(al.items(), key=lambda x: -x[1]["n"]) if s["n"]]
+    for s in al.values():
+        s["alts"] = alts
+    best = al[alts[0][0] if alts else "paper"]
+    return {**best, "all": al}
 
 
 async def _recap_show(uid: int) -> bool:
@@ -5925,8 +5929,13 @@ async def api_recap(request):
         if len(_RECAP_C) > 1000:
             _RECAP_C.clear()
         hit = _RECAP_C[ck] = (time.monotonic(), await (_recap_ws(ws, y) if ws else _recap_stats(uid, y)))
-    st, op = hit[1], body.get("op") or "get"
-    key = "yr" + hmac.new(config.BOT_TOKEN.encode(), (f"recap:{y}:ws{ws['id']}" if ws else f"recap:{y}:{uid}").encode(), hashlib.sha256).hexdigest()[:18]
+    st, op, ex = hit[1], body.get("op") or "get", body.get("ex")
+    if ex and not ws:                                        # 717: bitta birja (yoki jurnal) sarxisobi
+        st = st["all"].get(str(ex))
+        if not st:                                           # ulanmagan yoki hozir olinmadi (Dip Funded)
+            _RECAP_C.pop(ck, None)
+            return web.json_response({"ok": False, "msg": recap.tx("err", lang)}, headers=NO_CACHE)
+    key = "yr" + hmac.new(config.BOT_TOKEN.encode(), (f"recap:{y}:ws{ws['id']}" if ws else f"recap:{y}:{uid}" + (f":{st['key']}" if ex else "")).encode(), hashlib.sha256).hexdigest()[:18]
     url = f"{_recap_base(request)}/y/{key}"
     if op == "get":
         if not ws:                                           # 713: bir martalik katta ko'rsatish tugadi

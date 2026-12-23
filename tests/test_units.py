@@ -1368,7 +1368,7 @@ async def yearly_recap():
     old, od = {n: getattr(db, n) for n in names}, webapp._df_direct
     inc = lambda d, a, ref: {"kind": "inc", "typ": "REALIZED_PNL", "sym": "BTCUSDT", "t": d, "amt": a, "qty": None, "quote": None, "ref": ref}
     J = [{"symbol": "SOLUSDT", "closed_at": D(5, i + 1), "pnl": 2.0, "r_multiple": 1.5} for i in range(3)]
-    asked = []
+    asked, oSS = [], db.set_setting
     try:
         webapp._df_direct = lambda: False
         db.cex_list = lambda uid: ret([{"exchange": "binance"}])
@@ -1381,6 +1381,29 @@ async def yearly_recap():
         a = await webapp._recap_stats(1, 2026)
         db.recap_signals = lambda *x: ret(J[:1])
         b = await webapp._recap_stats(1, 2026)
+        # 717: ikki birja qo'shilmaydi — har biri alohida (natija, komissiya, nom, havola kaliti)
+        db.cex_list = lambda uid: ret([{"exchange": "binance"}, {"exchange": "bybit"}, {"exchange": "mexc"}])
+        ob = db.cex_tr_rows
+        db.cex_tr_rows = lambda uid, ex: ob(uid, ex) if ex == "binance" else ret([inc(D(3, i), -2.0, str(i)) for i in range(1, 6)] if ex == "bybit" else [])
+        e = await webapp._recap_stats(1, 2026)
+        bv = recap.view(recap.public(e["all"]["binance"], "Ali", "uz", False))
+        keys, oB, oP, oS, oA = [], webapp._body, db.__dict__.get("chart_share_put"), recap.season, webapp._act_allowed
+        try:
+            recap.season, webapp._act_allowed, db.set_setting = (lambda n: 2026), (lambda u: True), (lambda *a: ret(None))
+            db.chart_share_put = lambda k, *a: (keys.append(k), ret(None))[1]
+            webapp._RECAP_C.clear(); js = []
+            for q in ({"ex": "binance"}, {"ex": "bybit"}, {}, {"ex": "bybit", "op": "share"}, {"ex": "binance", "op": "share"}, {"op": "share"}, {"ex": "okx"}):
+                webapp._body = lambda r, q=q: ret((q, 1))
+                js.append(json.loads((await webapp.api_recap(type("R", (), {"host": "x"})())).text))
+        finally:
+            webapp._body, db.chart_share_put, recap.season, webapp._act_allowed = oB, oP, oS, oA
+            db.set_setting = oSS
+            webapp._RECAP_C.clear()
+        check(f"717: har birja alohida — {e['alts']}, {[j.get('key') for j in js]}, salom «{bv['x']['hello']}»",
+              e["alts"] == [["bybit", 5], ["binance", 2], ["journal", 1]] and e["key"] == "bybit" and e["net"] == -10 and not e["costs"]
+              and e["all"]["binance"]["net"] == 9 and e["all"]["binance"]["costs"] and e["all"]["mexc"]["n"] == 0 and bv["x"]["hello"].endswith(" · Binance")
+              and [j.get("key") for j in js[:3]] == ["binance", "bybit", "bybit"] and len(set(keys)) == 3 and not js[6]["ok"])
+        db.cex_tr_rows = ob
         db.recap_signals, db.cex_list = (lambda *x: ret([])), (lambda uid: ret([]))
         c = await webapp._recap_stats(1, 2026)
         only = asked == [1]                                  # 712: shaxsiy yil — faqat shaxsiy jurnal

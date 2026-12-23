@@ -318,7 +318,7 @@ def public(s: dict, name: str, lang: str, money: bool) -> dict:
     trade = lambda e: [e[0], e[1] if show else None, e[2], e[3]] if e else None
     return {"y": s["y"], "name": clean(name) or tx("trader", lang), "lang": lang, "type": s["type"], "n": s["n"], "wr": round(s["wr"]),
             "sym": s["sym"], "bm": s["bm"], "streak": s["streak"], "days": s["days"], "joined": s.get("joined"),
-            "kind": s.get("kind", "me"), "mem": s.get("mem"), "join": s.get("join"), "avg_r": s.get("avg_r"),
+            "kind": s.get("kind", "me"), "ex": s.get("ex"), "mem": s.get("mem"), "join": s.get("join"), "avg_r": s.get("avg_r"),
             "up": s["net"] > 0, "unit": s["unit"], "net": s["net"] if show else None, "paper": s["src"] == "paper",
             "wm": s["wm"], "gm": s["gm"], "pf": round(s["pf"], 2) if s["pf"] else None, "top": s["top"], "coins": s["coins"], "wd": s["wd"], "part": s["part"],
             "pw": round(s["per_week"], 1), "best": trade(s["best"]), "worst": trade(s["worst"]),
@@ -354,7 +354,7 @@ def view(p: dict) -> dict:
     ks = list(CH) if p["n"] else ["in", "typ"]
     t = ttype(p, i)
     return {**p, "x": {"ch": [[k, names[k], [q for q in cells.get(k, []) if q and (q[1] or q[2] is not None)]] for k in ks], "mon": MON[i], "wd": WD[i],
-                       "type": t[0], "desc": t[1], "hello": tx("yours" if kd == "me" else "yr_" + kd, lang, y=p["y"]), "cta": tx("cta_" + kd if p.get("join") else "cta", lang), "tap": tx("tap", lang),
+                       "type": t[0], "desc": t[1], "hello": tx("yours" if kd == "me" else "yr_" + kd, lang, y=p["y"]) + (f" · {p['ex']}" if p.get("ex") else ""), "cta": tx("cta_" + kd if p.get("join") else "cta", lang), "tap": tx("tap", lang),
                        "url": re.sub(r"^https?://", "", p.get("join") or "")[:34], "head": tx("plus" if p["up"] else "minus", lang), "note": tx("paper", lang) if p["paper"] else tx("sum_pct", lang) if p["unit"] == "%" and p["n"] else ""}}
 
 
@@ -362,7 +362,7 @@ def payload(s: dict, lang: str, url: str, live: bool, cards: bool = False) -> di
     """/api/app/recap javobi: rolik nusxasi $ siz (`p`) va $ bilan (`pm`) — almashtirish serverga qaytmasdan; yil matnlari."""
     i = LI[lang]
     return {"ok": True, "url": url, "live": live, "cards": cards, "p": view(public(s, s["name"], lang, False)), "pm": view(public(s, s["name"], lang, True)),
-            "src": s["src"], "srcs": s["srcs"], "first": s["first"], "costs": s["costs"], "adv": ttype(s, i)[2], "js": JSV, "tx": {k: v[i] for k, v in TX.items()}}
+            "src": s["src"], "srcs": s["srcs"], "key": s.get("key"), "alts": s.get("alts") or [], "first": s["first"], "costs": s["costs"], "adv": ttype(s, i)[2], "js": JSV, "tx": {k: v[i] for k, v in TX.items()}}
 
 
 def clean(name: str | None) -> str:

@@ -433,8 +433,8 @@ const TG = () => { window.Telegram = {WebApp: {initData: 'user=%7B%22id%22%3A5%7
     const fx = JSON.parse(require('child_process').execFileSync('python3', [path.join(__dirname, 'recap_fixture.py')]));
     await ctx.route('**/r3/**', r => { const f = path.join(ROOT, 'static/recap3d', new URL(r.request().url()).pathname.slice(4));
       r.fulfill({body: fs.readFileSync(f), contentType: f.endsWith('.js') ? 'text/javascript' : f.endsWith('.json') ? 'application/json' : f.endsWith('.mp3') ? 'audio/mpeg' : 'font/woff2'}) });
-    await ctx.route('**/api/app/recap', r => { const d = JSON.parse(r.request().postData() || '{}'); calls.push((d.op || 'get') + (d.money ? '$' : '') + (d.ws ? '#' + d.ws : ''));
-      r.fulfill({body: JSON.stringify(d.op == 'share' ? {ok: true, url: fx.url} : d.ws ? fx.grp : fx), contentType: 'application/json'}) });
+    await ctx.route('**/api/app/recap', r => { const d = JSON.parse(r.request().postData() || '{}'); calls.push((d.op || 'get') + (d.money ? '$' : '') + (d.ws ? '#' + d.ws : '') + (d.ex ? '@' + d.ex : ''));
+      r.fulfill({body: JSON.stringify(d.op == 'share' ? {ok: true, url: fx.url} : d.ws ? fx.grp : d.ex == 'bybit' ? fx.by : fx), contentType: 'application/json'}) });
     await p.goto('http://x.test/app'); await p.waitForTimeout(800);
     await p.evaluate(() => { window.__sh = []; window.__cp = []; navigator.canShare = () => true; navigator.share = o => { __sh.push(o.files[0].type + ':' + (o.files[0].size > 10000)); return Promise.resolve() };
       Object.defineProperty(navigator, 'clipboard', {configurable: true, value: {writeText: t => { __cp.push(t); return Promise.resolve() }}}); var a = document.getElementById('adm'); if (a) a.remove(); go('profile') });
@@ -461,6 +461,11 @@ const TG = () => { window.Telegram = {WebApp: {initData: 'user=%7B%22id%22%3A5%7
     // 712: kanal — o'z kartasi va o'z sarxisobi (ws bilan so'raladi)
     const gr = await p.evaluate(async () => { S.ws = [{id: 1, type: 'personal', name: 'P', open: 0}, {id: 7, type: 'group', channel: true, name: 'Delta', open: 0}]; S.tab = 'profile'; render(); await new Promise(r => setTimeout(r, 300)); const c = [...document.querySelectorAll('.yrcard')]; c[1].click(); for (let i = 0; i < 200 && !(YR && YR.pl); i++) await new Promise(r => setTimeout(r, 50));
       const o = [c.length, c[1].textContent, YR.d.p.x.ch.map(x => x[1]).pop(), document.querySelector('.yr').textContent, !!document.querySelector('.yrl')]; closeGroup(); return o });
+    // 717: birjalar alohida — tugmadan almashadi; tanlangan birja sahifasida o'z kartasi
+    const xq = await p.evaluate(async () => { const W = async () => { for (let i = 0; i < 200 && !(YR && YR.pl); i++) await new Promise(r => setTimeout(r, 50)) }; yrOpen(); await W(); const c = [...document.querySelectorAll('#yral .chip')], a = c.map(x => x.textContent + (x.classList.contains('on') ? '*' : ''));
+      c[1].click(); await W(); await yrPub(); const b = [document.querySelector('#yral .on').textContent, YR.d.p.x.hello, S.page.id]; return [a.join(), ...b, yrCard(0, {type: 'cex', id: 'cx:bybit', ex: 'bybit'})] });
+    if (process.env.SHOT) { await p.evaluate(() => { YR.pl.seek(2.4); document.getElementById('yral').scrollIntoView({block: 'end'}) }); await p.waitForTimeout(300); await p.screenshot({path: process.env.SHOT + 'x.png'}) } await p.evaluate(() => closeGroup());
+    const xc = calls.splice(calls.length - 3);
     // 713: birinchi kirish — butun ekranda o'zi ochiladi, oxirgi kartada tugma; aniq havola bilan kirilsa ochilmaydi; 3-yanvardan — faqat kartalar
     const nCalls = calls.length;
     const one = async (url, extra) => { const q = await ctx.newPage(); q.on('pageerror', e => errs.push(e.message)); await q.clock.setFixedTime(new Date('2026-12-22T10:00:00Z'));
@@ -476,6 +481,7 @@ const TG = () => { window.Telegram = {WebApp: {initData: 'user=%7B%22id%22%3A5%7
     await b3.close();
     check(`713: birinchi kirishda butun ekranda, keyin karta (${o1.join(',')})`, o1.length == 7 && o1.every(Boolean));
     check(`708: 3D rolik — ${lay[0]} bo'lim, har birida 3D narsa (${lime.join(',')})`, lay[0] == 7 && lay[3] == 7 && lay[1] && lime.every(n => n > 25) && /Binance/.test(lay[2]) && !/undefined|NaN|null/.test(lay[2]));
+    check(`717: birjalar alohida (${xq.slice(0, 4).join(' | ')}; ${xc})`, /^Binance · 140\*,Bybit · 31,Jurnal · 12$/.test(xq[0]) && /^Bybit/.test(xq[1]) && / · Bybit$/.test(xq[2]) && xq[3] == 'yr' && /Bybit sarxisobi/.test(xq[4]) && /yrOpen\(0,0,'bybit'\)/.test(xq[4]) && xc.join() == 'get,get@bybit,share@bybit');
     check(`712: kanal sarxisobi (${gr[0]}, ${gr[2]}, ${calls[calls.length - 1]})`, gr[0] == 2 && /Kanal sarxisobi/.test(gr[1]) && gr[2] == 'Qanday kanal' && calls[calls.length - 1] == 'get#7' && /Delta/.test(gr[3]) && !gr[4]);
     check(`711: tovush tugmasi va rolik tovushi (${au.join(',')})`, au.every(Boolean));
     check(`710: karta turadi, bosilganda o'tadi (${hd.join(',')})`, hd.slice(0, 5).every(Boolean) && hd[5] == 7);
