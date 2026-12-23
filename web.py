@@ -550,6 +550,7 @@ def build_app() -> web.Application:
         app.on_startup.append(bpay.self_check)               # 704: Binance Pay kaliti va imzosi tekshiruvi (logga)
         app.on_startup.append(notify.loop)
         app.on_startup.append(notify.alerts_loop)
+        app.on_startup.append(notify.live_loop)              # 715: ovozli xabarlar
     app.on_cleanup.append(on_stop)
     return app
 

@@ -4879,10 +4879,15 @@ function profile(v,w){var u=(tg&&tg.initDataUnsafe&&tg.initDataUnsafe.user)||{};
   +'<span class="tag" style="position:static">'+esc(t('open_n',{n:x.open||0}))+'</span></div>'}).join('');
  if(!S.pub)h+='<div class="card glass acc rise" style="min-height:0;margin-top:14px" onclick="openRef()"><h2>'+esc(t('ref_title'))+'</h2><div class="s">'+esc(t('ref_sub'))+'</div><div class="deco">'+ic('gift',40)+'</div></div>';
  h+='<h3 class="rise" style="font-size:15px">'+esc(t('ui_lang'))+'</h3><div class="chips rise">'+[['uz',"O'zbek"],['ru','Русский'],['en','English']].map(function(l){return'<span class="chip glass'+(S.lang==l[0]?' on':'')+'" onclick="setLang(\''+l[0]+'\')">'+l[1]+'</span>'}).join('')+'</div>';
+ if(!S.pub&&window.evVoice)h+=evRow();
  if(!S.pub)h+='<div id="authbox"></div>';   /* 683: kirish usullari */
  h+='<button class="btn p full rise" style="width:100%;margin-top:10px;padding:13px;font-size:14px" onclick="toBot()">'+ic('bot',16)+' '+esc(t('back_bot'))+'</button>';
  v.innerHTML=h;if(!S.pub)authLoad()}
 /* 683: kirish usullari — Google (ulash), Telegram'siz hisobga Telegram (ixtiyoriy). Telegram'da allaqachon hisob bo'lsa — rad (egasi qarori) */
+/* 715: ovozli xabarlar sozlamasi (shu qurilmada) */
+function evRow(){var L=gxL(),on=evVoice();return'<h3 class="rise" style="font-size:15px">'+['Ovozli xabarlar','Голосовые оповещения','Voice alerts'][L]+'</h3><div class="card glass rise" style="min-height:0;display:flex;align-items:center;gap:12px"><div style="flex:1;min-width:0"><div class="s">'
+ +['Ilova ochiq turganda: order bajarilsa, TP/SL ishlasa, pozitsiya yopilsa yoki alertga tegsa ovozda aytadi','Пока приложение открыто: исполнение ордера, TP/SL, закрытие позиции и алерты озвучиваются голосом','While the app is open: order fills, TP/SL, closed positions and alerts are spoken'][L]+'</div></div>'
+ +'<div style="display:flex;gap:6px"><button class="btn" style="margin:0;padding:9px 12px" aria-label="'+['Tinglab ko\'rish','Прослушать','Preview'][L]+'" onclick="evTest()">▶</button><button class="btn'+(on?' p':'')+'" style="margin:0;padding:9px 12px" aria-pressed="'+on+'" onclick="evVoice(!evVoice());tick();render()">'+(on?['Yoqilgan','Вкл','On']:['O\'chiq','Выкл','Off'])[L]+'</button></div></div>'}
 function authTx(k){var L=S.lang=='ru'?1:S.lang=='en'?2:0;return({h:['Kirish usullari','Способы входа','Sign-in methods'],lk:['Ulash','Привязать','Link'],
  gs:['Ulangan bo\'lsa, saytda va ilovalarda Google bilan kirasiz','Если привязан — входите через Google на сайте и в приложениях','When linked, sign in with Google on the web and in the apps'],
  ts:['Telegram ulansa — bot bildirishnomalari va Telegram ichida ochish','Привяжите Telegram — уведомления бота и вход внутри Telegram','Link Telegram — bot notifications and opening inside Telegram'],
@@ -5823,4 +5828,4 @@ navWrap(['openGroup','cxTerm','cxStats','openTerm','dfTrades','dfTerm','newSig',
   render();load();if(DESK)dwSet();if(S.yrs)setTimeout(function(){if(S.yrs)yrOpen(0,1)},700);   /* 713: birinchi kirishda bir marta butun ekranda; aniq havola bilan kirilsa keyingi safarga qoladi */
   if(wlFirst(q,sp))setTimeout(function(){if(!S.page)wlPage()},80);if(!EMB&&q.get('sym'))setTimeout(function(){deepChart(q)},400);setTimeout(function(){if(!S.cex)cexLoad();dfxLoad()},800);setInterval(function(){if(!document.hidden&&(S.tab=='home'||S.tab=='signals')&&!pgOn()&&!document.getElementById('sheet').classList.contains('show'))load()},30000)})
  .catch(function(){document.getElementById('view').innerHTML='<div class="empty glass">Error</div>'})})();
-</script><script src="/upd.js" defer></script></body></html>
+</script><script src="/upd.js" defer></script><script src="/voice/ev.js" defer></script></body></html>

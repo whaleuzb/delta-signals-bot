@@ -1293,6 +1293,59 @@ def _paper_liq(side: str, entry: float, lev: int) -> float:
     return entry * (1 - k) if side == "long" else entry * (1 + k)
 
 
+async def paper_check(uid: int, px: dict | None = None) -> bool:
+    """Simulyator: limit orderlar, TP/SL, likvidatsiya — joriy narx bilan. O'zgarish bo'lsa True (715: ovozli xabar ham shu yerdan)."""
+    import notify
+    async with notify.lock((uid, "paper")):
+        px = px if px is not None else await _paper_px()
+        pos, ords, _h = await db.paper_rows(uid)              # qulf ichida qayta o'qiladi: bir order ikki marta bajarilmasin
+        ch = filled = False
+        for o in ords:
+            c = px.get(o["sym"])
+            if c and ((o["side"] == "long" and c <= o["price"]) or (o["side"] == "short" and c >= o["price"])):
+                await db.paper_fill(uid, o["id"])
+                notify.ev_push(uid, "filled", o["sym"], "Paper", notify.fp(o["price"]))
+                ch = filled = True
+        if filled:
+            pos, ords, _h = await db.paper_rows(uid)
+        for p in pos:
+            c = px.get(p["sym"])
+            if not c:
+                continue
+            lg = p["side"] == "long"
+            liq = _paper_liq(p["side"], p["entry"], p["lev"])
+            why = None
+            if (lg and c <= liq) or (not lg and c >= liq):
+                why, c = "liq", liq
+            elif p["sl"] and ((lg and c <= p["sl"]) or (not lg and c >= p["sl"])):
+                why, c = "sl", p["sl"]
+            elif p["tp"] and ((lg and c >= p["tp"]) or (not lg and c <= p["tp"])):
+                why, c = "tp", p["tp"]
+            if why:
+                pnl = await db.paper_close(uid, p["id"], c, 1.0, why)
+                if pnl is not None:
+                    notify.ev_push(uid, why, p["sym"], "Paper", notify.money(pnl))
+                ch = True
+        return ch
+
+
+async def api_ev(request):
+    """715: ovozli xabarlar oqimi (long-poll, 25 s)."""
+    import notify
+    body, uid = await _body(request)
+    try:
+        since = int(body.get("since") or 0)
+    except (TypeError, ValueError):
+        raise web.HTTPBadRequest()
+    return web.json_response(await notify.ev_wait(uid, since), headers=NO_CACHE)
+
+
+async def voice_file(request):
+    name = request.match_info["name"]
+    return web.FileResponse(os.path.join(os.path.dirname(os.path.abspath(__file__)), "static", "voice", name),
+                            headers={"Cache-Control": "no-cache" if name.endswith("js") else "public, max-age=604800"})
+
+
 async def api_paper(request):
     """459: simulyator (paper trading). op: state | order {sym, side long/short, type market/limit, price?, margin, lev, tp?, sl?}
     | close {id, frac} | cancel {id} | tpsl {id, tp, sl} | reset {bal}. Har `state`da narx bo'yicha limit orderlar,
@@ -1341,33 +1394,7 @@ async def api_paper(request):
         raise web.HTTPBadRequest()
     acc = await db.paper_acc(uid)
     pos, ords, hist = await db.paper_rows(uid)
-    # limit orderlar, TP/SL, likvidatsiya — joriy narx bilan
-    ch = False
-    for o in ords:
-        c = px.get(o["sym"])
-        if c and ((o["side"] == "long" and c <= o["price"]) or (o["side"] == "short" and c >= o["price"])):
-            await db.paper_fill(uid, o["id"])
-            ch = True
-    if ch:
-        pos, ords, hist = await db.paper_rows(uid)
-        ch = False
-    for p in pos:
-        c = px.get(p["sym"])
-        if not c:
-            continue
-        lg = p["side"] == "long"
-        liq = _paper_liq(p["side"], p["entry"], p["lev"])
-        why = None
-        if (lg and c <= liq) or (not lg and c >= liq):
-            why, c = "liq", liq
-        elif p["sl"] and ((lg and c <= p["sl"]) or (not lg and c >= p["sl"])):
-            why, c = "sl", p["sl"]
-        elif p["tp"] and ((lg and c >= p["tp"]) or (not lg and c <= p["tp"])):
-            why, c = "tp", p["tp"]
-        if why:
-            await db.paper_close(uid, p["id"], c, 1.0, why)
-            ch = True
-    if ch:
+    if await paper_check(uid, px):
         acc = await db.paper_acc(uid)
         pos, ords, hist = await db.paper_rows(uid)
     P, up, mg = [], 0.0, 0.0
@@ -5109,7 +5136,7 @@ async def _cx_call(op: str, ex: str, k: dict, extra: dict | None = None):
         if op == "trade":
             return await cex.trade(ex, k, (extra or {}).get("op"), (extra or {}).get("a"))
         if op == "ustate":
-            us = await cex.bn_ustate(k)
+            us = await cex.bn_ustate(k, float((extra or {}).get("ttl") or 5))
             if (extra or {}).get("spot"):
                 try:
                     us["assets"] = [{"a": a, "q": q} for a, q in (await cex.bn_spot(k)).items() if q > 0]
@@ -6330,6 +6357,8 @@ def routes() -> list:
         web.get("/sitemap.xml", sitemap_xml),
         web.get("/desk", desk_page),
         web.get("/upd.js", upd_js),
+        web.post("/api/app/ev", api_ev),
+        web.get(r"/voice/{name:ev\.(?:js|mp3)}", voice_file),
         web.get(r"/dl/{k:(apk|exe|dmg)}", dl_file),
         web.get("/api/app/ver", api_app_ver),
         web.get("/web", web_entry),

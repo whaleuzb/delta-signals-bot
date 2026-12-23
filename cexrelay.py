@@ -100,8 +100,9 @@ async def ustate(request):
     if ex != "binance":
         return web.json_response({"err": "ex"})
     try:
-        us = await cex.bn_ustate(k)
-        if (await request.json()).get("spot"):      # bildirishnomalar: spot balanslar (spot limiti alohida)
+        b = await request.json()
+        us = await cex.bn_ustate(k, min(60.0, float(b.get("ttl") or 5)))
+        if b.get("spot"):      # bildirishnomalar: spot balanslar (spot limiti alohida)
             try:
                 us["assets"] = [{"a": a, "q": q} for a, q in (await cex.bn_spot(k)).items() if q > 0]
             except Exception:

@@ -3404,6 +3404,25 @@ async def cex_tr_rows(uid: int, ex: str, since=None):
                              uid, ex, since)
 
 
+async def signals_recent(uids: list) -> list:
+    """715: shu odamlar jurnal/guruhlarida oxirgi 10 daqiqada kirgan, TP'ga tekkan yoki yopilgan signallar."""
+    async with pool().acquire() as c:
+        return await c.fetch(
+            "SELECT s.id, w.owner_id, w.name, s.symbol, s.status, s.exit_price, s.sl, s.tps, s.liquidated, "
+            "s.pnl_pct * COALESCE(s.leverage, 1) AS pnl, s.closed_at > now() - interval '10 minutes' AS closed, "
+            "s.opened_at > now() - interval '10 minutes' AND s.opened_at > s.created_at + interval '2 seconds' AS opened, "
+            "(SELECT count(*) FROM signal_fills f WHERE f.signal_id = s.id AND f.kind = 'tp') AS tp_fills "
+            "FROM signals s JOIN workspaces w ON w.id = s.workspace_id WHERE w.owner_id = ANY($1::bigint[]) AND NOT s.backfill "
+            "AND s.status <> 'CANCELLED' AND (s.closed_at > now() - interval '10 minutes' OR s.opened_at > now() - interval '10 minutes' "
+            "OR s.status = 'ACTIVE' AND EXISTS (SELECT 1 FROM signal_fills f WHERE f.signal_id = s.id AND f.at > now() - interval '10 minutes'))", uids)
+
+
+async def paper_users(uids: list) -> list:
+    async with pool().acquire() as c:
+        return [r["user_id"] for r in await c.fetch("SELECT user_id FROM paper_pos WHERE user_id = ANY($1::bigint[]) UNION "
+                                                    "SELECT user_id FROM paper_ord WHERE user_id = ANY($1::bigint[])", uids)]
+
+
 async def recap_signals(ws_id: int, since, until) -> list:
     """708/712: bitta jurnal/guruh/kanalda shu oraliqda yopilgan savdolar (foiz leveraj bilan)."""
     async with pool().acquire() as c:

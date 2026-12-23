@@ -27,6 +27,64 @@ US_BAD: dict = {}           # 658: (uid, ex) -> oqim ok bo'lmagan birinchi vaqt
 US_WARN: dict = {}         # 638: (uid, ex) -> spot ochiq orderlar oxirgi o'qilgan vaqt
 
 
+# 715: ilova ichidagi ovozli xabarlar — hodisalar navbati (xotirada). LIVE — ilovasi hozir ochiq odam: ular tez-tez tekshiriladi
+EV: dict = {}             # uid -> [hodisa]
+EV_WAIT: dict = {}        # uid -> asyncio.Event
+LIVE: dict = {}           # uid -> oxirgi so'rov (monotonic)
+LIVE_SEC = 40
+_LK: dict = {}            # hisob -> Lock: tez va oddiy aylanish bir holatni birga o'qib, xabarni ikki marta yubormasin
+_EV_ID = 0
+
+
+def lock(key) -> asyncio.Lock:
+    return _LK.setdefault(key, asyncio.Lock())
+
+
+def is_live(uid: int) -> bool:
+    return time.monotonic() - LIVE.get(uid, -1e9) < LIVE_SEC
+
+
+def ev_push(uid: int, kind: str, sym: str, src: str = "", val: str = "") -> None:
+    global _EV_ID
+    if not is_live(uid):                      # ilovasi yopiq — ovoz kerak emas (Telegram xabari baribir boradi)
+        return
+    _EV_ID = max(_EV_ID + 1, int(time.time() * 1000))
+    EV[uid] = (EV.get(uid) or [])[-19:] + [{"i": _EV_ID, "k": kind, "s": sym, "x": src, "v": val}]
+    if uid in EV_WAIT:
+        EV_WAIT[uid].set()
+
+
+async def ev_wait(uid: int, since: int, hold: float = 25) -> dict:
+    """`since` dan keyingi hodisalar; bo'lmasa `hold` soniyagacha kutadi. since=0 — ulanish: eskilar o'qilmaydi."""
+    LIVE[uid] = time.monotonic()
+    now = max(_EV_ID, int(time.time() * 1000) - 1)
+    if not since:
+        return {"ev": [], "now": now}
+    end = time.monotonic() + hold
+    while True:
+        out = [e for e in EV.get(uid) or [] if e["i"] > since]
+        left = end - time.monotonic()
+        if out or left <= 0:
+            LIVE[uid] = time.monotonic()
+            return {"ev": out, "now": out[-1]["i"] if out else since}
+        w = EV_WAIT.setdefault(uid, asyncio.Event())
+        w.clear()
+        try:
+            await asyncio.wait_for(w.wait(), left)
+        except asyncio.TimeoutError:
+            pass
+
+
+def voice(ev: tuple) -> tuple | None:
+    """Hodisa → (ovoz turi, juftlik, qiymat). Faqat bajarilish va yopilish; ochilish/o'zgarishda ovoz yo'q."""
+    kind, d = ev
+    if kind == "filled":
+        return "filled", str(d.get("sym") or ""), fp(d.get("price"))
+    if kind == "closed":
+        return d.get("why") if d.get("why") in ("tp", "sl") else "closed", str(d.get("sym") or ""), money(d.get("upnl"))
+    return None
+
+
 def _idle(st: dict | None) -> bool:
     return bool(st) and not st.get("pos") and not st.get("ord")
 
@@ -218,6 +276,10 @@ async def send(uid: int, msg: str, lang: str, path: str = "/app") -> bool:
 
 
 async def _emit(uid: int, evs: list, src: str, path: str):
+    for e in evs:
+        v = voice(e)
+        if v:
+            ev_push(uid, v[0], v[1], src, v[2])
     if not evs or await db.get_setting(f"ntf_off:{uid}"):
         return
     lang = i18n.normalize(await db.get_user_lang(uid))
@@ -229,7 +291,17 @@ async def _emit(uid: int, evs: list, src: str, path: str):
 
 # ───────────────────────── aylanish ─────────────────────────
 
-async def _cex_tick(row):
+def _shape(st: dict) -> tuple:
+    return sorted((k, p["qty"]) for k, p in st["pos"].items()), sorted(k for k, o in st["ord"].items() if o.get("mkt") != "spot")
+
+
+async def _cex_tick(row, fast: bool = False):
+    async with lock((row["user_id"], row["exchange"])):
+        await _cex_tick0(row, fast)
+
+
+async def _cex_tick0(row, fast: bool = False):
+    """`fast` (715) — ilovasi ochiq odam: Binance'da faqat oqim xotirasidan (REST yo'q), spot orderi bor bo'lsa u 20 s da bir."""
     import webapp
     import cex
     uid, ex = row["user_id"], row["exchange"]
@@ -242,9 +314,13 @@ async def _cex_tick(row):
     # 662b: hali o'qilmagan bo'lsa — darhol (avval `.get(key, 0)`: monotonic konteyner yoqilganidan sanaladi, server qayta
     # ishga tushgach 10 daqiqa spot o'qilmasdi, keyin mavjud spot orderlar «yangi» bo'lib ko'rinishi mumkin edi)
     need_sp = bool(old_sp) or key not in SPOT_AT or time.monotonic() - SPOT_AT[key] > 600
+    if fast and need_sp and key in SPOT_AT:
+        need_sp = time.monotonic() - SPOT_AT[key] > 20
     if ex == "binance":
         # 638: fyuchers pozitsiya/orderlari WebSocket oqimidan (REST limitini to'ldirmaydi)
-        us = await webapp._cx_call("ustate", ex, k, {"spot": 1 if need_sp else 0})
+        us = await webapp._cx_call("ustate", ex, k, {"spot": 1 if need_sp else 0, **({"ttl": 20} if fast else {})})
+        if fast and not (us or {}).get("ok"):
+            return
         if (us or {}).get("nofut"):
             us = None                         # fyuchers ruxsati yo'q kalit — eski yo'l (snapshot) quyida
             US_BAD.pop(key, None)
@@ -274,6 +350,14 @@ async def _cex_tick(row):
         assets = us.get("assets") if need_sp and sp_ok and us.get("assets") is not None else \
             [{"a": a, "q": q} for a, q in ((prev0 or {}).get("assets") or {}).items()]
         cur = cex_state({"pos": us.get("pos") or [], "assets": assets}, orders)
+        if fast and prev0 is not None and _shape(cur) != _shape(prev0):
+            # birja pozitsiya va order o'zgarishini alohida yuboradi: orasida o'qilsa TP «oddiy yopilish», limit «bekor» bo'lib ko'rinadi
+            await asyncio.sleep(1.2)
+            u2 = await webapp._cx_call("ustate", ex, k, {"spot": 0, "ttl": 20})
+            if not (u2 or {}).get("ok"):
+                return
+            cur = cex_state({"pos": u2.get("pos") or [], "assets": assets},
+                            [dict(o, mkt="fut") for o in u2.get("ord") or []] + [o for o in orders if o.get("mkt") == "spot"])
         STATE[key] = cur
         if prev0 is None:
             return
@@ -316,6 +400,11 @@ def webapp_name(ex: str) -> str:
 
 
 async def _df_tick(uid: int):
+    async with lock((uid, "df")):
+        await _df_tick0(uid)
+
+
+async def _df_tick0(uid: int):
     import dipfunded
     if await db.get_setting(f"dfoff:{uid}"):
         return
@@ -403,6 +492,7 @@ async def _alerts_tick():
             langs[uid] = i18n.normalize(await db.get_user_lang(uid))
         lang = langs[uid]
         up = r["ref"] < r["price"]
+        ev_push(uid, "alert", r["sym"], "", fp(r["price"]))
         msg = i18n.t("ntf.alert_up" if up else "ntf.alert_dn", lang, sym=html.escape(r["sym"]), price=fp(r["price"]), cur=fp(cur))
         if r["note"]:
             msg += "\n📝 " + html.escape(r["note"])
@@ -417,10 +507,104 @@ async def alerts_loop(_app=None):
                 await _alerts_tick()
             except Exception:
                 log.warning("Narx alertlari aylanishi xato", exc_info=True)
-            await asyncio.sleep(20)
+            await asyncio.sleep(8 if any(is_live(u) for u in list(LIVE)) else 20)        # 8 s — narxlar keshi bilan bir xil
     import webapp
     t = asyncio.get_running_loop().create_task(run())
     webapp._CEX_BG.add(t)
+
+
+# ───────────────────────── 715: ilovasi ochiq odamlar — tez aylanish ─────────────────────────
+SIG_SEEN: dict = {}       # uid -> {(signal, tur)}
+
+
+def sig_kinds(r) -> list:
+    """Jurnal signali qatori → ovoz turlari. Qo'lda yopilgani ham TP/SL holatida saqlanadi — chiqish narxi darajaga mosligi tekshiriladi."""
+    out = []
+    near = lambda a, b: a is not None and b is not None and abs(float(a) - float(b)) <= abs(float(b)) * 5e-4
+    if r["opened"]:
+        out.append("filled")
+    if r["closed"]:
+        if r["liquidated"]:
+            out.append("liq")
+        elif r["status"] == "TP" and any(near(r["exit_price"], t) for t in r["tps"] or []):
+            out.append("tp")
+        elif near(r["exit_price"], r["sl"]):
+            out.append("sl")
+        else:
+            out.append("closed")
+    elif r["tp_fills"]:
+        out.append(f"tp{r['tp_fills']}")
+    return out
+
+
+async def _sig_tick(uids: list):
+    new = [u for u in uids if u not in SIG_SEEN]
+    for r in await db.signals_recent(uids):
+        seen = SIG_SEEN.setdefault(r["owner_id"], set())
+        for k in sig_kinds(r):
+            if (r["id"], k) in seen:
+                continue
+            seen.add((r["id"], k))
+            if r["owner_id"] not in new:       # birinchi qarash — faqat eslab qolinadi
+                pct = r["pnl"]
+                ev_push(r["owner_id"], "tp" if k.startswith("tp") else k, r["symbol"], r["name"],
+                        f"{float(pct):+.2f}%" if r["closed"] and pct is not None else "")
+    for u in uids:
+        SIG_SEEN.setdefault(u, set())
+
+
+async def _live_tick(at: dict):
+    """Binance — har aylanish (oqim xotirasi); boshqa birjalar va Dip Funded — ochiq pozitsiya/order bo'lsa 15 s; jurnal 5 s; simulyator 8 s."""
+    import webapp
+    now = time.monotonic()
+    for u in [u for u in LIVE if not is_live(u)]:
+        for d in (LIVE, EV, EV_WAIT, SIG_SEEN):
+            d.pop(u, None)
+    uids = list(LIVE)
+    if not uids:
+        return
+
+    def due(k, sec):
+        if now - at.get(k, -1e9) < sec:
+            return False
+        at[k] = now
+        return True
+    if due("rows", 20):
+        at["cex"] = await db.cex_all()
+    jobs = []
+    for r in at.get("cex") or []:
+        k = (r["user_id"], r["exchange"])
+        if is_live(k[0]) and (k[1] == "binance" or k in STATE and not _idle(STATE[k]) and due(k, 15)):
+            jobs.append(_cex_tick(r, True))
+    for u in uids:
+        if any(k[0] == u and str(k[1]).startswith("df") and not _idle(v) for k, v in STATE.items()) and due((u, "df"), 15):
+            jobs.append(_df_tick(u))
+    if due("sig", 5):
+        jobs.append(_sig_tick(uids))
+    if due("paper", 8):
+        jobs += [webapp.paper_check(u) for u in await db.paper_users(uids)]
+    sem = asyncio.Semaphore(4)
+
+    async def one(c):
+        async with sem:
+            try:
+                await asyncio.wait_for(c, 30)
+            except Exception as e:
+                log.info("Tez tekshiruv xato: %s", type(e).__name__)
+    await asyncio.gather(*(one(c) for c in jobs))
+
+
+async def live_loop(_app=None):
+    async def run():
+        at: dict = {}
+        while True:
+            try:
+                await _live_tick(at)
+            except Exception:
+                log.warning("Tez aylanish xato", exc_info=True)
+            await asyncio.sleep(2)
+    import webapp
+    webapp._CEX_BG.add(asyncio.get_running_loop().create_task(run()))
 
 
 async def loop(_app=None):

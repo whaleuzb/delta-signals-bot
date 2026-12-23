@@ -1407,6 +1407,83 @@ async def yearly_recap():
           and (b["src"], b["n"], b["net"], b["srcs"]) == ("cex", 2, 9, ["binance"]) and c["src"] == "paper")
 
 
+async def voice_events():
+    """715: ovozli xabarlar — navbat, tez aylanish, TP/SL/limit/alert/jurnal/simulyator."""
+    import notify
+    import webapp
+    from decimal import Decimal as Dc
+    for d in (notify.EV, notify.LIVE, notify.EV_WAIT, notify.STATE, notify.SIG_SEEN, notify._LK):
+        d.clear()
+    notify.ev_push(1, "tp", "BTCUSDT")
+    a = await notify.ev_wait(1, 0)
+    check("715: ilova yopiq bo'lsa yig'ilmaydi, ulanishda eskilar o'qilmaydi", not notify.EV and a["ev"] == [] and a["now"] > 0)
+    w = asyncio.create_task(notify.ev_wait(1, a["now"], 5))
+    w2 = asyncio.create_task(notify.ev_wait(1, a["now"], 5))
+    await asyncio.sleep(0.02)
+    t0 = time.monotonic()
+    notify.ev_push(1, "filled", "ETHUSDT", "Binance", "1500")
+    b, b2 = await w, await w2
+    c = await notify.ev_wait(1, b["now"], 0.05)
+    check("715: kutayotgan ilovalar (ikki qurilma) darhol oladi, bir hodisa bir marta", time.monotonic() - t0 < 1 and [e["k"] for e in b["ev"]] == ["filled"] == [e["k"] for e in b2["ev"]] and c["ev"] == [])
+    v = notify.voice
+    check("715: ovoz turlari", [v(("closed", {"sym": "A", "upnl": 5, "why": x}))[0] for x in ("tp", "sl", "")] == ["tp", "sl", "closed"] and v(("filled", {"sym": "A", "price": 2}))[0] == "filled" and v(("opened", {})) is None)
+    # Binance oqimi: pozitsiya yopilgan, TP order hali ro'yxatda — 1.2 s dan keyin qayta o'qilib «tp» deyiladi (REST yo'q)
+    P = {"sym": "BTCUSDT", "side": "long", "qty": 1, "entry": 100, "mark": 110, "upnl": 10}
+    T = {"id": 5, "sym": "BTCUSDT", "side": "sell", "type": "take_profit_market", "trigger": 110}
+    seq, calls = [{"ok": True, "pos": [P], "ord": [T], "assets": []}, {"ok": True, "pos": [], "ord": [T]}, {"ok": True, "pos": [], "ord": []}, {"ok": False}], []
+    async def cx(op, ex, k, extra=None):
+        calls.append(op)
+        return seq.pop(0) if op == "ustate" else []
+    o = (webapp._cx_call, webapp._cex_keys, db.get_setting, asyncio.sleep, notify.send)
+    async def gs(k): return "1"                       # Telegram xabarlari o'chirilgan — ovoz baribir ishlaydi
+    async def nosleep(x): await o[3](0)
+    try:
+        webapp._cx_call, webapp._cex_keys, db.get_setting, asyncio.sleep = cx, (lambda r: {}), gs, nosleep
+        R = {"user_id": 1, "exchange": "binance"}
+        for _ in range(3):
+            await notify._cex_tick(R, True)
+    finally:
+        webapp._cx_call, webapp._cex_keys, db.get_setting, asyncio.sleep, notify.send = o
+    got = [(e["k"], e["v"]) for e in notify.EV[1]][1:]
+    check(f"715: Binance TP {got}, so'rovlar {calls}", got == [("tp", "+$10.00")] and calls.count("snapshot") == 0)
+    # jurnal: qo'lda yopilgan (narx darajaga mos emas) — «closed»; birinchi qarashdagi eskilar aytilmaydi
+    S = lambda i, st, ex, **k: {"id": i, "owner_id": 1, "name": "J", "symbol": "SOLUSDT", "status": st, "exit_price": ex and Dc(str(ex)), "sl": Dc("90"), "tps": [Dc("110"), Dc("120")],
+                                "liquidated": False, "pnl": Dc("4"), "closed": ex is not None, "opened": None, "tp_fills": 0, **k}
+    rows = [S(1, "TP", 120)]
+    async def rec(u): return rows
+    o = db.signals_recent
+    try:
+        db.signals_recent = rec
+        await notify._sig_tick([1])
+        n0 = len(notify.EV[1])
+        rows += [S(2, "TP", 104), S(3, "SL", 90), S(4, "TP", 120), S(5, "ACTIVE", None, opened=True), S(6, "ACTIVE", None, tp_fills=1), S(7, "SL", 80, liquidated=True)]
+        await notify._sig_tick([1])
+        await notify._sig_tick([1])
+    finally:
+        db.signals_recent = o
+    ks = [e["k"] for e in notify.EV[1][n0:]]
+    check(f"715: jurnal {ks}", ks == ["closed", "sl", "tp", "filled", "tp", "liq"])
+    # simulyator: ikki parallel tekshiruv — bitta bajarilish
+    st = {"ord": [{"id": 1, "sym": "XUSDT", "side": "long", "price": 10}], "pos": []}
+    async def rowsf(u): await asyncio.sleep(0); return list(st["pos"]), list(st["ord"]), []
+    async def fill(u, i): await asyncio.sleep(0); st["ord"].clear(); st["pos"].append({"id": 9, "sym": "XUSDT", "side": "long", "entry": 10, "lev": 2, "tp": 9.5, "sl": None})
+    async def close(u, i, p, f, w): st["pos"].clear(); return 7.0
+    o = (db.paper_rows, db.paper_fill, db.paper_close)
+    n0 = len(notify.EV[1])
+    try:
+        db.paper_rows, db.paper_fill, db.paper_close = rowsf, fill, close
+        await asyncio.gather(webapp.paper_check(1, {"XUSDT": 9.9}), webapp.paper_check(1, {"XUSDT": 9.9}))
+    finally:
+        db.paper_rows, db.paper_fill, db.paper_close = o
+    ks = [e["k"] for e in notify.EV[1][n0:]]
+    check(f"715: simulyator {ks}", ks == ["filled", "tp"])
+    js = open(os.path.join(os.path.dirname(webapp.__file__), "static/voice/ev.js"), encoding="utf-8").read()
+    M = json.loads(__import__("re").search(r"var M=(.*?);", js).group(1))
+    check("715: har ovoz turi uchun yozuv bor", set(M) == {"filled", "tp", "sl", "closed", "alert", "liq"})
+    for d in (notify.EV, notify.LIVE, notify.EV_WAIT, notify.STATE, notify.SIG_SEEN):
+        d.clear()
+
+
 async def main():
     await candles_live_src()
     await stocks()
@@ -1450,6 +1527,7 @@ async def main():
     await bpay_via_relay()
     await close_no_sl()
     await yearly_recap()
+    await voice_events()
 
 
 asyncio.run(main())

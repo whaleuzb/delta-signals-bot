@@ -3780,11 +3780,11 @@ class _BnStream:
 _MK = {"at": 0.0, "d": {}}
 
 
-async def _us_marked(pos: list) -> list:
+async def _us_marked(pos: list, ttl: float = 5) -> list:
     """Oqim pozitsiyalari — joriy mark narxi va PnL bilan (premiumIndex, barcha juftliklar bitta so'rovda, 5 s kesh)."""
     if not pos:
         return []
-    if time.time() - _MK["at"] > 5:
+    if time.time() - _MK["at"] > ttl:
         try:
             d = await _get(FAPI + "/fapi/v1/premiumIndex", {})
             if isinstance(d, list) and d:
@@ -3832,7 +3832,7 @@ def _us_key(k: dict) -> str:
     return _hashlib.sha256((k.get("key") or "").encode()).hexdigest()[:24]
 
 
-async def bn_ustate(k: dict) -> dict:
+async def bn_ustate(k: dict, ttl: float = 5) -> dict:
     """Binance fyuchers pozitsiyalari va ochiq orderlari — oqim holatidan (REST so'rovsiz)."""
     h = _us_key(k)
     st = _US.get(h)
@@ -3856,4 +3856,4 @@ async def bn_ustate(k: dict) -> dict:
         _US.pop(x, None)
     if st.fail:
         return {"ok": False, "nofut": True, "pos": [], "ord": [], "at": 0}
-    return {"ok": bool(st.ok and st.at), "pos": await _us_marked(st.pos), "ord": st.ord, "at": st.at}
+    return {"ok": bool(st.ok and st.at), "pos": await _us_marked(st.pos, ttl), "ord": st.ord, "at": st.at}

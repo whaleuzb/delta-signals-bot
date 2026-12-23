@@ -477,6 +477,22 @@ const TG = () => { window.Telegram = {WebApp: {initData: 'user=%7B%22id%22%3A5%7
     check(`708: Stories — ${r[0]}; so'rovlar ${calls.join(',')}; yopilganda to'xtaydi`, before == 'get' && n1 == 0 && r[0].join() == 'video/mp4:true' && r[1][0] == fx.url && !r[2] && calls.join() == 'get,share,share$,get#7' && closed && !errs.length);
     if (errs.length) console.log('   ', errs.slice(0, 3).join(' | '));
   }
+  // 715: ovozli xabarlar — hodisa kelsa ovoz va xabar; ikki oynadan faqat bittasi so'raydi; o'chirilsa jim va so'rov yo'q
+  {
+    const ctx = await b.newContext({...devices['iPhone 13']}); const errs = []; let polls = 0, sent = 0; const R = [];
+    await ctx.addInitScript(TG); await ctx.addInitScript(() => { window.__pl = []; const o = AudioBufferSourceNode.prototype.start; AudioBufferSourceNode.prototype.start = function (...a) { __pl.push(a[1]); return o.apply(this, a) } }); await route(ctx, R);
+    await ctx.route('**/voice/*', r => { const f = path.join(ROOT, 'static/voice', new URL(r.request().url()).pathname.slice(7)); r.fulfill({body: fs.readFileSync(f), contentType: f.endsWith('js') ? 'text/javascript' : 'audio/mpeg'}) });
+    await ctx.route('**/api/app/ev', async r => { polls++; const d = JSON.parse(r.request().postData()); if (d.since && !sent) { sent = 1; return r.fulfill({body: JSON.stringify({ev: [{i: 2, k: 'tp', s: '<b>BTCUSDT', x: 'Binance', v: '+$12.30'}, {i: 3, k: 'tp', s: 'ETHUSDT', x: '', v: ''}, {i: 4, k: 'alert', s: 'SOLUSDT', x: '', v: '90'}], now: 4}), contentType: 'application/json'}) }
+      if (d.since) await new Promise(z => setTimeout(z, 1500)); r.fulfill({body: JSON.stringify({ev: [], now: d.since || 1}), contentType: 'application/json'}).catch(() => {}) });
+    const p = await ctx.newPage(); p.on('pageerror', e => errs.push(e.message)); await p.addInitScript(() => localStorage.getItem('tc_voice') || localStorage.setItem('tc_voice', '0'));
+    await p.goto('http://x.test/app'); await p.waitForTimeout(1000); const off = polls;
+    await p.evaluate(() => { var a = document.getElementById('adm'); if (a) a.remove(); go('profile') }); await p.waitForTimeout(300); const row = await p.evaluate(() => /Ovozli xabarlar/.test(document.getElementById('view').textContent));
+    await p.click('button[aria-pressed=false]'); await p.waitForTimeout(3500);
+    const t = await p.evaluate(() => [__pl.length, document.getElementById('toast').textContent, evVoice(), !document.querySelector('#toast b b')]);
+    await ctx.close();
+    check(`715: ovozli xabar — o'chiqda ${off} so'rov, ovoz ${t[0]} ta, «${t[1]}»`, off == 0 && row && t[0] == 2 && /Narx alerti · SOLUSDT/.test(t[1]) && t[2] && t[3] && polls >= 2 && !errs.length);
+    if (errs.length) console.log('   ', errs.slice(0, 3).join(' | '));
+  }
   await b.close();
   console.log('brauzer:', FAIL ? 'XATO ' + FAIL : 'OK');
   process.exit(FAIL ? 1 : 0);
