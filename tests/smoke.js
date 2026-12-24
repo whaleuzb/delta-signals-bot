@@ -543,6 +543,29 @@ return [m0, !m1, a1 == 'true', m2, P.cues.length > 30, P.cues.every(q => q.lengt
       a.tpo > 0 && a.bub > 0 && a.ema > 0 && a.obw > 0 && z.tpo == 0 && z.bub == 0 && z.ema == 0 && z.obw == 0 && z.oai <= 0 && z.rows == 13 && !errs.length);
     if (errs.length) console.log('   ', errs.slice(0, 3).join(' | '));
   }
+  // 721: hajm profili «Odamchalar» — son hajmga mos, xaridor/sotuvchi ulushi rangda, og'irlashmaydi; asbob, sozlama va seans profili
+  {
+    const ctx = await b.newContext({viewport: {width: 1300, height: 850}}); const p = await ctx.newPage(); const errs = [], R = [];
+    p.on('pageerror', e => errs.push(e.message)); await ctx.addInitScript(TG); await route(ctx, R);
+    await p.goto('http://x.test/app'); await p.waitForTimeout(1000);
+    await p.evaluate(() => { var a = document.getElementById('adm'); if (a) a.remove(); chTerm('CC') }); await p.waitForTimeout(1500);
+    const t = await p.evaluate(async () => { const g = LW.g, W = ms => new Promise(r => setTimeout(r, ms)); let v = 100, s = 7; const rnd = () => (s = s * 16807 % 2147483647) / 2147483647, C = [], t0 = Math.floor(Date.now() / 3600e3) * 3600e3 - 300 * 3600e3;
+      for (let i = 0; i < 300; i++) { const o = v, tr = i < 110 ? 0 : i < 130 ? .9 : 0; v += (rnd() - .5) * 1.2 + tr - (v - (i < 110 ? 100 : 118)) * .06; const q = 50 + rnd() * 100; C.push([t0 + i * 3600e3, o, Math.max(o, v) + rnd() * .5, Math.min(o, v) - rnd() * .5, v, q, q * (.3 + .4 * rnd())]) }
+      const f = .0701701 / v; C.forEach(c => { for (let i = 1; i < 5; i++) c[i] *= f }); lwFs(true); await W(500); g.c = C; g.rp = null; LW.dk = ''; lwData(g); indLSave([]); indApply(true); LW.ch.timeScale().setVisibleLogicalRange({from: 60, to: 420}); await W(300);
+      const cnt = h => (h.match(/M/g) || []).length / 2, by = c => { let n = 0; document.querySelectorAll('.vpp').forEach(e => { if (e.getAttribute('fill') == c) n += cnt(e.getAttribute('d')) }); return n }, P = drPlot();
+      drAdd({k: 'vp', a: {t: C[60][0] / 1000, p: .065}, s0: {vt: 'ppl'}}); LW.dv++; drDraw(); await W(100); const D = drGet(), d = D[D.length - 1], S2 = drS(d);
+      const V = drVP(d.a.t, S2), n1 = by('#c2f23a') + by('#ff5c5c'), tot = V.B.reduce((a, b) => a + b.v, 0), buy = V.B.reduce((a, b) => a + b.b, 0) / tot, t1 = performance.now(); for (let i = 0; i < 20; i++) vpSvg(V, 0, P.w, P.w * .3, S2, P); const ms = (performance.now() - t1) / 20;
+      const flat = {B: [{v: 10, b: 10, s: 0}, {v: 5, b: 0, s: 5}, {v: .01, b: 0, s: .01}, {v: 0, b: 0, s: 0}], lo: 105 * f, st: 4 * f, poc: 0, vah: 0, val: 0, mx: 10, mxd: 10}, h = vpPpl(flat, 0, 400, 200, vpDef({pl: 'l'}), P), ds = [...h.matchAll(/d="([^"]*)" fill="([^"]*)"/g)].map(m => [m[2], cnt(m[1])]);
+      drSet(d.id, 0); await W(200); const opt = [...document.querySelectorAll('#lwset option')].map(o => o.textContent), sel = document.querySelector('#lwset') ? /Odamchalar/.test(document.getElementById('lwset').innerHTML) : false; setClose(true); if (window.__shot) { LW.sel = null; LW.dv++; drDraw() }
+      return {n1, buy, by: by('#c2f23a') / n1, ms, ds, sel} });
+    if (process.env.SHOT) { await p.waitForTimeout(300); await p.screenshot({path: process.env.SHOT + 'p1.png'}) }
+    const u = await p.evaluate(async () => { const D = drGet(); D.length = 0; drSave(); indLSave([{id: 'sv', t: 'svp', on: 1, p: Object.assign({}, INDC.svp.p, {vt: 'ppl'})}]); indApply(true); LW.ch.timeScale().setVisibleLogicalRange({from: 180, to: 310}); LW.dv++; drDraw(); await new Promise(r => setTimeout(r, 300)); indDlg('sv'); const h = document.getElementById('lwset').innerHTML; setClose(true); return [document.querySelectorAll('.vpp').length, /Odamchalar/.test(h)] });
+    if (process.env.SHOT) { await p.waitForTimeout(300); await p.screenshot({path: process.env.SHOT + 'p2.png'}) } await ctx.close();
+    const c = k => t.ds.filter(x => x[0] == k).map(x => x[1]);
+    check(`721: odamchalar — ${t.n1} ta, xaridor ${t.by.toFixed(2)}/${t.buy.toFixed(2)}, ${t.ms.toFixed(1)} ms, ${JSON.stringify(t.ds)}, seans ${u}`,
+      t.n1 > 100 && t.n1 <= 1100 && Math.abs(t.by - t.buy) < .06 && t.ms < 15 && t.sel && u[0] >= 8 && u[1] && c('#c2f23a')[0] > 0 && c('#ff5c5c').reduce((a, b) => a + b, 0) > 0 && !errs.length);
+    if (errs.length) console.log('   ', errs.slice(0, 3).join(' | '));
+  }
   await b.close();
   console.log('brauzer:', FAIL ? 'XATO ' + FAIL : 'OK');
   process.exit(FAIL ? 1 : 0);
