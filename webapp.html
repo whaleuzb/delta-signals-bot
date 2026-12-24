@@ -2404,7 +2404,7 @@ function vpCalc(S0,o,key){LW.vpk=LW.vpk||{};if(LW.vpk[key])return LW.vpk[key];if
  return LW.vpk[key]={B:B,lo:lo,st:st,poc:pc,vah:ud[0],val:ud[1],mx:mx||1,mxd:mxd||1,dev:dev}}
 function vpOpts(S2){return{lay:S2.lay,rs:S2.rs,va:S2.va,dev:!!(S2.dpoc||S2.dva)}}
 function vpKey(a,b,S2){var C=LW.rc||[];return a+'|'+b+'|'+C.length+'|'+(C.length?C[0][0]:0)+'|'+LW.rlast+'|'+[S2.lay,S2.rs,S2.va,S2.dpoc||S2.dva?1:0].join(',')}
-function drVP(t,S2){var C=LW.rc||[];return vpCalc(C.filter(function(x){return x[0]/1000>=t-1}),vpOpts(S2),vpKey(t,'*',S2))}
+function drVP(t,S2){var C=LW.rc||[],A=C.filter(function(x){return x[0]/1000>=t-1}),V=vpCalc(A,vpOpts(S2),vpKey(t,'*',S2));return S2.vt=='ppl'&&A.length?ppAdd(V,A[0][0]/1000,A[A.length-1][0]/1000,S2):V}
  /* 433: seans hajm profili — ko'rinayotgan har kun/hafta uchun alohida profil (sham oralig'ida chapdan), POC va qiymat zonasi bilan */
 /* 434: order book devorlari — Binance spot stakan (1000 daraja), narx `bin` % oraliqlarga yig'iladi, har tomondan eng katta `top` tasi o'ng chetda gorizontal ustun ($ hajm bilan). 10 s da yangilanadi */
 function obwNeed(){var g=LW.g;if(!g)return;var k=alKey(g);if(!k||k.m!='crypto')return;if(LW.obwT&&Date.now()-LW.obwT<10000&&LW.obwS===k.s)return;LW.obwT=Date.now();LW.obwS=k.s;
@@ -2936,26 +2936,46 @@ function svpSvg(P){var x=indList().filter(function(z){return z.on&&z.t=='svp'})[
  var key=function(t){return p.tf=='w'?Math.floor((t/86400+3)/7):Math.floor(t/86400)},G=[],cur=null;for(var i=a;i<=b;i++){var k=key(R[i]);if(!cur||cur.k!==k){cur={k:k,a:R[i],b:R[i]};G.push(cur)}else cur.b=R[i]}
  if(G.length>40)G=G.slice(-40);if(S2.vt=='ppl'){S2.vau=S2.up;S2.vad=S2.dn;S2.vop=S2.op;S2.op*=.4;S2.cap=Math.max(60,1500/G.length)}var bw=Math.max(1,(drX(R[Math.min(b,a+1)])||0)-(drX(R[a])||0)),o='';
  G.forEach(function(q){var x1=drX(q.a),x2=drX(q.b);if(x1==null||x2==null)return;x2+=bw*.8;var F=frVP(q.a,q.b,S2);if(!F.B||!F.B.length)return;o+=vpSvg(F,x1,x2,Math.max(4,(x2-x1)*S2.wp/100),S2,P)});return o}
-function frVP(t1,t2,S2){var C=LW.rc||[];return vpCalc(C.filter(function(x){var t=x[0]/1000;return t>=t1-1&&t<=t2+1}),vpOpts(S2),vpKey(t1,t2,S2))}
-/* 721: «Odamchalar» — ustun o'rniga odamchalar: soni qator hajmiga mos (hajm bor joyda kamida bitta), xaridor/sotuvchi ulushi rangda, qatorda aralash.
-   Qator ingichka bo'lsa qo'shnilari birlashadi, baland bo'lsa bir necha safga bo'linadi; jami S2.cap (900) tagacha — grafik surilganda og'irlashmasin.
-   Hammasi 4 ta path: value area ichi/tashi × xarid/sotuv */
+function frVP(t1,t2,S2){var C=LW.rc||[],A=C.filter(function(x){var t=x[0]/1000;return t>=t1-1&&t<=t2+1}),V=vpCalc(A,vpOpts(S2),vpKey(t1,t2,S2));return S2.vt=='ppl'&&A.length?ppAdd(V,A[0][0]/1000,A[A.length-1][0]/1000,S2):V}
+/* 722: «Odamchalar» — har bir bitimdan (server `ppl`, Binance spot), taxminsiz: qatorda market xarid va sotuv bitimlarining aniq soni.
+   Bitim ma'lumoti yo'q joyda (boshqa birja, juda katta oraliq) odamcha chizilmaydi — sababi yoziladi. V.pp — holat yoki profil */
+function ppAdd(V,t1,t2,S2){var o={};for(var k in V)o[k]=V[k];o.pp=ppNeed(Math.round(t1*1000),Math.round((t2+drSec())*1000)-1,S2);return o}
+function ppNeed(t1,t2,S2){var g=LW.g,k=alKey(g||{});if(!g||!k||k.m!='crypto'||g.src!='binance')return{err:'na'};
+ var st=S2.lay=='tk'?Math.max(1,+S2.rs||1)*Math.pow(10,-lwPrec(LW.rlast||1)):0,n=Math.max(2,Math.min(400,Math.round(+S2.rs||24))),key=[k.s,t1,t2,st||n].join('|'),M=LW.ppC=LW.ppC||{},e=M[key];
+ if(!e){if(Object.keys(M).length>80)M=LW.ppC={};e=M[key]={q:{sym:k.s,src:g.src,t1:t1,t2:t2,n:n,st:st},at:0,wait:15000}}e.ps=LW.ppN;
+ if(!e.at||Date.now()-e.at>e.wait&&(!e.V||t2>e.end))ppPump();return e.V||e}
+/* navbat: bir vaqtda bitta so'rov; 400 ms jimlikdan keyin (oraliq surilayotganda har qadamda so'ralmaydi), oxirgi chizishda kerak bo'lganlari */
+function ppPump(){clearTimeout(LW.ppT);LW.ppT=setTimeout(function(){if(LW.ppB||document.hidden)return;var M=LW.ppC||{},k=Object.keys(M).filter(function(x){var e=M[x];return e.ps===LW.ppN&&(!e.at||Date.now()-e.at>e.wait&&(!e.V||e.q.t2>e.end))}).sort(function(a,b){return M[a].at-M[b].at})[0];if(!k)return;
+ var e=M[k],now=Date.now(),fin=function(d){LW.ppB=0;e.at=Date.now();e.end=now;if(d&&d.B){e.V=ppV(d);e.err='';e.wait=15000}else{e.err=d&&d.err||'src';e.n=d&&d.n;e.max=d&&d.max;if(e.err!='busy'&&e.err!='src')e.V=null;e.wait=e.err=='busy'||e.err=='src'?20000:e.err=='mis'?60000:6e5}LW.dv=(LW.dv||0)+1;drDraw();ppPump()};
+ LW.ppB=1;api('ppl',e.q).then(fin).catch(function(){fin(null)})},400)}
+function ppV(d){var B=d.B.map(function(r){return{nb:r[0],ns:r[1],b:r[2],s:r[3],v:r[2]+r[3]}}),N=B.length,pc=0,tot=0,mx=0,mxd=0;B.forEach(function(z,i){tot+=z.v;if(z.v>B[pc].v)pc=i;mx=Math.max(mx,z.v);mxd=Math.max(mxd,Math.abs(z.b-z.s))});
+ return{B:B,lo:d.lo,st:d.st,poc:pc,tot:tot,mx:mx||1,mxd:mxd||1,ok:1}}
+function ppVa(V,va){var B=V.B,N=B.length,u=V.poc,d=u,s=B[u].v,o={};while(s<V.tot*va&&(u<N-1||d>0)){var a=u<N-1?B[u+1].v:-1,b=d>0?B[d-1].v:-1;if(a>=b){u++;s+=a}else{d--;s+=b}}for(var k in V)o[k]=V[k];o.vah=u;o.val=d;return o}
+function ppNum(n){return String(n).replace(/\B(?=(\d{3})+$)/g,' ')}
+function ppTx(x,y,h,an,fs){return'<text class="vpn" x="'+drN(x)+'" y="'+drN(y)+'" font-size="'+(fs||9.5)+'" font-weight="700" text-anchor="'+an+'" fill="#e8ecdf" paint-order="stroke" stroke="#0b0b0c" stroke-width="3">'+h+'</text>'}
+function ppNote(e,x0,xR,P,y){var w=Math.min(xR,P.w)-Math.max(x0,0);if(w<=0||w<180&&LW.ppW===LW.ppN)return'';LW.ppW=LW.ppN;var L=gxL(),T={na:['Aniq bitimlar faqat Binance spot grafigida bor','Точные сделки есть только на графике Binance spot','Exact trades: Binance spot charts only'],
+  big:['Oraliq katta: '+ppNum(e.n||0)+' bitim. Ko\'pi '+ppNum(e.max||0),'Диапазон велик: '+ppNum(e.n||0)+' сделок. Максимум '+ppNum(e.max||0),'Range too large: '+ppNum(e.n||0)+' trades. Max '+ppNum(e.max||0)],
+  none:['Bu oraliqda bitim yo\'q','В этом диапазоне нет сделок','No trades in this range'],mis:['Bitimlar to\'liq emas — ko\'rsatilmaydi','Сделки неполные — не показываем','Trades incomplete — not shown'],busy:['Navbatda…','В очереди…','Queued…'],src:['Bitimlar olinmadi — qayta urinamiz','Не удалось получить сделки — повторим','Could not load trades — retrying'],'':['Bitimlar yuklanmoqda…','Загрузка сделок…','Loading trades…']};
+ return ppTx(Math.max(90,Math.min(P.w-90,(Math.max(x0,0)+Math.min(xR,P.w))/2)),Math.max(14,Math.min(P.h-8,y)),esc((T[e.err||'']||T.src)[L]),'middle',10.5)}
 function vpPpl(V,x0,xR,mw,S2,P){var se=LW.se,n=V.B.length,yT=se.priceToCoordinate(V.lo+V.st*n),yB=se.priceToCoordinate(V.lo),o='';if(yT==null||yB==null||yB-yT<4)return'';
- var H=yB-yT,rt=S2.pl!='l',sz=Math.max(7,Math.min(16,H/n,Math.max(7,mw/6))),cap=S2.cap||900,sum=0;V.B.forEach(function(b){sum+=b.v});
- var fill=sum/n/V.mx,z2=Math.sqrt(H*mw*fill/(cap*.8));sz=Math.min(Math.max(sz,z2),24,Math.max(7,H));
- var R=Math.max(1,Math.round(H/sz)),rh=H/R,G=[],mx=0;for(var i=0;i<R;i++)G.push({b:0,v:0});
- V.B.forEach(function(b,i){var a=i/n*R,e=(i+1)/n*R;for(var k=Math.floor(a);k<e&&k<R;k++){var f=(Math.min(e,k+1)-Math.max(a,k))/(e-a);if(f>0){G[k].b+=b.b*f;G[k].v+=b.v*f}}});
- G.forEach(function(g){mx=Math.max(mx,g.v)});if(!mx)return'';
- var h=rh*.9,w=h*.8,dx=h*.88,D={},vis=function(y){return y<P.h+rh&&y>-rh};
- G.forEach(function(g,k){if(!g.v)return;var y=se.priceToCoordinate(V.lo+V.st*n*k/R);if(y==null||!vis(y))return;var c=Math.max(1,Math.round(g.v/mx*mw/dx)),q=g.b/g.v,mid=(k+.5)/R*n,inv=mid>=V.val&&mid<=V.vah+1,ph=(k*.618)%1;
-  for(var j=0;j<c;j++){var x=rt?xR-dx*(j+.5):x0+dx*(j+.5);if(x<-dx||x>P.w+dx)continue;var buy=c==1?q>=.5:Math.floor((j+1)*q+ph)>Math.floor(j*q+ph),key=(inv?'v':'o')+(buy?'b':'s');
+ /* ingichka qatorlar BUTUN holda qo'shiladi (bo'linmaydi) — sonlar aniq qoladi */
+ var rt=S2.pl!='l',m=Math.max(1,Math.ceil(10/((yB-yT)/n))),rh=(yB-yT)/n*m,G=[],mx=0,sum=0,tb=0,ts=0;for(var i=0;i<n;i+=m){var g={i:i,nb:0,ns:0};for(var k=i;k<i+m&&k<n;k++){g.nb+=V.B[k].nb;g.ns+=V.B[k].ns}G.push(g);mx=Math.max(mx,g.nb+g.ns);tb+=g.nb;ts+=g.ns}sum=tb+ts;if(!mx)return'';
+ var h=Math.max(6,Math.min(16,rh*.9,Math.max(6,mw/6))),w=h*.8,dx=h*.88,q=Math.max(1,mx/Math.max(1,Math.floor(mw/dx)),sum/(S2.cap||900)),u=1;
+ for(var e10=1;;e10*=10){if(e10>=q){u=e10;break}if(2*e10>=q){u=2*e10;break}if(5*e10>=q){u=5*e10;break}}
+ var D={},wide=Math.min(xR,P.w)-Math.max(x0,0)>=140;
+ G.forEach(function(g){if(!(g.nb+g.ns))return;var y0=se.priceToCoordinate(V.lo+V.st*g.i),y1=se.priceToCoordinate(V.lo+V.st*Math.min(n,g.i+m));if(y0==null||y1==null)return;var ym=(y0+y1)/2;if(ym<-h||ym>P.h+h)return;
+  var y=ym+h/2,cb=Math.round(g.nb/u),c=cb+Math.round(g.ns/u),md=g.i+m/2,inv=md>=V.val&&md<=V.vah+1;
+  for(var j=0;j<c;j++){var x=rt?xR-dx*(j+.5):x0+dx*(j+.5);if(x<-dx||x>P.w+dx)continue;var key=(inv?'v':'o')+(j<cb?'b':'s');
    /* bosh — doira, yelka — yarim ellips */
    (D[key]=D[key]||[]).push('M'+drN(x-h*.21)+' '+drN(y-h*.73)+'a'+drN(h*.21)+' '+drN(h*.21)+' 0 1 1 '+drN(h*.42)+' 0a'+drN(h*.21)+' '+drN(h*.21)+' 0 1 1 '+drN(-h*.42)+' 0M'+drN(x-w/2)+' '+drN(y-h*.04)+'a'+drN(w/2)+' '+drN(h*.42)+' 0 0 1 '+drN(w)+' 0z')}
-  if(S2.vals&&rh>=9)o+='<text x="'+drN(rt?xR-dx*c-3:x0+dx*c+3)+'" y="'+drN(y-rh/2+3.5)+'" fill="rgba(232,236,223,.75)" font-size="8.5" text-anchor="'+(rt?'end':'start')+'">'+lwK(g.v)+'</text>'});
- [['ob',S2.up,S2.op],['os',S2.dn,S2.op],['vb',S2.vau,S2.vop],['vs',S2.vad,S2.vop]].forEach(function(q){if(D[q[0]])o+='<path class="vpp" d="'+D[q[0]].join('')+'" fill="'+q[1]+'" fill-opacity="'+Math.min(1,.2+(+q[2]||0)*1.6).toFixed(2)+'"/>'});
- return o}
+  if(wide)o+=ppTx(rt?xR-dx*c-4:x0+dx*c+4,ym+3.3,'<tspan fill="'+S2.up+'">'+ppNum(g.nb)+'</tspan> · <tspan fill="'+S2.dn+'">'+ppNum(g.ns)+'</tspan>',rt?'end':'start',9)});
+ var ph='';[['ob',S2.up,S2.op],['os',S2.dn,S2.op],['vb',S2.vau,S2.vop],['vs',S2.vad,S2.vop]].forEach(function(q){if(D[q[0]])ph+='<path class="vpp" d="'+D[q[0]].join('')+'" fill="'+q[1]+'" fill-opacity="'+Math.min(1,.2+(+q[2]||0)*1.6).toFixed(2)+'"/>'});
+ if(wide){var L=gxL(),yy=yT>30?yT-18:Math.max(12,Math.min(P.h-20,yB+14)),xx=rt?Math.min(xR,P.w)-4:Math.max(x0,0)+4,an=rt?'end':'start';
+  o+=ppTx(xx,yy,'<tspan fill="'+S2.up+'">'+['Xarid ','Покупок ','Buys '][L]+ppNum(tb)+'</tspan> · <tspan fill="'+S2.dn+'">'+['Sotuv ','Продаж ','Sells '][L]+ppNum(ts)+'</tspan>',an,10.5)+ppTx(xx,yy+12,['1 odamcha = '+ppNum(u)+' bitim','1 человечек = '+ppNum(u)+' сделок','1 person = '+ppNum(u)+' trades'][L],an,9)}
+ return ph+o}
 /* profilni chizish: x0..xR hudud, mw — eng uzun ustun, pl 'r' (o'ngdan) / 'l' (chapdan) */
-function vpSvg(V,x0,xR,mw,S2,P){var se=LW.se,o='',rt=S2.pl!='l';if(!V.B.length)return'';
+function vpSvg(V,x0,xR,mw,S2,P){var se=LW.se,o='',rt=S2.pl!='l',pn=null;if(!V.B.length)return'';
+ if(S2.vt=='ppl'){if(V.pp&&V.pp.ok)V=ppVa(V.pp,Math.max(.05,Math.min(1,(+S2.va||70)/100)));else pn=V.pp||{err:'na'}}   /* 722: taxminiy POC/VA ham chizilmaydi */
  function L(x1,y,x2,col,dash){return y==null?'':'<line x1="'+drN(x1)+'" y1="'+drN(y)+'" x2="'+drN(x2)+'" y2="'+drN(y)+'" stroke="'+col+'" stroke-width="1.2"'+(dash?' stroke-dasharray="3 3"':'')+'/>'}
  function pl(y,txt,col){if(y==null)return'';var w2=txt.length*5.6+8;return'<rect x="'+drN(P.w-w2)+'" y="'+drN(y-7)+'" width="'+drN(w2)+'" height="14" rx="3" fill="'+col+'"/><text x="'+drN(P.w-4)+'" y="'+drN(y+3.5)+'" fill="#0b0b0c" font-size="9.5" font-weight="800" text-anchor="end">'+txt+'</text>'}
  var yT=se.priceToCoordinate(V.lo+V.st*V.B.length),yB=se.priceToCoordinate(V.lo);
@@ -2968,6 +2988,7 @@ function vpSvg(V,x0,xR,mw,S2,P){var se=LW.se,o='',rt=S2.pl!='l';if(!V.B.length)r
   pts.push([ax,yB]);o+='<path d="M'+pts.map(function(q){return drN(q[0])+' '+drN(q[1])}).join('L')+'Z" fill="#d6d9d0" fill-opacity=".55" stroke="#eef0ea" stroke-opacity=".75" stroke-width=".8"/>'
    +'<line x1="'+drN(ax)+'" y1="'+drN(yT)+'" x2="'+drN(ax)+'" y2="'+drN(yB)+'" stroke="#eef0ea" stroke-opacity=".8"/>';
   [yT,yB].forEach(function(yy){o+='<line x1="'+drN(ax)+'" y1="'+drN(yy)+'" x2="'+drN(P.w)+'" y2="'+drN(yy)+'" stroke="rgba(232,236,223,.35)" stroke-dasharray="3 4"/>'})}
+ if(pn)return o+ppNote(pn,x0,xR,P,(yT+yB)/2);
  if(S2.sh&&S2.vt=='ppl')o+=vpPpl(V,x0,xR,mw,S2,P);
  else if(S2.sh&&S2.vt!='vdd')V.B.forEach(function(b,i){if(!b.v)return;var y1=se.priceToCoordinate(V.lo+V.st*(i+1)),y2=se.priceToCoordinate(V.lo+V.st*i);if(y1==null||y2==null)return;
   var hh=Math.max(1,y2-y1-1),inv=i>=V.val&&i<=V.vah,op=inv?S2.vop:S2.op,cu=inv?S2.vau:S2.up,cd=inv?S2.vad:S2.dn,segs;
@@ -3993,7 +4014,7 @@ function drClone(id){var d=drGet().filter(function(x){return x.id==id})[0];if(!d
 function drDraw(){var sv=LW.sv;if(!sv||!LW.se||!LW.rt||!LW.rt.length)return;var D=drGet(),P=drPlot(),vr=LW.ch.timeScale().getVisibleLogicalRange(),rp=LW.rlast||1;
  var sig=[LW.g&&LW.g.tf,LW.indKey||'',P.w,P.h,vr?vr.from.toFixed(3)+','+vr.to.toFixed(3):'',LW.se.priceToCoordinate(rp),LW.se.priceToCoordinate(rp*1.01),LW.dv,LW.sel,LW.vlk||'',LW.dd?JSON.stringify(LW.dd):'',LW.rt.length,rp].join('|');
  if(sig===LW.dsig)return;LW.dsig=sig;sv.setAttribute('width',P.w);sv.setAttribute('height',P.h);sv.style.width=P.w+'px';sv.style.height=P.h+'px';ofCv(P);
- LW.selH=null;LW.axW=[];var o=ichSvg(P)+cmVlSvg(P)+sessSvg(P)+svpSvg(P)+obwSvg(P)+shSvg(P)+sideSvg(P)+bigvSvg(P);D.forEach(function(d){if(drVisible(d))o+=drOne(d,P,false)});if(LW.dd&&LW.dd.b)o+=drOne(LW.dd,P,true);if(LW.gd)o+=drOne({k:LW.gd.k,a:LW.gd.pts[0],b:LW.gd.pts[1],pts:LW.gd.pts},P,true);if(LW.fd)o+=drOne({k:LW.fd.k,a:LW.fd.pts[0],pts:LW.fd.pts},P,true);sv.innerHTML=o;drMt(P);axSync()}
+ LW.selH=null;LW.axW=[];LW.ppN=(LW.ppN||0)+1;var o=ichSvg(P)+cmVlSvg(P)+sessSvg(P)+svpSvg(P)+obwSvg(P)+shSvg(P)+sideSvg(P)+bigvSvg(P);D.forEach(function(d){if(drVisible(d))o+=drOne(d,P,false)});if(LW.dd&&LW.dd.b)o+=drOne(LW.dd,P,true);if(LW.gd)o+=drOne({k:LW.gd.k,a:LW.gd.pts[0],b:LW.gd.pts[1],pts:LW.gd.pts},P,true);if(LW.fd)o+=drOne({k:LW.fd.k,a:LW.fd.pts[0],pts:LW.fd.pts},P,true);sv.innerHTML=o;drMt(P);axSync()}
 function axSync(){var se=LW.se,W=LW.axW||[],M=LW.axP||(LW.axP={}),need={};if(!se)return;
  W.forEach(function(x){if(!(x.p>0))return;need[x.k]=1;var o={price:+x.p,color:x.c,lineVisible:false,axisLabelVisible:true,axisLabelColor:x.c,axisLabelTextColor:'#ffffff',title:''};
   try{if(M[x.k]&&M[x.k].se===se){if(M[x.k].p!==o.price||M[x.k].c!==x.c){M[x.k].pl.applyOptions(o);M[x.k].p=o.price;M[x.k].c=x.c}}else{M[x.k]={pl:se.createPriceLine(o),se:se,p:o.price,c:x.c}}}catch(e){}});

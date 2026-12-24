@@ -2085,6 +2085,32 @@ async def api_deltabars(request):
     return web.json_response(res, headers=NO_CACHE)
 
 
+async def api_ppl(request):
+    """722: «Odamchalar» profili — Binance spot bitimlaridan aniq sonlar (trprof). Boshqa manba — "na"."""
+    import trprof
+    body, uid = await _body(request)
+    sym = re.sub(r"[^A-Z0-9]", "", str(body.get("sym") or "").upper())
+    sym = re.sub(r"(USDT|USDC|FDUSD)$", "", sym) + "USDT"
+    try:
+        t1, t2, n, st = int(body["t1"]), int(body["t2"]), int(body.get("n") or 24), float(body.get("st") or 0)
+    except (KeyError, TypeError, ValueError, OverflowError):
+        raise web.HTTPBadRequest()
+    if body.get("src") != "binance" or not re.fullmatch(r"[A-Z0-9]{2,20}USDT", sym):
+        return web.json_response({"err": "na"}, headers=NO_CACHE)
+    if not (0 < t1 < t2 < 4e12 and 0 <= st < 1e12):
+        raise web.HTTPBadRequest()
+    t0 = time.monotonic()
+    try:
+        d = await trprof.profile(sym, t1, t2, n, st)
+    except trprof.Err as e:
+        d = {"err": e.args[0], "max": trprof.MAX_PAGES * 1000}
+        if len(e.args) > 1:
+            d["n"] = e.args[1]
+    log.info("Odamchalar: %s %.1f soat — %s, %.1f s, sarf %d", sym, (t2 - t1) / 3.6e6,
+             d.get("err") or f"{d['n']} bitim, {d.pop('miss')} sahifa", time.monotonic() - t0, trprof.used())
+    return web.json_response(d, headers=NO_CACHE)
+
+
 async def api_footprint(request):
     import exchange as _ex
     body, _uid = await _body(request)
@@ -5238,6 +5264,19 @@ async def self_check(_app=None):
             aac = None
         bad += not aac
         log.info("SELFCHECK AAC — %s", "ok" if aac else "XATO")
+        import trprof                                          # 722: bitimlar birja shamlariga aynan tengmi
+        now = int(time.time() * 1000) // 300_000 * 300_000
+        tr = []
+        for b, m in (("BTC", 15), ("CC", 60), ("STRK", 60)) + ((("STRK", 2880), ("ETH", 360), ("BTC", 60), ("BTC", 360))
+                                                              if os.getenv("RAILWAY_ENVIRONMENT_NAME") == "staging" else ()):
+            t0 = time.monotonic()
+            try:
+                d = await trprof.profile(b + "USDT", now - m * 60_000, now - 1)
+                tr.append(f"{b} {m} daq: {d['n']} bitim, {d['miss']} sahifa, {time.monotonic() - t0:.1f} s")
+            except trprof.Err as e:
+                tr.append(f"{b} {m} daq: {e.args}")
+                bad += e.args[0] == "mis"
+        log.info("SELFCHECK bitimlar — %s; sarf %d (Binance: %d)", "; ".join(tr), trprof.used(), trprof._HDR[1])
         (log.info if not bad else log.warning)("SELFCHECK YAKUN: %s", "ok" if not bad else f"xato {bad}")
     _CEX_BG.add(asyncio.get_running_loop().create_task(run()))
 
@@ -6497,6 +6536,7 @@ def routes() -> list:
         web.post("/api/app/econ", api_econ),
         web.post("/api/app/coins", api_coins),
         web.post("/api/app/footprint", api_footprint),
+        web.post("/api/app/ppl", api_ppl),
         web.post("/api/app/heatmap", api_heatmap),
         web.post("/api/app/deltabars", api_deltabars),
         web.post("/api/app/tpo", api_tpo),

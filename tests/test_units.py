@@ -89,6 +89,93 @@ async def cmc_wicks():
     check("653: shamlarda soya bor (high > low)", bool(cs) and all(c.high > c.low for c in cs[:-1]))
 
 
+async def exact_people():
+    """722: «Odamchalar» — har bir bitimdan aniq sonlar; birja shamiga mos kelmasa javob yo'q; keyingi so'rov keshdan."""
+    import random
+    import trprof
+    rnd = random.Random(7)
+    M = 60_000
+    t0 = (int(time.time() * 1000) // 3_600_000 - 5) * 3_600_000
+    tr, f = [], 50
+    for i in range(7300):                              # id 700 dan; 2 soatga yoyilgan
+        k = rnd.choice((1, 1, 1, 3))
+        tr.append({"a": 700 + i, "p": str(round(100 + rnd.random() * 10, 2)), "q": str(round(rnd.random() * 5, 3)), "f": f, "l": f + k - 1,
+                   "T": t0 + i * 1000 - 50_000, "m": rnd.random() < .4})
+        f += k
+    calls, brk = [], [0]
+
+    class R:
+        status_code = 200
+        headers = {}
+
+        def __init__(self, d):
+            self.d = d
+
+        def json(self):
+            return self.d
+
+    async def get(path, params):
+        calls.append(path)
+        n = params["limit"]
+        if path.endswith("aggTrades"):
+            if "fromId" in params:
+                x = [z for z in tr if z["a"] >= params["fromId"]]
+                if params["fromId"] < 700:             # haqiqiy birjada id 0 dan uzluksiz
+                    x = [dict(tr[0], a=i, T=0) for i in range(params["fromId"], 700)] + x
+                return R(x[:n])
+            if "startTime" in params:
+                return R([z for z in tr if z["T"] >= params["startTime"]][:n])
+            return R(tr[-n:])
+        out = []
+        for o in range(params["startTime"], params["endTime"] + 1, M):
+            z = [q for q in tr if o <= q["T"] < o + M]
+            out.append([o, "0", "0", "0", "0", str(sum(float(q["q"]) for q in z)), 0, "0",
+                        sum(q["l"] - q["f"] + 1 for q in z) + brk[0], str(sum(float(q["q"]) for q in z if not q["m"])), "0", "0"])
+        return R(out[:n])
+
+    class C:
+        pass
+    old, exchange._bn_data = exchange._bn_data, C()
+    exchange._bn_data.get = get
+    try:
+        t2 = t0 + 90 * M - 1
+        d = await trprof.profile("AAAUSDT", t0, t2, 24)
+        W = [z for z in tr if t0 <= z["T"] <= t2]
+        c = lambda m, lo, hi: sum(z["l"] - z["f"] + 1 for z in W if z["m"] == m and lo <= float(z["p"]) < hi)
+        rows = [(c(False, d["lo"] + d["st"] * i, d["lo"] + d["st"] * (i + 1) + (i == 23)),
+                 c(True, d["lo"] + d["st"] * i, d["lo"] + d["st"] * (i + 1) + (i == 23))) for i in range(24)]
+        check(f"722: har qatorda xarid/sotuv bitimlari soni aniq ({d['n']} bitim)", rows == [(b[0], b[1]) for b in d["B"]]
+              and abs(sum(b[2] for b in d["B"]) - sum(float(z["q"]) for z in W if not z["m"])) < 1e-3)
+        n1 = len(calls)
+        await trprof.profile("AAAUSDT", t0, t2, 40)
+        check(f"722: qayta so'rov sahifalarni keshdan oladi ({n1} → {len(calls) - n1})", n1 >= 8 and len(calls) - n1 <= 1)
+        brk[0] = 1
+        e = ""
+        try:
+            await trprof.profile("BBBUSDT", t0, t2, 24)
+        except trprof.Err as x:
+            e = x.args[0]
+        brk[0] = 0
+        check("722: birja shamiga mos kelmasa ko'rsatilmaydi", e == "mis")
+        o, trprof.MAX_PAGES = trprof.MAX_PAGES, 2
+        try:
+            await trprof.profile("CCCUSDT", t0, t2, 24)
+        except trprof.Err as x:
+            e = x.args
+        trprof.MAX_PAGES = o
+        check("722: katta oraliq — yuklanmaydi, bitim soni qaytadi", e[0] == "big" and e[1] == len(W))
+        o, trprof.W_MAX = trprof.W_MAX, trprof.used() + 5
+        try:
+            await trprof.profile("DDDUSDT", t0, t2, 24)
+        except trprof.Err as x:
+            e = x.args
+        trprof.W_MAX = o
+        check("722: Binance sarfi chegarasida so'rov to'xtaydi", e[0] == "busy")
+    finally:
+        exchange._bn_data = old
+        trprof._USED.clear()
+
+
 async def sub_klines_cache():
     """661: footprint/bubbles/delta shamlari — yopilganlari keshda, keyingi so'rovda faqat oxirgi qism; sahifalar parallel."""
     calls = []
@@ -1589,6 +1676,7 @@ async def main():
     await close_no_sl()
     await yearly_recap()
     await voice_events()
+    await exact_people()
 
 
 asyncio.run(main())

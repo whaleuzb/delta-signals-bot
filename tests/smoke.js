@@ -34,11 +34,13 @@ async function route(ctx, R) {
     if (u.pathname.startsWith('/api/app/')) {
       let d = {}; try { d = JSON.parse(r.request().postData() || '{}') } catch (e) {}
       const op = u.pathname.slice(9); R.push([op, d]);
-      if (op == 'dfcandles') return J(candles(d));
+      if (op == 'dfcandles') return J(ctx.noC ? {c: []} : candles(d));
       if (op == 'tickers') { const k = {}; (d.keys || []).forEach(x => { if (x == 'CC.P@bn') k[x] = [0.0695, 1.2]; if (x == 'BTC') k[x] = [90100, 1.1] });
         return J({t: {CC: [0.0561, -3], BTC: [90000, 1]}, k, src: {BTC: 'bn'}}) }
       if (op == 'ver') return J({d: {v: '0.1.6', u: 'http://x.test/a.exe', mac: ''}, a: {v: '0.1.6', u: 'http://x.test/a.apk'}});
       if (op == 'footprint') return J({c: [], err: 'na'});
+      if (op == 'ppl') { if (d.t2 - d.t1 > 500 * 3600e3) return J({err: 'big', n: 1240000, max: 300000});   // 722
+        const n = d.n || 24, lo = .063, B = []; for (let i = 0; i < n; i++) { const z = Math.round(4000 * Math.exp(-((i - n * .6) ** 2) / n)) + 37 + i; B.push([z, Math.round(z * .8) + 3, z * 2, z * 1.6]) } return J({lo, st: .009 / n, B, n: 1}) }
       if (op == 'me') return J({ws: [], pro: {on: true}, lang: 'uz', bot: 'x'});
       if (op == 'pro') return J(d.op ? {ok: false} : {on: false, plans: [{code: 'm1', name: '1 oy', days: 30, usd: 10, stars: 700},
         {code: 'y1', name: '1 yil', days: 365, usd: 80, stars: 5600}], usdt: ['TRC20', 'BEP20']});
@@ -543,27 +545,34 @@ return [m0, !m1, a1 == 'true', m2, P.cues.length > 30, P.cues.every(q => q.lengt
       a.tpo > 0 && a.bub > 0 && a.ema > 0 && a.obw > 0 && z.tpo == 0 && z.bub == 0 && z.ema == 0 && z.obw == 0 && z.oai <= 0 && z.rows == 13 && !errs.length);
     if (errs.length) console.log('   ', errs.slice(0, 3).join(' | '));
   }
-  // 721: hajm profili «Odamchalar» — son hajmga mos, xaridor/sotuvchi ulushi rangda, og'irlashmaydi; asbob, sozlama va seans profili
+  // 721/722: «Odamchalar» — har qatorda bitimlarning aniq soni (server `ppl`), masshtab yozuvi; aniq ma'lumot bo'lmasa odamcha yo'q, sababi yoziladi
   {
     const ctx = await b.newContext({viewport: {width: 1300, height: 850}}); const p = await ctx.newPage(); const errs = [], R = [];
     p.on('pageerror', e => errs.push(e.message)); await ctx.addInitScript(TG); await route(ctx, R);
     await p.goto('http://x.test/app'); await p.waitForTimeout(1000);
-    await p.evaluate(() => { var a = document.getElementById('adm'); if (a) a.remove(); chTerm('CC') }); await p.waitForTimeout(1500);
-    const t = await p.evaluate(async () => { const g = LW.g, W = ms => new Promise(r => setTimeout(r, ms)); let v = 100, s = 7; const rnd = () => (s = s * 16807 % 2147483647) / 2147483647, C = [], t0 = Math.floor(Date.now() / 3600e3) * 3600e3 - 300 * 3600e3;
+    await p.evaluate(() => { var a = document.getElementById('adm'); if (a) a.remove(); chTerm('CC') }); await p.waitForTimeout(1500); ctx.noC = 1;
+    const t = await p.evaluate(async () => { const g = LW.g, W = window.__W = ms => new Promise(r => setTimeout(r, ms)); let v = 100, s = 7; const rnd = () => (s = s * 16807 % 2147483647) / 2147483647, C = [], t0 = Math.floor(Date.now() / 3600e3) * 3600e3 - 299 * 3600e3;
       for (let i = 0; i < 300; i++) { const o = v, tr = i < 110 ? 0 : i < 130 ? .9 : 0; v += (rnd() - .5) * 1.2 + tr - (v - (i < 110 ? 100 : 118)) * .06; const q = 50 + rnd() * 100; C.push([t0 + i * 3600e3, o, Math.max(o, v) + rnd() * .5, Math.min(o, v) - rnd() * .5, v, q, q * (.3 + .4 * rnd())]) }
       const f = .0701701 / v; C.forEach(c => { for (let i = 1; i < 5; i++) c[i] *= f }); lwFs(true); await W(500); g.c = C; g.rp = null; LW.dk = ''; lwData(g); indLSave([]); indApply(true); LW.ch.timeScale().setVisibleLogicalRange({from: 60, to: 420}); await W(300);
-      const cnt = h => (h.match(/M/g) || []).length / 2, by = c => { let n = 0; document.querySelectorAll('.vpp').forEach(e => { if (e.getAttribute('fill') == c) n += cnt(e.getAttribute('d')) }); return n }, P = drPlot();
-      drAdd({k: 'vp', a: {t: C[60][0] / 1000, p: .065}, s0: {vt: 'ppl'}}); LW.dv++; drDraw(); await W(100); const D = drGet(), d = D[D.length - 1], S2 = drS(d);
-      const V = drVP(d.a.t, S2), n1 = by('#c2f23a') + by('#ff5c5c'), tot = V.B.reduce((a, b) => a + b.v, 0), buy = V.B.reduce((a, b) => a + b.b, 0) / tot, t1 = performance.now(); for (let i = 0; i < 20; i++) vpSvg(V, 0, P.w, P.w * .3, S2, P); const ms = (performance.now() - t1) / 20;
-      const flat = {B: [{v: 10, b: 10, s: 0}, {v: 5, b: 0, s: 5}, {v: .01, b: 0, s: .01}, {v: 0, b: 0, s: 0}], lo: 105 * f, st: 4 * f, poc: 0, vah: 0, val: 0, mx: 10, mxd: 10}, h = vpPpl(flat, 0, 400, 200, vpDef({pl: 'l'}), P), ds = [...h.matchAll(/d="([^"]*)" fill="([^"]*)"/g)].map(m => [m[2], cnt(m[1])]);
-      drSet(d.id, 0); await W(200); const opt = [...document.querySelectorAll('#lwset option')].map(o => o.textContent), sel = document.querySelector('#lwset') ? /Odamchalar/.test(document.getElementById('lwset').innerHTML) : false; setClose(true); if (window.__shot) { LW.sel = null; LW.dv++; drDraw() }
-      return {n1, buy, by: by('#c2f23a') / n1, ms, ds, sel} });
+      const cnt = h => (h.match(/M/g) || []).length / 2, by = c => { let n = 0; document.querySelectorAll('.vpp').forEach(e => { if (e.getAttribute('fill') == c) n += cnt(e.getAttribute('d')) }); return n }, tx = window.__tx = () => [...document.querySelectorAll('.vpn')].map(e => e.textContent), P = drPlot();
+      drAdd({k: 'vp', a: {t: C[60][0] / 1000, p: .065}, s0: {vt: 'ppl'}}); LW.dv++; drDraw(); const ld = tx(), n0 = by('#c2f23a'); await W(1200); const D = drGet(), d = D[D.length - 1], S2 = drS(d);
+      const V = drVP(d.a.t, S2).pp, T = tx(), nb = by('#c2f23a'), ns = by('#ff5c5c'), sum = k => V.B.reduce((a, b) => a + b[k], 0), un = +((T.join('|').match(/1 odamcha = ([\d ]+)/) || [])[1] || '0').replace(/ /g, ''),
+        t1 = performance.now(); for (let i = 0; i < 20; i++) vpSvg(drVP(d.a.t, S2), 0, P.w, P.w * .3, S2, P); const ms = (performance.now() - t1) / 20;
+      let rb = 0, rs = 0; T.forEach(x => { const m = x.match(/^([\d ]+) · ([\d ]+)$/); if (m) { rb += +m[1].replace(/ /g, ''); rs += +m[2].replace(/ /g, '') } });
+      const q = [t0 + 60 * 3600e3, t0 + 300 * 3600e3 - 1];
+      drSet(d.id, 0); await W(200); const sel = /Odamchalar/.test(document.getElementById('lwset').innerHTML); setClose(true); LW.sel = null; LW.dv++; drDraw();
+      return {ld, n0, nb, ns, un, eb: sum('nb') / un, es: sum('ns') / un, rb, rs, sb: sum('nb'), ss: sum('ns'), ms, sel, q, T: T.slice(-2)} });
     if (process.env.SHOT) { await p.waitForTimeout(300); await p.screenshot({path: process.env.SHOT + 'p1.png'}) }
-    const u = await p.evaluate(async () => { const D = drGet(); D.length = 0; drSave(); indLSave([{id: 'sv', t: 'svp', on: 1, p: Object.assign({}, INDC.svp.p, {vt: 'ppl'})}]); indApply(true); LW.ch.timeScale().setVisibleLogicalRange({from: 180, to: 310}); LW.dv++; drDraw(); await new Promise(r => setTimeout(r, 300)); indDlg('sv'); const h = document.getElementById('lwset').innerHTML; setClose(true); return [document.querySelectorAll('.vpp').length, /Odamchalar/.test(h)] });
+    const rq = R.filter(x => x[0] == 'ppl').map(x => x[1]);
+    check(`722: qatordagi sonlar yig'indisi aniq (${t.rb}/${t.sb}, ${t.rs}/${t.ss}); odamcha ${t.nb}+${t.ns}, kutilgan ${t.eb.toFixed(0)}+${t.es.toFixed(0)}, 1 = ${t.un}, ${t.ms.toFixed(1)} ms`,
+      t.rb == t.sb && t.rs == t.ss && t.un > 0 && Math.abs(t.nb - t.eb) < 15 && Math.abs(t.ns - t.es) < 15 && t.nb + t.ns > 50 && t.ms < 15 && t.sel);
+    check(`722: yuklanguncha odamcha yo'q (${t.ld}), so'rov oralig'i aniq shamlar, ${rq.length} ta so'rov`, t.n0 == 0 && /yuklanmoqda/.test(t.ld.join()) && rq.length == 1 && rq[0].t1 == t.q[0] && rq[0].t2 == t.q[1] && rq[0].src == 'binance');
+    const u = await p.evaluate(async () => { const g = LW.g, W = __W, n = () => document.querySelectorAll('.vpp').length, D = drGet(), k = D[0];
+      g.src = 'x:by:s'; LW.dv++; drDraw(); await W(100); const na = [n(), __tx().join(), document.querySelectorAll('#lwfsc svg line[stroke="#ffc83d"]').length]; g.src = 'binance';
+      const c0 = g.c[0][0]; k.a.t = c0 / 1000; for (let i = 0; i < 260; i++) g.c.unshift([c0 - (i + 1) * 3600e3, .07, .0701, .0699, .07, 1, .5]); k.a.t = g.c[0][0] / 1000; LW.dk = ''; lwData(g); LW.dv++; drDraw(); await W(1200); const big = [n(), __tx().join()];
+      D.length = 0; drSave(); indLSave([{id: 'sv', t: 'svp', on: 1, p: Object.assign({}, INDC.svp.p, {vt: 'ppl'})}]); indApply(true); LW.ch.timeScale().setVisibleLogicalRange({from: 440, to: 570}); LW.dv++; drDraw(); await W(4500); indDlg('sv'); const h = document.getElementById('lwset').innerHTML; setClose(true); return {na, big, sv: n(), h: /Odamchalar/.test(h)} });
     if (process.env.SHOT) { await p.waitForTimeout(300); await p.screenshot({path: process.env.SHOT + 'p2.png'}) } await ctx.close();
-    const c = k => t.ds.filter(x => x[0] == k).map(x => x[1]);
-    check(`721: odamchalar — ${t.n1} ta, xaridor ${t.by.toFixed(2)}/${t.buy.toFixed(2)}, ${t.ms.toFixed(1)} ms, ${JSON.stringify(t.ds)}, seans ${u}`,
-      t.n1 > 100 && t.n1 <= 1100 && Math.abs(t.by - t.buy) < .06 && t.ms < 15 && t.sel && u[0] >= 8 && u[1] && c('#c2f23a')[0] > 0 && c('#ff5c5c').reduce((a, b) => a + b, 0) > 0 && !errs.length);
+    check(`722: boshqa birja — «${u.na[1]}», katta oraliq — «${u.big[1]}», seans ${u.sv}`, u.na[0] == 0 && /faqat Binance spot/.test(u.na[1]) && u.big[0] == 0 && /1 240 000/.test(u.big[1]) && u.sv >= 8 && u.h && !errs.length);
     if (errs.length) console.log('   ', errs.slice(0, 3).join(' | '));
   }
   await b.close();
