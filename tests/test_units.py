@@ -166,11 +166,57 @@ async def exact_people():
         check("722: katta oraliq — yuklanmaydi, bitim soni qaytadi", e[0] == "big" and e[1] == len(W))
         o, trprof.W_MAX = trprof.W_MAX, trprof.used() + 5
         try:
-            await trprof.profile("DDDUSDT", t0, t2, 24)
+            await trprof.profile("DDDUSDT", t0, t2, 24, wait=.3)
         except trprof.Err as x:
             e = x.args
+        check(f"722: Binance sarfi chegarasida so'rov kutadi, foiz qaytadi {e}", e[0] == "part" and trprof.used() <= trprof.W_MAX)
         trprof.W_MAX = o
-        check("722: Binance sarfi chegarasida so'rov to'xtaydi", e[0] == "busy")
+        d = await trprof.profile("DDDUSDT", t0, t2, 24)
+        check("723: ish fonda davom etib tugaydi", d["n"] == sum(b[0] + b[1] for b in d["B"]))
+        # 723: kunlik arxiv (mikrosekund) + arxivda hali yo'q kun sahifalardan — ulanish joyi id bo'yicha
+        import io
+        import shutil
+        import tempfile
+        import zipfile
+        D = 86_400_000
+        d0 = int(time.time() * 1000) // D - 2
+        tr[:] = [dict(z, T=d0 * D - 600_000 + i * 20_000) for i, z in enumerate(tr)]
+        got = []
+
+        class S:
+            def __init__(self, url):
+                got.append(url)
+                x = [z for z in tr if d0 * D <= z["T"] < (d0 + 1) * D]
+                self.status_code = 200 if time.strftime("%Y-%m-%d", time.gmtime(d0 * 86400)) in url else 404
+                buf = io.BytesIO()
+                with zipfile.ZipFile(buf, "w") as zf:
+                    zf.writestr("a.csv", "\n".join(f"{z['a']},{z['p']},{z['q']},{z['f']},{z['l']},{z['T']}123,{z['m']},True" for z in x))
+                self.b = buf.getvalue()
+
+            async def __aenter__(self):
+                return self
+
+            async def __aexit__(self, *a):
+                pass
+
+            async def aiter_bytes(self, n):
+                yield self.b
+        ax, dr, mn = trprof._arx, trprof._DIR, trprof.ARX_MIN
+        trprof._arx, trprof._DIR, trprof.ARX_MIN = C(), tempfile.mkdtemp(), 0
+        trprof._arx.stream = lambda m, url: S(url)
+        try:
+            t1, t2 = d0 * D + 3_600_000, (d0 + 1) * D + 7_200_000 - 1
+            d = await trprof.profile("EEEUSDT", t1, t2, 24, wait=60)
+            W = [z for z in tr if t1 <= z["T"] <= t2]
+            sm = lambda m: sum(z["l"] - z["f"] + 1 for z in W if z["m"] == m)
+            check(f"723: arxiv + sahifalar uzilishsiz ({d['days']} kun + {d['miss']} sahifa, {d['n']} bitim)", d["days"] == 1 and 0 < d["miss"] < 4
+                  and (sum(b[0] for b in d["B"]), sum(b[1] for b in d["B"])) == (sm(False), sm(True)))
+            g = len(got)
+            await trprof.profile("EEEUSDT", t1, t2, 30, wait=60)
+            check("723: arxiv kuni diskdan, qayta yuklanmaydi", len(got) == g == 2)
+        finally:
+            shutil.rmtree(trprof._DIR, True)
+            trprof._arx, trprof._DIR, trprof.ARX_MIN = ax, dr, mn
     finally:
         exchange._bn_data = old
         trprof._USED.clear()

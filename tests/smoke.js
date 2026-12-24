@@ -39,7 +39,8 @@ async function route(ctx, R) {
         return J({t: {CC: [0.0561, -3], BTC: [90000, 1]}, k, src: {BTC: 'bn'}}) }
       if (op == 'ver') return J({d: {v: '0.1.6', u: 'http://x.test/a.exe', mac: ''}, a: {v: '0.1.6', u: 'http://x.test/a.apk'}});
       if (op == 'footprint') return J({c: [], err: 'na'});
-      if (op == 'ppl') { if (d.t2 - d.t1 > 500 * 3600e3) return J({err: 'big', n: 1240000, max: 300000});   // 722
+      if (op == 'ppl') { if (d.t2 - d.t1 > 500 * 3600e3) return J({err: 'big', n: 1240000, max: 31});   // 722
+        if (!ctx.ppn) { ctx.ppn = 1; return J({err: 'part', n: 43}) }
         const n = d.n || 24, lo = .063, B = []; for (let i = 0; i < n; i++) { const z = Math.round(4000 * Math.exp(-((i - n * .6) ** 2) / n)) + 37 + i; B.push([z, Math.round(z * .8) + 3, z * 2, z * 1.6]) } return J({lo, st: .009 / n, B, n: 1}) }
       if (op == 'me') return J({ws: [], pro: {on: true}, lang: 'uz', bot: 'x'});
       if (op == 'pro') return J(d.op ? {ok: false} : {on: false, plans: [{code: 'm1', name: '1 oy', days: 30, usd: 10, stars: 700},
@@ -555,7 +556,7 @@ return [m0, !m1, a1 == 'true', m2, P.cues.length > 30, P.cues.every(q => q.lengt
       for (let i = 0; i < 300; i++) { const o = v, tr = i < 110 ? 0 : i < 130 ? .9 : 0; v += (rnd() - .5) * 1.2 + tr - (v - (i < 110 ? 100 : 118)) * .06; const q = 50 + rnd() * 100; C.push([t0 + i * 3600e3, o, Math.max(o, v) + rnd() * .5, Math.min(o, v) - rnd() * .5, v, q, q * (.3 + .4 * rnd())]) }
       const f = .0701701 / v; C.forEach(c => { for (let i = 1; i < 5; i++) c[i] *= f }); lwFs(true); await W(500); g.c = C; g.rp = null; LW.dk = ''; lwData(g); indLSave([]); indApply(true); LW.ch.timeScale().setVisibleLogicalRange({from: 60, to: 420}); await W(300);
       const cnt = h => (h.match(/M/g) || []).length / 2, by = c => { let n = 0; document.querySelectorAll('.vpp').forEach(e => { if (e.getAttribute('fill') == c) n += cnt(e.getAttribute('d')) }); return n }, tx = window.__tx = () => [...document.querySelectorAll('.vpn')].map(e => e.textContent), P = drPlot();
-      drAdd({k: 'vp', a: {t: C[60][0] / 1000, p: .065}, s0: {vt: 'ppl'}}); LW.dv++; drDraw(); const ld = tx(), n0 = by('#c2f23a'); await W(1200); const D = drGet(), d = D[D.length - 1], S2 = drS(d);
+      drAdd({k: 'vp', a: {t: C[60][0] / 1000, p: .065}, s0: {vt: 'ppl'}}); LW.dv++; drDraw(); const ld = tx(), n0 = by('#c2f23a'); await W(900); ld.push(tx()[0]); await W(2300); const D = drGet(), d = D[D.length - 1], S2 = drS(d);
       const V = drVP(d.a.t, S2).pp, T = tx(), nb = by('#c2f23a'), ns = by('#ff5c5c'), sum = k => V.B.reduce((a, b) => a + b[k], 0), un = +((T.join('|').match(/1 odamcha = ([\d ]+)/) || [])[1] || '0').replace(/ /g, ''),
         t1 = performance.now(); for (let i = 0; i < 20; i++) vpSvg(drVP(d.a.t, S2), 0, P.w, P.w * .3, S2, P); const ms = (performance.now() - t1) / 20;
       let rb = 0, rs = 0; T.forEach(x => { const m = x.match(/^([\d ]+) · ([\d ]+)$/); if (m) { rb += +m[1].replace(/ /g, ''); rs += +m[2].replace(/ /g, '') } });
@@ -566,7 +567,7 @@ return [m0, !m1, a1 == 'true', m2, P.cues.length > 30, P.cues.every(q => q.lengt
     const rq = R.filter(x => x[0] == 'ppl').map(x => x[1]);
     check(`722: qatordagi sonlar yig'indisi aniq (${t.rb}/${t.sb}, ${t.rs}/${t.ss}); odamcha ${t.nb}+${t.ns}, kutilgan ${t.eb.toFixed(0)}+${t.es.toFixed(0)}, 1 = ${t.un}, ${t.ms.toFixed(1)} ms`,
       t.rb == t.sb && t.rs == t.ss && t.un > 0 && Math.abs(t.nb - t.eb) < 15 && Math.abs(t.ns - t.es) < 15 && t.nb + t.ns > 50 && t.ms < 15 && t.sel);
-    check(`722: yuklanguncha odamcha yo'q (${t.ld}), so'rov oralig'i aniq shamlar, ${rq.length} ta so'rov`, t.n0 == 0 && /yuklanmoqda/.test(t.ld.join()) && rq.length == 1 && rq[0].t1 == t.q[0] && rq[0].t2 == t.q[1] && rq[0].src == 'binance');
+    check(`722: yuklanguncha odamcha yo'q (${t.ld}), so'rov oralig'i aniq shamlar, ${rq.length} ta so'rov`, t.n0 == 0 && /yuklanmoqda…,.*43%/.test(t.ld.join()) && rq.length == 2 && rq[0].t1 == t.q[0] && rq[0].t2 == t.q[1] && rq[0].src == 'binance');
     const u = await p.evaluate(async () => { const g = LW.g, W = __W, n = () => document.querySelectorAll('.vpp').length, D = drGet(), k = D[0];
       g.src = 'x:by:s'; LW.dv++; drDraw(); await W(100); const na = [n(), __tx().join(), document.querySelectorAll('#lwfsc svg line[stroke="#ffc83d"]').length]; g.src = 'binance';
       const c0 = g.c[0][0]; k.a.t = c0 / 1000; for (let i = 0; i < 260; i++) g.c.unshift([c0 - (i + 1) * 3600e3, .07, .0701, .0699, .07, 1, .5]); k.a.t = g.c[0][0] / 1000; LW.dk = ''; lwData(g); LW.dv++; drDraw(); await W(1200); const big = [n(), __tx().join()];

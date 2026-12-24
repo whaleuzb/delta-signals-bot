@@ -2103,11 +2103,12 @@ async def api_ppl(request):
     try:
         d = await trprof.profile(sym, t1, t2, n, st)
     except trprof.Err as e:
-        d = {"err": e.args[0], "max": trprof.MAX_PAGES * 1000}
+        d = {"err": e.args[0], "max": trprof.MAX_DAYS}
         if len(e.args) > 1:
             d["n"] = e.args[1]
-    log.info("Odamchalar: %s %.1f soat — %s, %.1f s, sarf %d", sym, (t2 - t1) / 3.6e6,
-             d.get("err") or f"{d['n']} bitim, {d.pop('miss')} sahifa", time.monotonic() - t0, trprof.used())
+    if d.get("err") != "part":
+        log.info("Odamchalar: %s %.1f soat — %s, %.1f s, sarf %d", sym, (t2 - t1) / 3.6e6, d.get("err")
+                 or f"{d['n']} bitim, arxiv {d['days']} kun + {d['miss']} sahifa", time.monotonic() - t0, trprof.used())
     return web.json_response(d, headers=NO_CACHE)
 
 
@@ -5267,12 +5268,12 @@ async def self_check(_app=None):
         import trprof                                          # 722: bitimlar birja shamlariga aynan tengmi
         now = int(time.time() * 1000) // 300_000 * 300_000
         tr = []
-        for b, m in (("BTC", 15), ("CC", 60), ("STRK", 60)) + ((("STRK", 2880), ("ETH", 360), ("BTC", 60), ("BTC", 360))
+        for b, m in (("BTC", 15), ("STRK", 60)) + ((("STRK", 12 * 1440), ("ETH", 3 * 1440), ("BTC", 1440), ("BTC", 12 * 1440))
                                                               if os.getenv("RAILWAY_ENVIRONMENT_NAME") == "staging" else ()):
             t0 = time.monotonic()
             try:
-                d = await trprof.profile(b + "USDT", now - m * 60_000, now - 1)
-                tr.append(f"{b} {m} daq: {d['n']} bitim, {d['miss']} sahifa, {time.monotonic() - t0:.1f} s")
+                d = await trprof.profile(b + "USDT", now - m * 60_000, now - 1, wait=240)
+                tr.append(f"{b} {m} daq: {d['n']} bitim, arxiv {d['days']} kun + {d['miss']} sahifa, {time.monotonic() - t0:.1f} s")
             except trprof.Err as e:
                 tr.append(f"{b} {m} daq: {e.args}")
                 bad += e.args[0] == "mis"
