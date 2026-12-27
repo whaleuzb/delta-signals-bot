@@ -3779,8 +3779,10 @@ async def wall_alert_list(uid: int) -> list:
 
 
 async def wall_alerts_all() -> list:
+    """724: faqat bosh o'chirgichi (`wall_on:<uid>`) yoqilganlar — sukut bo'yicha o'chiq."""
     async with pool().acquire() as c:
-        return await c.fetch("SELECT user_id, sym, min_usd FROM wall_alerts")
+        return await c.fetch("SELECT user_id, sym, min_usd FROM wall_alerts w WHERE EXISTS "
+                             "(SELECT 1 FROM bot_settings b WHERE b.key = 'wall_on:' || w.user_id AND b.value IS NOT NULL)")
 
 
 # ─────────────────────────── 529: Pro tarif ───────────────────────────

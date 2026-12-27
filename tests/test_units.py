@@ -1678,6 +1678,44 @@ async def voice_events():
         d.clear()
 
 
+async def wall_switch():
+    """724: devor xabarlari — sukut bo'yicha o'chiq; faqat bosh o'chirgich yoki coin belgisini qo'lda yoqish ochadi; tanaffusdan keyin soxta hodisa yo'q."""
+    st, subs, req = {}, {}, {}
+
+    async def body(_r): return dict(req), 7
+    async def ws(u, s, m): subs[s] = m
+    async def wd(u, s): subs.pop(s, None)
+    async def wl(u): return [{"sym": s, "min_usd": m} for s, m in subs.items()]
+    async def gs(k): return st.get(k)
+    async def ss(k, v): st[k] = v
+    o = (webapp._body, db.wall_alert_set, db.wall_alert_del, db.wall_alert_list, db.get_setting, db.set_setting)
+    webapp._body, db.wall_alert_set, db.wall_alert_del, db.wall_alert_list, db.get_setting, db.set_setting = body, ws, wd, wl, gs, ss
+
+    async def call(**k):
+        req.clear(); req.update(k)
+        return json.loads((await webapp.api_wallalert(None)).body)
+    try:
+        a = await call(op="set", sym="BTCUSDT", min=0, on=0)      # grafik ochilishidagi avtomatik obuna
+        b = await call(op="on", on=True)
+        c = await call(op="on", on=False)
+        d = await call(op="set", sym="ETHUSDT", min=0, on=1)
+        e = await call(op="del", sym="ETHUSDT")
+    finally:
+        webapp._body, db.wall_alert_set, db.wall_alert_del, db.wall_alert_list, db.get_setting, db.set_setting = o
+    check("724: devor xabarlari sukut bo'yicha o'chiq, o'chirgich yoqadi/o'chiradi, coinlar saqlanadi",
+          [x["on"] for x in (a, b, c, d, e)] == [False, True, False, True, True] and len(c["a"]) == 1 and st == {"wall_on:7": "1"})
+
+    def snap(ts, wall): return {"step": 1.0, "S": [(ts, 990, [1.0] * 10 + ([500.0] if wall else [1.0]) + [1.0] * 9, 1000.0)]}
+    webapp._WS.pop("T", None)
+    for i in range(4):
+        webapp._wall_scan("T", snap(i * 60_000, True), 100)
+    old = dict(webapp._WS["T"], w={k: list(v) for k, v in webapp._WS["T"]["w"].items()}, near=set())
+    live = webapp._wall_scan("T", snap(240_000, False), 100)
+    webapp._WS["T"] = old
+    gap = webapp._wall_scan("T", snap(5_000_000, False), 100)
+    check("724: tanaffusdan keyin eski devor «olib tashlandi» deb yozilmaydi", len(live) == 1 and gap == [])
+
+
 async def main():
     await candles_live_src()
     await stocks()
@@ -1723,6 +1761,7 @@ async def main():
     await yearly_recap()
     await voice_events()
     await exact_people()
+    await wall_switch()
 
 
 asyncio.run(main())

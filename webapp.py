@@ -861,6 +861,7 @@ async def api_me(request):
                               # 346: Dip Funded birjalar qatorida — foydalanuvchi "uzgan"mi
                               "df_off": bool(await db.get_setting(f"dfoff:{uid}")),
                               "ntf_off": bool(await db.get_setting(f"ntf_off:{uid}")),
+                              "wall_on": bool(await db.get_setting(f"wall_on:{uid}")),
                               "yr": await _recap_show(uid),
                               "pro": await pro_status(uid), "ind_max": FREE_IND_MAX, "dom_days": FREE_DOM_DAYS},
                              headers=NO_CACHE)
@@ -3327,7 +3328,8 @@ async def api_alerts(request):
 
 
 async def api_wallalert(request):
-    """527: devor xabarlari obunasi — {op: list|set|del, sym, min}. min — $ (0 = avto: atrofidagi o'rtachadan 8×)."""
+    """527: devor xabarlari obunasi — {op: list|set|del|on, sym, min, on}. min — $ (0 = avto: atrofidagi o'rtachadan 8×).
+    724: op=on — bosh o'chirgich (`wall_on:<uid>`); set + on — coin belgisini foydalanuvchining o'zi bosgan."""
     body, uid = await _body(request)
     op = str(body.get("op") or "list")
     sym = re.sub(r"[^A-Z0-9]", "", str(body.get("sym") or "").upper())
@@ -3342,8 +3344,11 @@ async def api_wallalert(request):
         await db.wall_alert_set(uid, sym, mn)
     elif op == "del":
         await db.wall_alert_del(uid, sym)
+    if op == "on" or (op == "set" and body.get("on")):
+        await db.set_setting(f"wall_on:{uid}", "1" if body.get("on") else None)
     rows = await db.wall_alert_list(uid)
-    return web.json_response({"ok": True, "a": [{"sym": r_["sym"], "min": r_["min_usd"]} for r_ in rows], "max": db.WALL_MAX},
+    return web.json_response({"ok": True, "a": [{"sym": r_["sym"], "min": r_["min_usd"]} for r_ in rows], "max": db.WALL_MAX,
+                              "on": bool(await db.get_setting(f"wall_on:{uid}"))},
                              headers=NO_CACHE)
 
 
@@ -3382,6 +3387,8 @@ def _wall_scan(sym: str, h: dict, thr0: float) -> list:
     thr = thr0 if thr0 > 0 else 8 * sum(G.values()) / len(G)
     W = {g: x for g, x in G.items() if x >= thr}
     S = _WS.get(sym)
+    if S and ts - S["ts"] > 600_000:                 # 724: kuzatuv to'xtab qayta yoqilgan — eski devorlar «olib tashlandi» emas
+        S = _WS.pop(sym) and None
     if S is None or S.get("ts") == ts:
         if S is None:
             _WS[sym] = {"ts": ts, "mid": mid, "w": {g: [x, 1] for g, x in W.items()}, "near": set(), "thr": thr}
