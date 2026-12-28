@@ -87,7 +87,7 @@ async def snapshot(request):
 
 
 async def stats(request):
-    """639: monitoring — oxirgi so'rovdan beri log hisoblagichlari (web yig'ib admin'ga yuboradi)."""
+    """639: monitoring — oxirgi so'rovdan beri xatolar hisobi (web har daqiqada oladi; 725: faqat haqiqiy nosozliklar, `monitor._PAT`)."""
     if not _auth(request):
         return web.json_response({"err": "auth"}, status=403)
     import monitor

@@ -216,6 +216,61 @@ async def monitor_test():
     acc = {f"k{i}": i for i in range(500)}
     c = monitor.cap(acc)
     check("monitor: yig'ilgan xatolar 200 tadan oshmaydi, eng ko'plari qoladi", len(c) == 200 and "k499" in c and "k0" not in c)
+    # 725: davriy hisobot yo'q — ogohlantirishlar sanalmaydi, haqiqiy nosozlik darhol, takrori soatiga bir marta
+    import logging, sys, httpx
+    h = monitor.Counter()
+
+    def rec(name, lvl, msg, exc=None):
+        ei = None
+        if exc:
+            try:
+                raise exc
+            except Exception:
+                ei = sys.exc_info()
+        h.emit(logging.LogRecord(name, lvl, "", 0, msg, None, ei))
+    W, I, E_ = logging.WARNING, logging.INFO, logging.ERROR
+    rec("cexrelay", I, "mkt xato: BnBusy fut (oi)"); rec("cexrelay", W, "Binance fut 429 — 17 s so'rov to'xtatildi")
+    rec("cex", I, 'Binance oqimi xato: api: {"code": -1003, "msg": "Too many requests"}'); rec("futures", W, "MEXC narxi olinmadi")
+    rec("aiohttp.server", E_, "Error handling request", ConnectionResetError("x"))
+    quiet = h.take()
+    rec("cexrelay", W, "Binance fut 418 — 957 s so'rov to'xtatildi"); rec("cex", I, "IP(1.2.3.4) banned until 1798386479182.")
+    rec("aiohttp.server", E_, "Error handling request", KeyError("a")); rec("webapp", W, "SELFCHECK YAKUN: xato 2")
+    loud = h.take()
+    check("725: monitoring — ogohlantirishlar jim, haqiqiy nosozliklar sanaladi", quiet == {} and loud.get(monitor.BAN) == 2
+          and loud.get("aiohttp.server: Error handling request [KeyError]") == 1 and len(loud) == 3)
+    posts, st, real = [], {"n": 0, "c": {}, "down": False}, asyncio.sleep
+
+    class C:
+        def __init__(self, **k): pass
+        async def __aenter__(self): return self
+        async def __aexit__(self, *a): pass
+        async def get(self, u, **k):
+            if st["down"]: raise httpx.ConnectError("x")
+            c, st["c"] = st["c"], {}
+            return httpx.Response(200, json={"c": c}, request=httpx.Request("GET", u))
+        async def post(self, u, json=None, **k):
+            posts.append(json); return httpx.Response(200 if len(posts) > 1 else 500, request=httpx.Request("POST", u))
+    plan = {1: lambda: None, 2: lambda: st.update(c={monitor.BAN: 5}), 4: lambda: st.update(c={monitor.BAN: 9}), 5: lambda: st.update(down=True)}
+
+    async def slp(s):                                              # har aylanish — bir «daqiqa»
+        if s < 60: return await real(s)
+        st["n"] += 1
+        if st["n"] > 12: raise asyncio.CancelledError
+        plan.get(st["n"], lambda: None)()
+    o2, os.environ["CEX_RELAY_URL"] = os.environ.get("CEX_RELAY_URL"), "http://r"
+    oc, httpx.AsyncClient, config.ADMIN_IDS, asyncio.sleep = httpx.AsyncClient, C, [1], slp
+    monitor.H.take(); lvl = logging.getLogger("httpx").level
+    try:
+        b4 = set(webapp._CEX_BG)
+        await monitor.loop()
+        t = (set(webapp._CEX_BG) - b4).pop()
+        await asyncio.wait({t}, timeout=5)
+    finally:
+        httpx.AsyncClient, config.ADMIN_IDS, asyncio.sleep = oc, o, real
+        os.environ.pop("CEX_RELAY_URL") if o2 is None else os.environ.update(CEX_RELAY_URL=o2)
+    tx = [p["text"] for p in posts]
+    check(f"725: xato yo'q — xabar yo'q; yuborilmasa qayta, takror jim, relay o'chsa bitta xabar ({len(tx)})",
+          len(tx) == 3 and "5 marta" in tx[0] and tx[0] == tx[1] and "javob bermayapti" in tx[2] and "blok" not in tx[2])
 
 
 asyncio.run(stream_test())

@@ -1,9 +1,9 @@
 """639: monitoring — server xatolari admin'ga Telegram orqali (mijozdan oldin bilish uchun).
 
-Web servisda va cex relay'da bir xil `Counter` log handler'i ulanadi: WARNING va undan yuqori yozuvlar hamda
-muhim INFO naqshlari (Binance IP limiti -1003, BnBusy, oqim uzilishi, pozitsiyalar o'qilmadi) sanaladi.
-Web har 15 daqiqada o'zinikini va relay `/stats` ni yig'ib, biror narsa bo'lsa admin'ga qisqa hisobot yuboradi
-(30 daqiqada ko'pi bilan bitta; `SELFCHECK YAKUN: xato` — darhol). STAGING=1 da yuborilmaydi.
+725: davriy hisobot yo'q — xabar faqat haqiqiy nosozlikda (`_PAT` va ERROR yozuvlari), 1 daqiqa ichida; bir xil xato
+soatiga ko'pi bilan bir marta. O'zi tiklanadigan ogohlantirishlar (BnBusy, daqiqalik -1003, oqim uzilishi) faqat logda.
+Web servisda va cex relay'da bir xil `Counter` ulanadi; web har daqiqada o'zinikini va relay `/stats` ni oladi.
+STAGING=1 da yuborilmaydi.
 """
 import asyncio
 import html
@@ -14,9 +14,10 @@ import time
 
 log = logging.getLogger("monitor")
 
-_PAT = [("-1003", "Binance IP limiti (-1003)"), ("BnBusy", "Binance ochiq so'rovlari to'xtatilgan (BnBusy)"),
-        ("oqimi uzildi", "Binance oqimi uzildi"), ("pozitsiyalar o'qilmadi", "Pozitsiyalar o'qilmadi"),
-        ("SELFCHECK YAKUN: xato", "SELFCHECK xato")]
+BAN = "Binance server IP'sini vaqtincha blokladi"
+_PAT = [("banned until", BAN), (" 418 ", BAN),
+        ("oqimi 10 daqiqadan beri ishlamayapti", "Binance hisob oqimi 10 daqiqadan beri ishlamayapti"),
+        ("SELFCHECK YAKUN: xato", "Server o'z tekshiruvidan o'tmadi (SELFCHECK)")]
 _SKIP = ("aiohttp.access",)
 
 
@@ -24,7 +25,6 @@ class Counter(logging.Handler):
     def __init__(self):
         super().__init__(level=logging.INFO)
         self.c: dict = {}
-        self.urgent = False
 
     def emit(self, r: logging.LogRecord) -> None:
         try:
@@ -36,15 +36,16 @@ class Counter(logging.Handler):
                 if p in msg:
                     key = title
                     break
-            if key is None and r.levelno >= logging.WARNING:
+            if key is None and r.levelno >= logging.ERROR:
+                et = r.exc_info[0] if r.exc_info else None
+                if r.name == "aiohttp.server" and et and issubclass(et, ConnectionError):
+                    return                                 # mijoz aloqani uzgan — server xatosi emas
                 key = f"{r.name}: " + re.sub(r"\d+(\.\d+)?", "N", msg.splitlines()[0])[:90]
-                if r.exc_info and r.exc_info[0] is not None:
-                    key += f" [{r.exc_info[0].__name__}]"
+                if et:
+                    key += f" [{et.__name__}]"
             if key is None:
                 return
             self.c[key] = self.c.get(key, 0) + 1
-            if "SELFCHECK" in key:
-                self.urgent = True
         except Exception:
             pass
 
@@ -72,6 +73,17 @@ def cap(acc: dict, n: int = ACC_MAX) -> dict:
     return dict(sorted(acc.items(), key=lambda x: -x[1])[:n])
 
 
+DOWN_N = 3
+MUTE = 3600
+
+
+def pick(new: dict, acc: dict, sent: dict, now: float) -> None:
+    """725: yangi xatolarni yuborish uchun yig'adi; oxirgi soatda xabar berilgani takrorlanmaydi."""
+    for k, v in new.items():
+        if now - sent.get(k, 0) >= MUTE:
+            acc[k] = acc.get(k, 0) + v
+
+
 async def loop(_app=None):
     install()
     if os.getenv("STAGING") == "1":
@@ -84,43 +96,44 @@ async def loop(_app=None):
         if not list(getattr(config, "ADMIN_IDS", []) or []):
             log.info("Monitoring: ADMIN_IDS bo'sh — hisobotlar o'chirilgan")
             return
-        last_sent = 0.0
         acc: dict = {}
+        sent: dict = {}
+        down = 0
         await asyncio.sleep(120)
         while True:
-            for k, v in H.take().items():
-                acc[k] = acc.get(k, 0) + v
+            new = H.take()
             url = os.getenv("CEX_RELAY_URL", "").rstrip("/")
             if url:
                 try:
                     async with httpx.AsyncClient(timeout=10) as c:
                         r = await c.get(url + "/stats", headers={"X-Relay-Token": os.getenv("RELAY_TOKEN", "")})
+                    r.raise_for_status()
                     for k, v in ((r.json() or {}).get("c") or {}).items():
-                        acc["relay · " + k] = acc.get("relay · " + k, 0) + int(v)
+                        new["relay · " + k] = int(v)
+                    down = 0
                 except Exception:
-                    pass
-            now = time.time()
-            # shovqin emas: bir martalik ogohlantirishlar yig'ilib boradi, hisobot 30 daqiqada (SELFCHECK — darhol)
-            if acc and (H.urgent or now - last_sent > 1800):
-                rows = sorted(acc.items(), key=lambda x: -x[1])[:12]
-                txt = "⚠️ <b>Server hisoboti</b>" + (f" · oxirgi {round((now - last_sent) / 60)} daq" if last_sent else "")
-                txt += "\n" + "\n".join(f"• {html.escape(k)} — {v}" for k, v in rows)
-                if len(acc) > len(rows):
-                    txt += f"\n… yana {len(acc) - len(rows)} xil"
+                    down += 1
+                    if down >= DOWN_N:                     # relizda qayta ishga tushish ~1 daqiqa — u xato emas
+                        new[f"Birja servisi (relay) {DOWN_N} daqiqadan beri javob bermayapti"] = 1
+            pick(new, acc, sent, time.time())
+            if acc:
+                txt = "🚨 <b>Serverda xatolik</b>\n" + "\n".join(
+                    f"• {html.escape(k)}" + (f" — {v} marta" if v > 1 else "") for k, v in sorted(acc.items(), key=lambda x: -x[1])[:12])
                 ok = False
                 for aid in list(config.ADMIN_IDS)[:1]:
                     try:
                         async with httpx.AsyncClient(timeout=15) as c:
                             r = await c.post(f"https://api.telegram.org/bot{config.BOT_TOKEN}/sendMessage",
                                              json={"chat_id": aid, "text": txt[:3900], "parse_mode": "HTML",
-                                                   "disable_web_page_preview": True, "disable_notification": not H.urgent})
+                                                   "disable_web_page_preview": True})
                         ok = r.status_code == 200
                     except Exception as e:
-                        log.info("Monitoring hisobot yuborilmadi: %s", type(e).__name__)
+                        log.info("Monitoring xabari yuborilmadi: %s", type(e).__name__)
                 if ok:
-                    acc, last_sent, H.urgent = {}, now, False
+                    sent.update(dict.fromkeys(acc, time.time()))
+                    acc = {}
                 else:
                     acc = cap(acc)
-            await asyncio.sleep(900)
+            await asyncio.sleep(60)
     import webapp
     webapp._CEX_BG.add(asyncio.get_running_loop().create_task(run()))
