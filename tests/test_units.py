@@ -1716,6 +1716,45 @@ async def wall_switch():
     check("724: tanaffusdan keyin eski devor «olib tashlandi» deb yozilmaydi", len(live) == 1 and gap == [])
 
 
+async def selfcheck_retry():
+    """725: SELFCHECK — bir martalik bo'sh sham xato emas (qayta uriniladi); doimiysi — xato."""
+    import logging
+    import trprof
+    import xex
+    real, out, miss = asyncio.sleep, [], {}
+
+    class Cd: close = 100.0
+    async def syms(): return {"bn": [["X"], ["CC"] + ["A"] * 200]}
+    async def tk(ex, mk): return {"BTC": [100.0], "ETH": [100.0], "CC": [100.0]}
+    async def kl(m, p, *a, **k):
+        if m == "x:by:p" and p == "ETHUSDT" and miss["n"] > 0:
+            miss["n"] -= 1
+            return []
+        return [Cd()] * 6
+    async def tm(): return {"BTC": 1, "ETH": 1}
+    async def pf(*a, **k): return {"n": 1, "days": 0, "miss": 0}
+    async def slp(_s): await real(0)
+
+    class Hd(logging.Handler):
+        def emit(self, r):
+            if "YAKUN" in r.getMessage(): out.append(r.getMessage())
+    h, lg = Hd(), logging.getLogger("webapp")
+    o = (xex.syms, xex.tickers, tracker.klines_any, exchange.ticker_map, webapp.recap_aac, trprof.profile, asyncio.sleep, lg.level)
+    xex.syms, xex.tickers, tracker.klines_any, exchange.ticker_map, webapp.recap_aac, trprof.profile, asyncio.sleep = \
+        syms, tk, kl, tm, (lambda *a: b"x"), pf, slp
+    lg.addHandler(h); lg.setLevel(logging.INFO)
+    try:
+        for n in (1, 9):
+            miss["n"] = n
+            b4 = set(webapp._CEX_BG)
+            await webapp.self_check()
+            await asyncio.wait(set(webapp._CEX_BG) - b4, timeout=10)
+    finally:
+        xex.syms, xex.tickers, tracker.klines_any, exchange.ticker_map, webapp.recap_aac, trprof.profile, asyncio.sleep = o[:7]
+        lg.removeHandler(h); lg.setLevel(o[7])
+    check(f"725: SELFCHECK bir martalik uzilishda ok, doimiysida xato ({out})", out == ["SELFCHECK YAKUN: ok", "SELFCHECK YAKUN: xato 1"])
+
+
 async def main():
     await candles_live_src()
     await stocks()
@@ -1762,6 +1801,7 @@ async def main():
     await voice_events()
     await exact_people()
     await wall_switch()
+    await selfcheck_retry()
 
 
 asyncio.run(main())

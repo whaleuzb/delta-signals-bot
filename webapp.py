@@ -5242,18 +5242,23 @@ async def self_check(_app=None):
                 t = await xex.tickers(ex, mk)
                 parts = []
                 for b in ("BTC", "ETH", "CC"):
-                    v = t.get(b)
-                    cs = []
-                    if b != "CC" or v:
-                        try:
-                            # 636b: Binance spot grafigi relay emas, to'g'ridan-to'g'ri (src «binance») — shu yo'l tekshiriladi
-                            mkt = ("crypto", "binance") if (ex, mk) == ("bn", "s") else (f"x:{ex}:{mk}", None)
-                            cs = await tracker.klines_any(mkt[0], b + "USDT", now - 5 * 3_600_000, "1h", now, limit=6,   # 678: 6 — joriy sham ham
-                                                          only=mkt[1])
-                        except Exception:
-                            cs = []
-                    d = abs(cs[-1].close / v[0] - 1) * 100 if cs and v and v[0] else None
-                    good = bool(v) and (b == "CC" or (bool(cs) and d is not None and d < 1.5))
+                    for n in (0, 1):                           # 725: xato endi darhol admin'ga boradi — bir martalik uzilish xato emas
+                        v = t.get(b)
+                        cs = []
+                        if b != "CC" or v:
+                            try:
+                                # 636b: Binance spot grafigi relay emas, to'g'ridan-to'g'ri (src «binance») — shu yo'l tekshiriladi
+                                mkt = ("crypto", "binance") if (ex, mk) == ("bn", "s") else (f"x:{ex}:{mk}", None)
+                                cs = await tracker.klines_any(mkt[0], b + "USDT", now - 5 * 3_600_000, "1h", now, limit=6,   # 678: 6 — joriy sham ham
+                                                              only=mkt[1])
+                            except Exception:
+                                cs = []
+                        d = abs(cs[-1].close / v[0] - 1) * 100 if cs and v and v[0] else None
+                        good = bool(v) and (b == "CC" or (bool(cs) and d is not None and d < 1.5))
+                        if good or n:
+                            break
+                        await asyncio.sleep(15)
+                        t = await xex.tickers(ex, mk)
                     if b != "CC" and not good:
                         bad += 1
                     parts.append(f"{b}: narx {v[0] if v else '—'}, sham {len(cs)}" + (f", farq {d:.2f}%" if d is not None else ""))
