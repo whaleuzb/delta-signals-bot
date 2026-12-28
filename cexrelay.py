@@ -172,8 +172,9 @@ _BN = {"spot": {"until": 0.0, "bg": 0.0, "w": 0}, "fut": {"until": 0.0, "bg": 0.
 # 665 relizidan keyin qayta ishga tushish yukida relay IP'si Binance'dan 418 ban oldi (15:38) va ~20 daqiqa birja qismi ishlamadi
 _BN_FG, _BN_BG = 0.60, 0.35
 _BN_LIM = {"spot": 6000, "fut": 2400}
-# 636c: foydalanuvchi hisobi so'rovlari (cex.py) Binance IP limitiga (-1003) urilsa — ochiq bozor so'rovlari ham 61 s to'xtaydi
-cex.RATE_HOOK = lambda k: _BN[k].update(until=max(_BN[k]["until"], _time.time() + 61))
+# 636c: foydalanuvchi hisobi so'rovlari (cex.py) Binance IP limitiga (429/418) urilsa — ochiq bozor so'rovlari ham to'xtaydi
+# 726: 636c dagi ilgak HTTP 429/418 da chaqirilmasdi (`_req` undan oldin xato berardi) — endi `_req` ning o'zida
+cex.RATE_HOOK = lambda k, until: _BN[k].update(until=max(_BN[k]["until"], until))
 
 
 class BnBusy(Exception):
@@ -189,15 +190,10 @@ async def bn_get(c, url: str, params: dict | None = None, bg: bool = False):
     now = _time.time()
     if now < (max(_BN[k]["until"], _BN[k]["bg"]) if bg else _BN[k]["until"]):
         raise BnBusy(k)
+    cex._BN_SENT[k].append(now)
     r = await c.get(url, params=params)
     if r.status_code in (418, 429):
-        try:
-            ra = int(r.headers.get("retry-after") or 0)
-        except ValueError:
-            ra = 0
-        ra = ra or (300 if r.status_code == 418 else 60)
-        _BN[k]["until"] = now + min(ra, 6 * 3600)
-        log.warning("Binance %s %s — %s s so'rov to'xtatildi", k, r.status_code, ra)
+        _BN[k]["until"] = max(_BN[k]["until"], cex.bn_hold(k, r.status_code, r.headers.get("retry-after")))   # 726: hisob so'rovlari ham
         raise BnBusy(k)
     try:
         w = int(r.headers.get("x-mbx-used-weight-1m") or 0)

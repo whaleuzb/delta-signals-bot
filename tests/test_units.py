@@ -1716,6 +1716,59 @@ async def wall_switch():
     check("724: tanaffusdan keyin eski devor «olib tashlandi» deb yozilmaydi", len(live) == 1 and gap == [])
 
 
+async def bn_hold_stop():
+    """726: hisob so'rovi 429/418 olsa — keyingi o'qishlar yuborilmaydi, order yuboriladi, ochiq so'rovlar ham to'xtaydi."""
+    import httpx
+    import cexrelay
+    sent, resp = [], {}
+    k = {"key": "k", "secret": "s"}
+
+    class H:
+        async def request(self, m, url, headers=None, content=None):
+            sent.append((m, url.split("?")[0]))
+            return httpx.Response(resp["st"], json=resp["js"], headers=resp.get("h") or {})
+
+    async def rd(path="/fapi/v2/positionRisk", base=None):
+        try:
+            await cex._bn(k, base or cex.FAPI, path)
+            return "ok"
+        except cex.ApiErr as e:
+            return e.code
+    o, b0 = cex._http, {x: dict(v) for x, v in cexrelay._BN.items()}
+    cex._http = H()
+    try:
+        resp.update(st=429, js={"code": -1015, "msg": "Too many new orders"})
+        await rd(); await rd()
+        check("726: -1015 (bitta hisob order limiti) hammani to'xtatmaydi", len(sent) == 2)
+        sent.clear()
+        resp.update(st=418, js={"code": -1003, "msg": "banned until 1"}, h={"retry-after": "900"})
+        check("726: birinchi so'rov", await rd() == "api" and len(sent) == 1)
+        check("726: blok ichida so'rov yuborilmaydi", await rd() == "api" and len(sent) == 1)
+        check("726: ochiq so'rovlar ham to'xtaydi", 800 < cexrelay._BN["fut"]["until"] - time.time() <= 901)
+        resp.update(st=200, js={"orderId": 1}, h={})
+        await cex._bn_send(k, cex.FAPI, "/fapi/v1/order", "DELETE", {})
+        check("726: order bekor qilish to'xtatilmaydi", sent[-1][0] == "DELETE")
+        check("726: fyuchers bloki spotni to'xtatmaydi", await rd("/api/v3/account", "https://api.binance.com") == "ok")
+        cex._BN_HOLD["fut"] = 0.0
+        check("726: muddat tugagach tiklanadi", await rd() == "ok")
+
+        class C:
+            async def get(self, url, params=None): return httpx.Response(429, json={}, headers={"retry-after": "30"})
+        cexrelay._BN["fut"]["until"] = 0.0
+        try:
+            await cexrelay.bn_get(C(), "https://fapi.binance.com/fapi/v1/klines")
+            check("726: BnBusy kutilgan", False)
+        except cexrelay.BnBusy:
+            pass
+        n = len(sent)
+        check("726: ochiq so'rov 429 olganda hisob so'rovlari ham to'xtaydi", await rd() == "api" and len(sent) == n)
+    finally:
+        cex._http = o
+        cex._BN_HOLD.update(spot=0.0, fut=0.0)
+        for x, v in b0.items():
+            cexrelay._BN[x].update(v)
+
+
 async def selfcheck_retry():
     """725: SELFCHECK — bir martalik bo'sh sham xato emas (qayta uriniladi); doimiysi — xato."""
     import logging
@@ -1802,6 +1855,7 @@ async def main():
     await exact_people()
     await wall_switch()
     await selfcheck_retry()
+    await bn_hold_stop()
 
 
 asyncio.run(main())

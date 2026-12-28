@@ -26,6 +26,7 @@ import re
 import logging
 import os
 import time
+from collections import deque
 from urllib.parse import urlencode
 
 import httpx
@@ -109,12 +110,55 @@ async def _get(url: str, headers: dict, params: str = "") -> object:
     return await _req("GET", url, headers, params)
 
 
+# 726: Binance 429/418 dan keyin o'qish so'rovlari (hisob, oqim kaliti) ko'rsatilgan vaqtgacha yuborilmaydi — 429 ustiga yana
+# so'rov yuborish IP blokiga (418) olib keladi, blok ichida takrorlash uni uzaytirishi mumkin. Order yuborish/bekor qilish to'xtatilmaydi.
+_BN_HOLD = {"spot": 0.0, "fut": 0.0}
+_BN_SENT = {"spot": deque(maxlen=5000), "fut": deque(maxlen=5000)}      # oxirgi so'rovlar vaqti — «yuk bizdanmi» degan savolga o'lchov
+RATE_HOOK = None      # 636c: cexrelay o'rnatadi (tur, until) — ochiq bozor so'rovlari ham to'xtasin
+
+
+def _bn_kind(url: str) -> str | None:
+    if "fapi.binance.com" in url or url.startswith(FAPI):
+        return "fut"
+    return "spot" if "api.binance.com/api/" in url else None
+
+
+def bn_sent(kind: str) -> int:
+    """Oxirgi 60 s da shu relay'dan ketgan so'rovlar soni."""
+    now = time.time()
+    return sum(1 for t in _BN_SENT[kind] if now - t < 60)
+
+
+def bn_hold(kind: str, status: int, retry_after) -> float:
+    """429/418: to'xtash muddatini qo'yadi va qaytaradi (Retry-After; bo'lmasa 429 — 60 s, 418 — 300 s)."""
+    try:
+        ra = int(retry_after or 0)
+    except ValueError:
+        ra = 0
+    until = time.time() + min(ra or (300 if status == 418 else 60), 6 * 3600)
+    if until > _BN_HOLD[kind] + 2:
+        log.warning("Binance %s %s — %d s so'rov to'xtatildi (oxirgi 60 s da bizdan %d so'rov)",
+                    kind, status, until - time.time(), bn_sent(kind))
+    _BN_HOLD[kind] = max(_BN_HOLD[kind], until)
+    return _BN_HOLD[kind]
+
+
 async def _req(method: str, url: str, headers: dict, params: str = "", body: str | None = None) -> object:
     full = url + ("?" + params if params else "")
+    bn = _bn_kind(url)
+    if bn:
+        w = _BN_HOLD[bn] - time.time()
+        if w > 0 and (method == "GET" or "listenKey" in url):
+            raise ApiErr("api", json.dumps({"code": -1003, "msg": f"Binance request limit, retry in {int(w) + 1} s"}))
+        _BN_SENT[bn].append(time.time())
     try:
         r = await _http.request(method, full, headers=headers, content=body)
     except (httpx.TimeoutException, httpx.TransportError) as e:
         raise ApiErr("net", type(e).__name__)
+    if bn and (r.status_code == 418 or r.status_code == 429 and "-1015" not in r.text):   # -1015 — bitta hisobning order limiti
+        until = bn_hold(bn, r.status_code, r.headers.get("retry-after"))
+        if RATE_HOOK:
+            RATE_HOOK(bn, until)
     if r.status_code == 451 or (r.status_code == 403 and "restricted" in r.text.lower()):
         raise ApiErr("geo", r.text[:200])
     try:
@@ -151,20 +195,12 @@ def _ms() -> int:
 
 # ─────────────────────────── Binance ───────────────────────────
 
-RATE_HOOK = None      # 636c: cexrelay o'rnatadi — Binance IP limiti xabari
-
-
 async def _bn(k, base, path, extra=None):
     q = urlencode({**(extra or {}), "recvWindow": 10000, "timestamp": _ms()})
     q += "&signature=" + _hex(k["secret"], q)
     d = await _get(base + path, {"X-MBX-APIKEY": k["key"]}, q)
     if isinstance(d, dict) and isinstance(d.get("code"), int) and d["code"] < 0:
         code = d["code"]
-        if code in (-1003, -1015) and RATE_HOOK:      # 636c: IP limiti — relay ochiq bozor so'rovlarini ham to'xtatsin
-            try:
-                RATE_HOOK("fut" if "fapi." in base else "spot")
-            except Exception:
-                pass
         raise ApiErr("auth" if code in (-2014, -2015, -1022, -2008) else "api", d.get("msg", ""))
     return d
 
