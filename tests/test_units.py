@@ -1769,6 +1769,62 @@ async def bn_hold_stop():
             cexrelay._BN[x].update(v)
 
 
+async def bn_proxy():
+    """727: Binance alohida IP — tanimagan kalit va o'chgan server eski IP'ga qaytadi, order hech qachon ikki marta ketmaydi."""
+    import httpx
+    k, sent = {"key": "k727", "secret": "s"}, []
+    J = httpx.Response
+    ok_ = lambda: J(200, json=[])
+    deny = lambda: J(401, json={"code": -2015, "msg": "Invalid API-key, IP, or permissions for action."})
+
+    class H:
+        def __init__(self, n): self.n, self.f = n, ok_
+        async def request(self, m, url, headers=None, content=None):
+            sent.append(self.n)
+            r = self.f()
+            if isinstance(r, Exception): raise r
+            return r
+    px, old = H("px"), H("old")
+
+    async def go(m="GET", new=ok_, prev=ok_, reset=True):
+        sent.clear(); px.f, old.f = new, prev
+        if reset: cex._PX_OLD.clear(); cex._PX_DOWN[0] = 0.0
+        try:
+            await (cex._bn(k, cex.FAPI, "/x") if m == "GET" else cex._bn_send(k, cex.FAPI, "/fapi/v1/order", m, {}))
+            e = "ok"
+        except cex.ApiErr as x:
+            e = x.code
+        return e, "+".join(sent)
+    o = (cex._http, cex._http_px)
+    cex._http, cex._http_px = old, px
+    try:
+        check("727: odatda faqat yangi IP", await go() == ("ok", "px"))
+        check("727: kalitda yangi IP yo'q — eski IP", await go(new=deny) == ("ok", "px+old"))
+        check("727: keyingi so'rov to'g'ridan eski IP'dan", await go(new=deny, reset=False) == ("ok", "old"))
+        for h in cex._PX_OLD: cex._PX_OLD[h] -= cex._PX_RECHECK + 1
+        check("727: order qayta tekshiruvga ishlatilmaydi", await go("POST", reset=False) == ("ok", "old"))
+        check("727: foydalanuvchi IP qo'shdi — yangi IP'ga o'tadi", await go(reset=False) == ("ok", "px") and not cex._PX_OLD)
+        check("727: buzilgan kalit — auth", await go(new=deny, prev=deny) == ("auth", "px+old"))
+        dn = lambda: httpx.ConnectError("x")
+        check("727: server o'chiq — order eski IP'dan bir marta", await go("POST", new=dn) == ("ok", "px+old"))
+        check("727: server o'chiqligi eslab qolinadi", await go(reset=False) == ("ok", "old"))
+        check("727: server o'chiq, kalit faqat yangi IP'da — «kalit buzilgan» emas", await go(new=dn, prev=deny) == ("net", "px+old"))
+        to = lambda: httpx.ReadTimeout("x")
+        check("727: javobi yo'qolgan order takrorlanmaydi", await go("POST", new=to) == ("net", "px"))
+        check("727: javobi yo'qolgan bekor qilish takrorlanmaydi", await go("DELETE", new=to) == ("net", "px"))
+        check("727: javobi yo'qolgan o'qish eski IP'dan", await go(new=to) == ("ok", "px+old"))
+        check("727: hudud cheklovi — eski IP", await go("POST", new=lambda: J(451, text="restricted location")) == ("ok", "px+old"))
+        import cexrelay
+        b0 = cexrelay._BN["fut"]["until"]
+        r = await go(new=lambda: J(429, json={"code": -1003}, headers={"retry-after": "30"}))
+        check("727: yangi IP limiti eski IP va ochiq so'rovlarni to'xtatmaydi",
+              r == ("api", "px") and cex._BN_HOLD["fut"] < time.time() and cexrelay._BN["fut"]["until"] == b0)
+    finally:
+        cex._http, cex._http_px = o
+        cex._PX_OLD.clear(); cex._PX_DOWN[0] = 0.0
+        for x in cex._BN_HOLD: cex._BN_HOLD[x] = 0.0
+
+
 async def selfcheck_retry():
     """725: SELFCHECK — bir martalik bo'sh sham xato emas (qayta uriniladi); doimiysi — xato."""
     import logging
@@ -1856,6 +1912,7 @@ async def main():
     await wall_switch()
     await selfcheck_retry()
     await bn_hold_stop()
+    await bn_proxy()
 
 
 asyncio.run(main())

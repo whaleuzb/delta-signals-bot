@@ -1224,7 +1224,7 @@ function cexAcc(ex){if(ex=='dipfunded')return dfEntry();var a=null;((S.cex||{}).
 function cexOpen(ex){if(ex=='dipfunded'){dfOpen();return}var a=cexAcc(ex);if(!a)return;var m=cexMeta(ex);tick();
  var row=function(l,v,c){return'<div style="display:flex;justify-content:space-between;align-items:center;padding:9px 2px;border-bottom:1px solid rgba(255,255,255,.06)"><span class="rs" style="margin:0;font-size:13px">'+esc(l)+'</span><b class="'+(c||'')+'" style="font-size:14px">'+v+'</b></div>'};
  var h='<h4 style="display:flex;align-items:center;gap:10px">'+cexBadge(ex,30)+esc(m[1])+' <span class="rs" style="font-weight:600">'+esc(a.mask)+'</span></h4>';
- if(a.err)h+='<div class="glass" style="border-radius:14px;padding:12px;margin-bottom:10px;border-color:rgba(255,92,92,.35)"><b class="r">✕ '+esc(cexErr(a.err))+'</b></div>'+(a.err=='auth'&&!DEXS[ex]?ripBox():'');
+ if(a.err)h+='<div class="glass" style="border-radius:14px;padding:12px;margin-bottom:10px;border-color:rgba(255,92,92,.35)"><b class="r">✕ '+esc(cexErr(a.err))+'</b></div>'+(a.err=='auth'&&!DEXS[ex]?ripBox(ex):'');
  else h+='<div class="glass" style="border-radius:14px;padding:12px;margin-bottom:10px;border-color:rgba(194,242,58,.3)"><b class="g">✓ '+esc(t('cx_ok_conn'))+'</b>'+(S.cex&&S.cex.at?'<div class="rs" style="margin-top:3px">'+esc(t('cx_checked'))+': '+ctrDate(S.cex.at)+'</div>':'')+'</div>';
  if(!a.err){h+=row(t('cx_total'),'$'+mn(a.total||0))+row('Spot','$'+mn(a.spot_usd||0))+row('Futures',a.fut?'$'+mn(a.fut.eq||0):'—');
   var tr=a.trade||{},yn=function(v){return v?'<span class="g">✓</span>':'<span class="m">—</span>'};
@@ -1764,15 +1764,16 @@ function ctrRender(){var c=S.ctr;if(!c)return;var m=cexMeta(c.ex);
  sheetOpen(h)}
 /* 588: relay (cex servisi) doimiy chiquvchi IP'lari — birja kalitining IP ro'yxatiga yoziladi */
 var RIPS=['208.77.246.240','208.77.246.241','208.77.246.242'];
-function ripBox(){return'<div class="glass" style="border-radius:14px;padding:12px;margin:0 0 10px"><div class="rs" style="margin-bottom:6px">'+esc(t('cx_ips'))+'</div>'
- +'<div style="font-family:ui-monospace,monospace;font-weight:700;font-size:14px;line-height:1.7">'+RIPS.join('<br>')+'</div>'
- +'<button class="btn" style="margin-top:8px" onclick="ripCp()">'+ic('copy',14)+' Copy</button></div>'}
-function ripCp(){var v=RIPS.join(' ');var ok=function(){haptic('success');toast(esc(t('cx_ips_cp')))};
+function ripLs(ex){return ex=='binance'&&S.rip?[S.rip].concat(RIPS):RIPS}   /* 727: Binance uchun alohida IP birinchi */
+function ripBox(ex){return'<div class="glass" style="border-radius:14px;padding:12px;margin:0 0 10px"><div class="rs" style="margin-bottom:6px">'+esc(t('cx_ips'))+'</div>'
+ +'<div style="font-family:ui-monospace,monospace;font-weight:700;font-size:14px;line-height:1.7">'+ripLs(ex).join('<br>')+'</div>'
+ +'<button class="btn" style="margin-top:8px" onclick="ripCp(\''+ex+'\')">'+ic('copy',14)+' Copy</button></div>'}
+function ripCp(ex){var v=ripLs(ex).join(' ');var ok=function(){haptic('success');toast(esc(t('cx_ips_cp')))};
  try{navigator.clipboard.writeText(v).then(ok,function(){prompt('',v)})}catch(e){prompt('',v)}}
 function cexIn(id,ph){return'<input id="'+id+'" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="'+esc(ph)+'" style="width:100%;font-size:15px;font-weight:600;color:var(--ink);background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:14px;padding:11px 13px;outline:none;margin-bottom:8px;font-family:ui-monospace,monospace">'}
 function cexAdd(ex){var m=cexMeta(ex);tick();
  sheetOpen('<h4 style="display:flex;align-items:center;gap:10px">'+cexBadge(ex,30)+esc(m[1])+' — '+esc(t('cx_link'))+'</h4>'
-  +'<p style="line-height:1.5">'+esc(t(DEXS[ex]?'dx_how_'+ex:'cx_how'))+'</p>'+(DEXS[ex]?'':ripBox())
+  +'<p style="line-height:1.5">'+esc(t(DEXS[ex]?'dx_how_'+ex:'cx_how'))+'</p>'+(DEXS[ex]?'':ripBox(ex))
   +(DEXS[ex]?cexIn('cx_k',t('dx_addr'))+(ex=='aster'?cexIn('cx_p',t('dx_agent'))+cexIn('cx_s',t('dx_agent_key')):'')   /* 386 */
    :cexIn('cx_k','API Key')+cexIn('cx_s','Secret Key')+(ex=='bitget'?cexIn('cx_p','Passphrase'):''))
   +'<button class="btn p full" id="cx_go" onclick="cexSave(\''+ex+'\')">'+esc(t('cx_link'))+'</button>')}
@@ -5893,7 +5894,7 @@ navWrap(['openGroup','cxTerm','cxStats','openTerm','dfTrades','dfTerm','newSig',
   document.getElementById('botLink').onclick=function(e){e.preventDefault();openLink(botUrl())};
   S.tab=TABS.indexOf(q0.get('tab'))>=0?q0.get('tab'):'top';render();if(q0.get('g'))setTimeout(function(){openGroup(+q0.get('g'))},50);return}
  if(/^nws_\d+$/.test(sp))newsShare(+sp.slice(4));
- api('me').then(function(d){S.yrs=d.yr&&!EMB&&!MCF&&!sp&&(q0.get('tab')||'home')=='home'&&!q0.get('g')&&!q0.get('sym')&&!q0.get('df')&&!q0.get('ref')&&!q0.get('recap')&&!q0.get('guide')?1:0;S.pro=d.pro||{on:false};S.indMax=d.ind_max||5;S.domDays=d.dom_days||5;S.ws=d.ws;S.df=d.df;S.dfbuy=d.df_buy;S.dflink=d.df_link;S.dfoff=!!d.df_off;S.ntfoff=!!d.ntf_off;S.wallon=!!d.wall_on;S.lang=d.lang||'uz';try{var sl=localStorage.getItem('tc_lang');if(sl&&T[sl])S.lang=sl}catch(e){}S.bot=d.bot;document.getElementById('tBot').textContent=t('bot');document.getElementById('botIc').innerHTML=ic('bot',16);eyeSync();
+ api('me').then(function(d){S.rip=d.rip||'';S.yrs=d.yr&&!EMB&&!MCF&&!sp&&(q0.get('tab')||'home')=='home'&&!q0.get('g')&&!q0.get('sym')&&!q0.get('df')&&!q0.get('ref')&&!q0.get('recap')&&!q0.get('guide')?1:0;S.pro=d.pro||{on:false};S.indMax=d.ind_max||5;S.domDays=d.dom_days||5;S.ws=d.ws;S.df=d.df;S.dfbuy=d.df_buy;S.dflink=d.df_link;S.dfoff=!!d.df_off;S.ntfoff=!!d.ntf_off;S.wallon=!!d.wall_on;S.lang=d.lang||'uz';try{var sl=localStorage.getItem('tc_lang');if(sl&&T[sl])S.lang=sl}catch(e){}S.bot=d.bot;document.getElementById('tBot').textContent=t('bot');document.getElementById('botIc').innerHTML=ic('bot',16);eyeSync();
   document.getElementById('botLink').onclick=function(e){e.preventDefault();toBot()};
   var saved=null;try{saved=localStorage.getItem('tc_ws')}catch(e){}
   S.cur=(S.ws.filter(function(x){return x.id==+saved})[0]||S.ws[0]||{}).id;if(saved&&String(saved).indexOf('cx:')==0)S.cur=saved;if(EMB&&DQ.get('ws')&&S.ws.some(function(x){return x.id==+DQ.get('ws')}))S.cur=+DQ.get('ws');if(EMB&&/^cx:[a-z]+$/.test(DQ.get('ws')||''))S.cur=DQ.get('ws');

@@ -524,6 +524,8 @@ return [m0, !m1, a1 == 'true', m2, P.cues.length > 30, P.cues.every(q => q.lengt
     await p.evaluate(() => [...document.querySelectorAll('.chip[onclick*=evPack]')].filter(x => x.textContent == 'Luna ♀')[0].click()); await p.waitForTimeout(150);
     await p.evaluate(() => [...document.querySelectorAll('.chip[onclick*=evPack]')].filter(x => x.textContent == 'Dilzoda ♀')[0].click()); await p.waitForTimeout(500); t.push(await p.evaluate(() => evPack() + document.querySelectorAll('.chip[onclick*=evPack]').length)); if (process.env.SHOT) { await p.evaluate(() => [...document.querySelectorAll('#setc')][0].scrollIntoView()); await p.screenshot({path: process.env.SHOT + 'v.png'}) }
     // 724: devor xabarlari — sukut o'chiq; Sozlamalardan yoqiladi; grafik ochilishi (avtomatik obuna) yoqmaydi, belgini qo'lda yoqish yoqadi
+    const ri = await p.evaluate(() => { S.rip = '9.9.9.9'; const o = [ripBox('binance'), ripBox('bybit')]; S.rip = ''; o.push(ripBox('binance')); return o.map(x => /9\.9\.9\.9<br>208/.test(x)) });
+    check(`727: alohida IP faqat Binance oynasida (${ri})`, ri.join() == 'true,false,false');
     const W = []; await ctx.route('**/api/app/wallalert', r => { const d = JSON.parse(r.request().postData()); W.push(d); if (d.op == 'on' || d.on) ctx.wOn = !!d.on; r.fulfill({body: JSON.stringify({ok: true, a: [], on: !!ctx.wOn}), contentType: 'application/json'}) });
     const w0 = await p.evaluate(() => { apSet(); return document.getElementById('wallsw').textContent }); await p.click('#wallsw'); await p.waitForTimeout(400); const w1 = await p.textContent('#wallsw'); if (process.env.SHOT) await p.screenshot({path: process.env.SHOT + 'w.png'});
     await p.click('#wallsw'); await p.waitForTimeout(400); const w2 = await p.textContent('#wallsw');

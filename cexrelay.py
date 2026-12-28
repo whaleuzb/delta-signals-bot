@@ -993,6 +993,12 @@ async def _selfcheck(_app):
                 out.append(f"{name}={r.status_code}")
             except Exception as e:
                 out.append(f"{name}={type(e).__name__}")
+    if cex._http_px is not None:              # 727
+        for name in ("binance", "binance-fut"):
+            try:
+                out.append(f"{name}@yangi-ip={(await cex._http_px.get(_PING[name])).status_code}")
+            except Exception as e:
+                out.append(f"{name}@yangi-ip={type(e).__name__}")
     log.info("Birjalarga ulanish tekshiruvi: %s", " ".join(out))
 
 

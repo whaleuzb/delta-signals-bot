@@ -41,6 +41,10 @@ NEEDS_PASS = {"bitget"}
 STABLE = {"USDT", "USDC", "FDUSD", "BUSD", "TUSD", "USDE", "DAI", "USD"}
 
 _http = httpx.AsyncClient(timeout=12, headers={"User-Agent": "Mozilla/5.0"})
+# 727: Binance so'rovlari uchun faqat bizga tegishli chiquvchi IP (tools/bnproxy.sh). O'zgaruvchi berilmasa — hammasi avvalgidek
+BN_PROXY = os.getenv("BN_PROXY_URL", "").strip()
+_http_px = httpx.AsyncClient(timeout=httpx.Timeout(12, connect=4), headers={"User-Agent": "Mozilla/5.0"},
+                             proxy=BN_PROXY) if BN_PROXY else None
 
 
 class ApiErr(Exception):
@@ -112,8 +116,8 @@ async def _get(url: str, headers: dict, params: str = "") -> object:
 
 # 726: Binance 429/418 dan keyin o'qish so'rovlari (hisob, oqim kaliti) ko'rsatilgan vaqtgacha yuborilmaydi — 429 ustiga yana
 # so'rov yuborish IP blokiga (418) olib keladi, blok ichida takrorlash uni uzaytirishi mumkin. Order yuborish/bekor qilish to'xtatilmaydi.
-_BN_HOLD = {"spot": 0.0, "fut": 0.0}
-_BN_SENT = {"spot": deque(maxlen=5000), "fut": deque(maxlen=5000)}      # oxirgi so'rovlar vaqti — «yuk bizdanmi» degan savolga o'lchov
+_BN_HOLD = {"spot": 0.0, "fut": 0.0, "spot@px": 0.0, "fut@px": 0.0}      # @px — 727: alohida IP
+_BN_SENT = {k: deque(maxlen=5000) for k in _BN_HOLD}      # oxirgi so'rovlar vaqti — «yuk bizdanmi» degan savolga o'lchov
 RATE_HOOK = None      # 636c: cexrelay o'rnatadi (tur, until) — ochiq bozor so'rovlari ham to'xtasin
 
 
@@ -143,23 +147,80 @@ def bn_hold(kind: str, status: int, retry_after) -> float:
     return _BN_HOLD[kind]
 
 
-async def _req(method: str, url: str, headers: dict, params: str = "", body: str | None = None) -> object:
-    full = url + ("?" + params if params else "")
+async def _send(client, sfx: str, method: str, url: str, full: str, headers: dict, body):
+    """Bitta so'rov; Binance limiti har chiquvchi IP (`sfx`) uchun alohida hisoblanadi."""
     bn = _bn_kind(url)
     if bn:
-        w = _BN_HOLD[bn] - time.time()
+        w = _BN_HOLD[bn + sfx] - time.time()
         if w > 0 and (method == "GET" or "listenKey" in url):
             raise ApiErr("api", json.dumps({"code": -1003, "msg": f"Binance request limit, retry in {int(w) + 1} s"}))
-        _BN_SENT[bn].append(time.time())
+        _BN_SENT[bn + sfx].append(time.time())
+    r = await client.request(method, full, headers=headers, content=body)
+    if bn and (r.status_code == 418 or r.status_code == 429 and "-1015" not in r.text):   # -1015 — bitta hisobning order limiti
+        until = bn_hold(bn + sfx, r.status_code, r.headers.get("retry-after"))
+        if RATE_HOOK and not sfx:
+            RATE_HOOK(bn, until)
+    return r
+
+
+def _geo(r) -> bool:
+    return r.status_code == 451 or (r.status_code == 403 and "restricted" in r.text.lower())
+
+
+_PX_OLD: dict = {}        # kalit xeshi → vaqt: kalitning IP ro'yxatida yangi IP yo'q (soatiga bir marta qayta tekshiriladi)
+_PX_DOWN = [0.0]          # yangi IP ishlamayapti — shu vaqtgacha eski IP
+_PX_RECHECK = 3600
+
+
+def _px_down(why: str, sec: int) -> None:
+    _PX_DOWN[0] = time.time() + sec
+    log.warning("Binance alohida IP ishlamadi (%s) — %d s eski IP orqali", why, sec)
+
+
+async def _px_send(method: str, url: str, full: str, headers: dict, body):
+    """727: avval yangi IP; kalit uni tanimasa (-2015) yoki server ishlamasa — eski IP. O'zgartiruvchi so'rov (order) eski IP'dan
+    faqat birinchisi aniq bajarilmagan bo'lsa qayta yuboriladi: ulanish o'rnatilmagan yoki Binance o'zi rad etgan."""
+    h = hashlib.sha256((headers.get("X-MBX-APIKEY") or "").encode()).hexdigest()[:24]
+    write = method != "GET" and "listenKey" not in url
+    now = time.time()
+    old = h in _PX_OLD and (write or now - _PX_OLD[h] < _PX_RECHECK)
+    denied = False
+    if not old and now >= _PX_DOWN[0]:
+        try:
+            r = await _send(_http_px, "@px", method, url, full, headers, body)
+        except (httpx.ConnectError, httpx.ConnectTimeout, httpx.ProxyError) as e:
+            _px_down(type(e).__name__, 60)
+        except (httpx.TimeoutException, httpx.TransportError):
+            if write:
+                raise                       # javob yo'qolgan bo'lishi mumkin — order ikki marta ketmasin
+        else:
+            if _geo(r):
+                _px_down("hudud cheklovi", 600)
+            elif "-2015" in r.text and r.status_code >= 400:
+                denied = True
+            else:
+                _PX_OLD.pop(h, None)
+                return r
+    r = await _send(_http, "", method, url, full, headers, body)
+    if denied and r.status_code < 400:
+        if h not in _PX_OLD:
+            log.info("Binance: kalitda yangi IP yo'q — eski IP orqali (jami %d ta)", len(_PX_OLD) + 1)
+        _PX_OLD[h] = now
+    elif not old and not denied and "-2015" in r.text:
+        raise ApiErr("net", "proxy")        # yangi IP vaqtincha o'chiq, eskisini kalit tanimaydi — kalit buzilgan emas
+    return r
+
+
+async def _req(method: str, url: str, headers: dict, params: str = "", body: str | None = None) -> object:
+    full = url + ("?" + params if params else "")
     try:
-        r = await _http.request(method, full, headers=headers, content=body)
+        if _http_px is not None and (_bn_kind(url) or url.startswith(SAPI)):
+            r = await _px_send(method, url, full, headers, body)
+        else:
+            r = await _send(_http, "", method, url, full, headers, body)
     except (httpx.TimeoutException, httpx.TransportError) as e:
         raise ApiErr("net", type(e).__name__)
-    if bn and (r.status_code == 418 or r.status_code == 429 and "-1015" not in r.text):   # -1015 — bitta hisobning order limiti
-        until = bn_hold(bn, r.status_code, r.headers.get("retry-after"))
-        if RATE_HOOK:
-            RATE_HOOK(bn, until)
-    if r.status_code == 451 or (r.status_code == 403 and "restricted" in r.text.lower()):
+    if _geo(r):
         raise ApiErr("geo", r.text[:200])
     try:
         data = r.json()
