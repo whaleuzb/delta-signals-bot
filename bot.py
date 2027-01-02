@@ -10047,6 +10047,12 @@ async def on_admin(update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
     # ── Broadcast ──
     elif action == "bc":
         await _admin_broadcast_prompt(q, lang)
+    elif action.startswith("rpdf:"):                         # 728: yuborishning o'zi web xizmatida (webapp.recap_pdf_loop)
+        k = f"recappdf:{int(action[5:])}"
+        first = await db.get_setting(k) == "1"               # ikkinchi bosish qayta boshlamaydi
+        if first:
+            await db.set_setting(k, "go")
+        await q.edit_message_text("Yuborish boshlandi. Tugagach hisobot keladi." if first else "Bu sarxisob allaqachon yuborilgan yoki yuborilyapti.")
     elif action == "bcgo":
         pend = PENDING_BROADCAST.pop(q.from_user.id, None)
         AWAITING_BROADCAST.pop(q.from_user.id, None)

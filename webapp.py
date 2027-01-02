@@ -5878,6 +5878,7 @@ async def _recap_stats(uid: int, y: int) -> dict:
     from datetime import datetime, timezone
     a, b = recap.bounds(y)
     since, until, now = int(a.timestamp() * 1000), int(b.timestamp() * 1000), datetime.now(timezone.utc)
+    miss = False                                           # 728: Dip Funded (to'liq) olinmadi
     cand = []                                              # (manba, nom, birlik, savdolar, xarajatlar)
     for r in await db.cex_list(uid):
         rows = [x for x in await db.cex_tr_rows(uid, r["exchange"]) if x["t"] < b]
@@ -5889,6 +5890,7 @@ async def _recap_stats(uid: int, y: int) -> dict:
             ev = []
             for x in ((await dipfunded.accounts(uid)).get("accounts") or [])[:12]:
                 ok, res = await dfapp.stats(uid, x["id"])
+                miss = miss or not ok
                 for q in (json.loads(res).get("trades") or []) if ok else []:
                     t = datetime.strptime(str(q["t"]), "%Y-%m-%d %H:%M:%S").replace(tzinfo=timezone.utc)
                     ev.append({"sym": str(q.get("sym") or ""), "t": int(t.timestamp() * 1000), "pnl": float(q.get("pnl") or 0)})
@@ -5896,6 +5898,7 @@ async def _recap_stats(uid: int, y: int) -> dict:
         except dipfunded.NotLinked:
             pass
         except Exception as e:
+            miss = True
             log.warning("Sarxisob: Dip Funded olinmadi: %s", e)
     jw = await db.get_personal_workspace(uid)                # 712: guruh/kanal signallari shaxsiy yilga qo'shilmaydi — ularning o'z sarxisobi bor
     if jw:
@@ -5915,7 +5918,7 @@ async def _recap_stats(uid: int, y: int) -> dict:
     for s in al.values():
         s["alts"] = alts
     best = al[alts[0][0] if alts else "paper"]
-    return {**best, "all": al}
+    return {**best, "all": al, "miss": miss}
 
 
 async def _recap_show(uid: int) -> bool:
@@ -5954,6 +5957,132 @@ async def recap_sweep_loop(_app=None):
             except Exception:
                 log.warning("Sarxisob fayllari tozalanmadi", exc_info=True)
             await asyncio.sleep(600)
+    _CEX_BG.add(asyncio.get_running_loop().create_task(go()))
+
+
+_RPDF_TX = {"uz": "{y}-yilgi savdolaringiz sarxisobi tayyor. Fayl faqat sizga yuborildi.",
+            "ru": "Итоги вашей торговли за {y} год готовы. Файл отправлен только вам.",
+            "en": "Your {y} trading recap is ready. This file was sent only to you."}
+
+
+async def _recap_pdf(uid: int, y: int) -> tuple:
+    """728: (holat, PDF, til). Holat: ok | skip (ko'rsatadigan narsa yo'q) | later (Dip Funded hozir javob bermadi)."""
+    import i18n
+    import recap_pdf
+    st = await _recap_stats(uid, y)
+    lang = i18n.normalize(await db.get_user_lang(uid))
+    if st["miss"]:
+        return "later", None, lang
+    ls = [st["all"][k] for k, _ in st["alts"]]
+    if not ls:
+        # Birja/prop hisob ulangan, lekin savdo topilmadi: kalit eskirgan yoki 2027 da ulangan bo'lishi mumkin — «savdo qilmadingiz» deb yozilmaydi
+        if any(s["src"] in ("cex", "df") for s in st["all"].values()) or not st["joined"]:
+            return "skip", None, lang
+        ls = [st]
+    return "ok", await asyncio.to_thread(recap_pdf.pdf, ls, lang), lang
+
+
+async def _recap_pdf_send(uid: int, pdf: bytes, lang: str, y: int) -> str:
+    """sent | blocked | fail. 429 da kutib qayta uriniladi; tarmoq uzilsa — yo'q (yetib borgan bo'lishi mumkin, ikki marta ketmasin)."""
+    import httpx
+    for _ in range(3):
+        try:
+            async with httpx.AsyncClient(timeout=60) as c:
+                r = (await c.post(f"https://api.telegram.org/bot{config.BOT_TOKEN}/sendDocument",
+                                  data={"chat_id": str(uid), "caption": _RPDF_TX[lang].format(y=y)},
+                                  files={"document": (f"trade-controller-{y}.pdf", pdf, "application/pdf")})).json()
+        except (httpx.HTTPError, ValueError) as e:
+            log.warning("Sarxisob PDF yuborilmadi (%s): %s", uid, type(e).__name__)
+            return "fail"
+        if r.get("ok"):
+            return "sent"
+        if r.get("error_code") == 429:
+            await asyncio.sleep(int((r.get("parameters") or {}).get("retry_after") or 5) + 1)
+            continue
+        if r.get("error_code") == 403:
+            await db.mark_blocked(uid)
+            return "blocked"
+        if "chat not found" in str(r.get("description")).lower():
+            await db.mark_unreachable(uid)
+            return "blocked"
+        log.warning("Sarxisob PDF yuborilmadi (%s): %s", uid, str(r.get("description"))[:120])
+        return "fail"
+    return "fail"
+
+
+async def recap_pdf_run(y: int, rounds: int = 3, pause: float = 600) -> dict:
+    """Hammaga, bittadan. Har odamga bir marta: belgi yuborishdan OLDIN qo'yiladi, server qayta ishga tushsa qolganidan davom etadi."""
+    cnt = {"sent": 0, "blocked": 0, "fail": 0, "skip": 0, "later": 0}
+    done = set(await db.setting_users(f"yrpdf:{y}:"))
+    todo = [u for u in await db.broadcast_targets() if u < _EXT0 and u not in done]
+    for i in range(rounds):
+        later = []
+        for uid in todo:
+            t = time.monotonic()
+            try:
+                res, pdf, lang = await _recap_pdf(uid, y)
+                if res == "ok":
+                    if not await db.setting_claim(f"yrpdf:{y}:{uid}"):
+                        continue
+                    res = await _recap_pdf_send(uid, pdf, lang, y)
+            except Exception:
+                log.warning("Sarxisob PDF xatosi (%s)", uid, exc_info=True)
+                res = "fail"
+            if res == "later":
+                later.append(uid)
+            else:
+                cnt[res] += 1
+            await asyncio.sleep(max(.05, time.monotonic() - t))   # protsessor vaqtining yarmi ilovaga qoladi
+        todo = later
+        if not todo:
+            break
+        if i + 1 < rounds:
+            await asyncio.sleep(pause)
+    cnt["later"] = len(todo)
+    return cnt
+
+
+async def _recap_pdf_step(y: int) -> None:
+    """Holat `recappdf:<yil>`: yo'q — adminga namuna va tugma; go — bot tugmasi bosildi (bot.py `adm:rpdf`); done — tugadi."""
+    import httpx
+
+    async def say(text, kb=None):
+        async with httpx.AsyncClient(timeout=30) as c:
+            await c.post(f"https://api.telegram.org/bot{config.BOT_TOKEN}/sendMessage",
+                         json={"chat_id": min(config.ADMIN_IDS), "text": text, **({"reply_markup": {"inline_keyboard": kb}} if kb else {})})
+    k = f"recappdf:{y}"
+    v = await db.get_setting(k)
+    if v is None and config.ADMIN_IDS and await db.setting_claim(k):
+        adm = min(config.ADMIN_IDS)
+        res, pdf, lang = await _recap_pdf(adm, y)
+        if res == "ok":
+            res = await _recap_pdf_send(adm, pdf, lang, y)
+        n = len(await db.broadcast_targets())
+        await say(f"👀 {y}-yil sarxisobi PDF: namuna — sizning hisobingiz ({res}). Hali hech kimga yuborilmadi.\nQabul qiluvchilar: {n} tagacha.",
+                  [[{"text": "Hammaga yuborish", "callback_data": f"adm:rpdf:{y}"}]])
+    elif v == "go":
+        log.info("Sarxisob PDF: yuborish boshlandi")
+        c = await recap_pdf_run(y)
+        await db.set_setting(k, "done")
+        log.info("Sarxisob PDF tugadi: %s", c)
+        await say(f"✅ Sarxisob PDF: yuborildi {c['sent']}, bloklagan {c['blocked']}, o'tkazildi {c['skip']} (ulangan hisobida {y}-yil savdosi topilmadi yoki {y}-yildan keyin kelgan), "
+                  f"xato {c['fail']}, Dip Funded javob bermadi {c['later']}.")
+
+
+async def recap_pdf_loop(_app=None):
+    import recap
+    from datetime import datetime, timezone
+
+    async def go():
+        await asyncio.sleep(120)
+        while True:
+            try:
+                y = recap.season(datetime.now(timezone.utc))
+                if y and y < datetime.now(timezone.utc).year:      # yil tugagach
+                    await _recap_pdf_step(y)
+            except Exception:
+                log.warning("Sarxisob PDF tsikli xato", exc_info=True)
+            await asyncio.sleep(20)
     _CEX_BG.add(asyncio.get_running_loop().create_task(go()))
 
 

@@ -1425,6 +1425,35 @@ async def yearly_recap():
     z = recap.build([], [], 2026, now)
     z.update(unit="$", src="paper", joined=10)
     check("708: savdosi yo'q odam — bo'sh bo'limlar o'rniga qisqa rolik", [c[0] for c in recap.view(recap.public(z, "", "uz", False))["x"]["ch"]] == ["in", "typ"])
+    # 728: PDF — har manbaga 2 sahifa, savdosizga 1; hammaga faqat tugmadan keyin, har odamga bir marta
+    import recap_pdf
+    s.update(name="Ali", srcs=["binance"], ex="Binance", costs=True)
+    z.update(name="Ali", srcs=[], costs=False)
+    pg_ = lambda b: b.count(b"/Type /Page\n") or b.count(b"/Type /Page ")
+    got = [pg_(recap_pdf.pdf(a, la)) for a, la in (([s, s], "uz"), ([s], "ru"), ([z], "en"))]
+    check(f"728: PDF sahifalari {got}", got == [4, 2, 1])
+    S_, calls, names = {}, [], ("get_setting", "set_setting", "setting_claim", "setting_users", "broadcast_targets", "get_user_lang")
+    old, os1, os2 = {n: getattr(db, n) for n in names}, webapp._recap_stats, webapp._recap_pdf_send
+    async def claim(k): return S_.setdefault(k, "1") == "1" and not calls.append(("claim", k))
+    async def users(pf): return [int(k[len(pf):]) for k in S_ if k.startswith(pf)]
+    async def targets(): return [1, 2, 3, 4, 5]
+    async def val(x=None): return x
+    async def stats_(u, y):
+        b = {1: s, 2: z, 3: {**z, "src": "cex"}, 4: s, 5: s}[u]
+        return {**b, "all": {"k": b}, "alts": [["k", b["n"]]] if b["n"] else [], "miss": u == 4}
+    async def send_(u, b, la, y): calls.append(("send", u)); return "sent"
+    try:
+        db.get_setting, db.setting_claim, db.setting_users, db.broadcast_targets, db.get_user_lang = (lambda k: val(S_.get(k))), claim, users, targets, (lambda u: val())
+        webapp._recap_stats, webapp._recap_pdf_send = stats_, send_
+        S_["yrpdf:2026:5"] = "1"
+        c1 = await webapp.recap_pdf_run(2026, 2, 0)
+        c2 = await webapp.recap_pdf_run(2026, 1, 0)
+    finally:
+        for n, f_ in old.items():
+            setattr(db, n, f_)
+        webapp._recap_stats, webapp._recap_pdf_send = os1, os2
+    check(f"728: bir marta, belgi yuborishdan oldin; topilmagan birja va olinmagan prop hisob haqida yolg'on yozilmaydi ({c1}, {c2})",
+          calls == [("claim", "yrpdf:2026:1"), ("send", 1), ("claim", "yrpdf:2026:2"), ("send", 2)] and (c1["sent"], c1["skip"], c1["later"], c2["sent"]) == (2, 1, 1, 0))
     G = json.load(open(os.path.join(os.path.dirname(recap.__file__), "static/recap3d/glyphs.json"), encoding="utf-8"))
     miss = {ch for a in ([x for ty in recap.TYPES.values() for x in ty[0]], [x for ty in recap.WT.values() for y in ty[:2] for x in y], *recap.MON, *recap.WD) for w in a for ch in w} - set(G)
     check(f"708: 3D harflar to'liq (yetishmaydi: {miss or '-'})", not miss)

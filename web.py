@@ -546,6 +546,7 @@ def build_app() -> web.Application:
         app.on_startup.append(webapp.later(webapp.oai_track_loop, 120, 240))
         app.on_startup.append(webapp.cex_reseal)
         app.on_startup.append(webapp.usdt_scan_loop)
+        app.on_startup.append(webapp.recap_pdf_loop)         # 728: yillik sarxisob PDF (avval adminga namuna, keyin tugma bilan)
         import bpay
         app.on_startup.append(bpay.self_check)               # 704: Binance Pay kaliti va imzosi tekshiruvi (logga)
         app.on_startup.append(notify.loop)

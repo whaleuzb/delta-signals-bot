@@ -3224,6 +3224,12 @@ async def set_setting(key: str, value: str | None) -> None:
             "ON CONFLICT (key) DO UPDATE SET value=$2", key, value)
 
 
+async def setting_claim(key: str) -> bool:
+    """728: bir martalik belgi — birinchi yozgan True oladi (ikki jarayon bir vaqtda ishlasa ham)."""
+    async with pool().acquire() as c:
+        return bool(await c.fetchval("INSERT INTO bot_settings (key, value) VALUES ($1, '1') ON CONFLICT (key) DO NOTHING RETURNING 1", key))
+
+
 # ─────────────── MarketTwits qo'shimcha #hashtag ro'yxati ───────────────
 
 async def list_market_hashtags() -> list[str]:
