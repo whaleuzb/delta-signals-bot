@@ -574,6 +574,27 @@ return [m0, !m1, a1 == 'true', m2, P.cues.length > 30, P.cues.every(q => q.lengt
     check(`731: ommaviy xabar ${url} (${JSON.stringify(g)}; so'rovlar ${Q})`, wait == 0 && g && g[0] && g[1].join() == 'https://dipfunded.com/gifts' && g[2] && g[3] && Q.join() == '0,7,8' && !errs.length);
     if (errs.length) console.log('   ', errs.slice(0, 3).join(' | ')); await ctx.close();
   }
+  // 734: narx shkalasi qo'lda surilgandan keyin boshqa aktiv ochilsa — shkala yangi aktiv narxiga moslashadi (telefon va kompyuter)
+  for (const [nm, dev] of [['telefon', devices['iPhone 13']], ['kompyuter', {viewport: {width: 1280, height: 800}}]]) {
+    const ctx = await b.newContext({...dev}); const p = await ctx.newPage(); const errs = [];
+    p.on('pageerror', e => errs.push(e.message)); await ctx.addInitScript(TG); await route(ctx, []);
+    await p.goto('http://x.test/app'); await p.waitForTimeout(1000);
+    await p.evaluate(() => { var a = document.getElementById('adm'); if (a) a.remove(); try { localStorage.setItem('tc_tut', '1') } catch (e) {}
+      var a0 = window.api, H = 3600e3, n0 = Math.floor(Date.now() / H) * H;
+      window.api = function (k, a) { if (k != 'dfcandles') return a0.apply(this, arguments); if (a.before) return Promise.resolve({tf: a.tf, c: [], src: 'binance'});
+        var P = {BTC: 49500, DASH: 31, PEPE: 0.0000071}[a.sym] || 1, c = []; for (var i = 0; i < 120; i++) { var v = P * (1 + Math.sin(i / 7) * .02); c.push([n0 - (119 - i) * H, v, v * 1.004, v * .996, v * 1.001, 10]) }
+        return Promise.resolve({tf: a.tf, c: a.live ? c.slice(-3) : c, src: 'binance', inc: !!a.live}) };
+      chTerm('BTC') });
+    await p.waitForTimeout(1500);
+    const drag = async () => { const r = await p.evaluate(() => { const r = LW.el.getBoundingClientRect(); return [r.right - 18, r.top + r.height * .35, r.height] });
+      await p.mouse.move(r[0], r[1]); await p.mouse.down(); await p.mouse.move(r[0], r[1] + r[2] * .12, {steps: 5}); await p.mouse.move(r[0], r[1] + r[2] * .2, {steps: 5}); await p.mouse.up(); await p.waitForTimeout(150); return p.evaluate(() => lwAuto()) };
+    const see = async s => { await p.evaluate(s => wlGo(s, null, 'bn'), s); await p.waitForTimeout(900);
+      return p.evaluate(() => { const h = LW.el.getBoundingClientRect().height, y = LW.se.priceToCoordinate(+LW.g.c[LW.g.c.length - 1][4]); return lwAuto() && y > 0 && y < h }) };
+    const o = []; for (const s of ['DASH', 'PEPE', 'BTC']) { const off = await drag(); o.push([s, off, await see(s)]) }
+    if (process.env.SHOT) await p.screenshot({path: process.env.SHOT + '/734' + nm + '.png'}); await ctx.close();
+    check(`734: aktiv almashganda narx shkalasi moslashadi, ${nm} ${JSON.stringify(o)}`, o.every(x => x[1] === false && x[2] === true) && !errs.length);
+    if (errs.length) console.log('   ', errs.slice(0, 3).join(' | '));
+  }
   // 716: replay — indikatorlar va server qatlamlari to'xtagan shamdan keyingisini chizmaydi (kechikib kelgan javobda ham)
   {
     const ctx = await b.newContext({...devices['iPhone 13']}); const p = await ctx.newPage(); const errs = [], R = [];

@@ -2089,7 +2089,9 @@ function lwData(g){var c=g.c||[],se=LW.se;if(!se)return;var i=termItem();if(g.rp
  /* 401: jonli narx faqat joriy shamga (oxirgi sham eski bo'lsa — soxta ulkan sham chizilardi) */
  if(i&&!g.view&&!g.rp&&i.price!=null&&rows.length&&Date.now()/1000-rows[rows.length-1].time<2*(TFS[g.tf]||3600)){var lr=rows[rows.length-1],p=+i.price;lr.close=p;lr.high=Math.max(lr.high,p);lr.low=Math.min(lr.low,p)}
  LW.rt=rows.map(function(r){return r.time});LW.rc=c;LW.rlast=rows.length?rows[rows.length-1].close:0;   /* 387: chizmalar uchun */
- if(dk!==LW.dk){var nk=LW.dk.split('|').slice(0,2).join('|')!==dk.split('|').slice(0,2).join('|');LW.dk=dk;
+ if(dk!==LW.dk){var nk=LW.dk.split('|').slice(0,2).join('|')!==dk.split('|').slice(0,2).join('|'),sk=dk.split('|')[1],ns=rows.length&&sk!==LW.dkS;LW.dk=dk;
+  /* 734: yangi aktiv — narx shkalasi o'ziga moslashadi (qo'lda surilgan shkala eski aktiv narxida qolib, grafik ko'rinmay ketardi) */
+  if(ns){LW.dkS=sk;psReset()}
   se.applyOptions({priceFormat:{type:'price',precision:lwPrec(rows.length?rows[rows.length-1].close:+((i&&i.entry)||1)),minMove:Math.pow(10,-lwPrec(rows.length?rows[rows.length-1].close:+((i&&i.entry)||1)))}});
   /* ko'rinish o'ng chetga nisbatan saqlanadi (yangi sham kelsa — grafik u bilan birga suriladi) */
   LW.busy=1;LW.qu=Date.now()+900;ctApply(rows,true);var n=rows.length;LW.n=n;if(nk&&g.vrKeep){g.vr=g.vrKeep;g.vrKeep=null}else if(nk||!g.vr)g.vr={span:76,right:-6};
