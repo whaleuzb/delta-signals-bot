@@ -4566,7 +4566,7 @@ var ALI='<svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="cur
 function alKey(g){if(g.view&&g.ex=='ix')return{s:String(g.view),m:'ix'};   /* 624: indeks/metall/forex — kripto emas */
  if(g.view)return{s:String(g.view).replace(/(USDT|USDC)$/,'')+'USDT',m:'crypto'};if(g.cx)return{s:g.cx.sym.replace(/(USDT|USDC|FDUSD)$/,'')+'USDT',m:'crypto'};
  if(g.df)return{s:String(g.df.sym).replace(/(USDT|USDC)$/,'')+'USDT',m:'crypto'};var i=termItem();return i?{s:i.symbol,m:i.market=='futures'?'futures':'crypto'}:null}
-function alReq(g,a){var k=alKey(g);if(!k)return Promise.reject();a.sym=k.s;a.mkt=k.m;var s0=k.s;return api('alerts',a).then(function(d){if(S.page===g&&(alKey(g)||{}).s===s0){g.al=d.a||[];g.alT=Date.now();lwLines(true);if(LW.rp=='al')rpDraw()}return d})}
+function alReq(g,a){var k=alKey(g);if(!k)return Promise.reject();a.sym=k.s;a.mkt=g.df&&!g.view?'dfs':k.m;   /* 733: aksiya — narx Dip Funded'dan */var s0=k.s;return api('alerts',a).then(function(d){if(S.page===g&&(alKey(g)||{}).s===s0){g.al=d.a||[];g.alT=Date.now();lwLines(true);if(LW.rp=='al')rpDraw()}return d})}
 function alLoad(g){var k=alKey(g);if(!k)return;if(g.alS===k.s&&Date.now()-(g.alT||0)<30000)return;g.alS=k.s;g.alT=Date.now();alReq(g,{op:'list'}).catch(function(){})}
 /* 583: buyurtma oynasi (OT) ochiq bo'lsa — kiritilgan Limit, TP lar va SL grafikda: foiz (leverajli, ROE) va $ (summa kiritilgan bo'lsa).
    Market'da hisob joriy narxdan. Chiziqlar surilmaydi (qiymat oynada o'zgartiriladi), har kiritishda yangilanadi */

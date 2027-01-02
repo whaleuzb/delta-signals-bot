@@ -1937,6 +1937,57 @@ async def df_equity():
     check(f"732: aksiya bo'lmagan juftlik oddiy yo'ldan ({p})", p == [("/account/trade/market/klines", "PLUS", "1h"), ("birja", "PLUSUSDT"), ("birja", "BTCUSDT")])
 
 
+async def eq_alerts():
+    """733: Dip Funded aksiyasi va indeks alertlari — to'g'ri manbadan narx, kesib o'tsa bitta xabar; kripto yo'li o'zgarmagan."""
+    import types
+    import dipfunded, exchange, idx, notify, webapp
+    px = {"AALUS": 11.93}
+    rows, sent, fired, evs = [], [], [], []
+    async def eq(sym, tf, limit=500, age=30): return [[0, 1, 1, 1, px[sym], 0]] if sym in px else None
+    async def tmap(*a): return {"BTC": (100.0, 1), "ZEUS": (5.0, 1), "SPX": (0.9, 1)}
+    async def last(sym):
+        if sym == "BTCUSDT": return 100.0
+        raise RuntimeError("yo'q")
+    async def ixlast(code): return (6900.0, 1)
+    async def live(): return [r for r in rows if r["id"] not in fired]
+    async def fire(i): fired.append(i); return True
+    async def setref(i, v): next(r for r in rows if r["id"] == i)["ref"] = v
+    async def add(uid, sym, mkt, price, ref, note, lim=0):
+        rows.append({"id": len(rows) + 1, "user_id": uid, "sym": sym, "mkt": mkt, "price": price, "ref": ref, "note": note, "fired_at": None}); return len(rows)
+    async def lst(uid, sym=None): return [r for r in rows if sym in (None, r["sym"])]
+    async def send(uid, msg, *a): sent.append(msg)
+    async def lang(uid): return "uz"
+    async def pro(uid): return {"on": True}
+    async def body(r): return r, 1
+    patch = [(dipfunded, "eq_klines", eq), (exchange, "ticker_map", tmap), (webapp.tracker, "provider", lambda m: types.SimpleNamespace(last_price=last)), (idx, "last", ixlast),
+             (notify.db, "alerts_live", live), (notify.db, "alert_fire", fire), (notify.db, "alert_set_ref", setref), (notify.db, "alert_add", add),
+             (notify.db, "alert_list", lst), (notify.db, "get_user_lang", lang), (notify, "send", send), (notify, "ev_push", lambda *a: evs.append(a)),
+             (webapp, "pro_status", pro), (webapp, "_body", body)]
+    old = [(o, n, getattr(o, n)) for o, n, _ in patch]
+    async def post(**b): return json.loads((await webapp.api_alerts(b)).text)["a"]
+    try:
+        for o, n, v in patch: setattr(o, n, v)
+        notify._IX_PX.clear()
+        a = await post(op="add", sym="AALUSUSDT", mkt="dfs", price=12)
+        b = await post(op="add", sym="BTCUSDT", mkt="dfs", price=110)
+        z = await post(op="add", sym="ZEUSUSDT", mkt="dfs", price=6)
+        s = await post(op="add", sym="SPX", mkt="ix", price=7000)
+        rows.append({"id": 5, "user_id": 1, "sym": "AALUSUSDT", "mkt": "crypto", "price": 12.5, "ref": None, "note": None, "fired_at": None})   # eski yozuv
+        await notify._alerts_tick()
+        quiet = not sent and rows[4]["ref"] == 11.93
+        px["AALUS"] = 12.1
+        await notify._alerts_tick(); await notify._alerts_tick()
+        one = list(sent)
+        px["AALUS"] = 12.6
+        await notify._alerts_tick()
+    finally:
+        for o, n, v in old: setattr(o, n, v)
+        notify._IX_PX.clear()
+    check(f"733: aksiya alerti saqlanishi {a}", a[0]["mkt"] == "dfs" and a[0]["ref"] == 11.93 and a[0]["sym"] == "AALUSUSDT")
+    check(f"733: Dip Funded kripto va indeks {b[0]['mkt'], b[0]['ref'], z[0]['mkt'], s}", b[0]["mkt"] == z[0]["mkt"] == "crypto" and b[0]["ref"] == 100 and s[0]["sym"] == "SPX" and s[0]["mkt"] == "ix" and s[0]["ref"] == 6900)
+    check(f"733: kesib o'tsa bitta xabar, eski yozuv ham ishlaydi {sent}", quiet and len(one) == 1 and "AALUS<" in one[0] and evs[0][2] == "AALUS" and fired == [1, 5])
+
+
 async def dfny_post():
     """729: Dip Funded posti — avval adminga, hammaga faqat tugmadan keyin va bir marta, har kimga o'z tilida."""
     import types
@@ -2052,6 +2103,7 @@ async def main():
     await close_no_sl()
     await yearly_recap()
     await df_equity()
+    await eq_alerts()
     await dfny_post()
     await voice_events()
     await exact_people()

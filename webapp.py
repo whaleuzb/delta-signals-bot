@@ -3316,9 +3316,11 @@ async def api_alerts(request):
     body, uid = await _body(request)
     op = str(body.get("op") or "list")
     sym = re.sub(r"[^A-Z0-9]", "", str(body.get("sym") or "").upper())
-    if sym and not sym.endswith(config.QUOTE):
+    import idx
+    ix = body.get("mkt") == "ix" and idx.is_idx(sym)           # 733: SPX indeksi «SPXUSDT» tokeniga aylanib ketardi
+    if sym and not ix and not sym.endswith(config.QUOTE):
         sym = re.sub(r"(USDT|USDC|FDUSD)$", "", sym) + config.QUOTE
-    mkt = "futures" if body.get("mkt") == "futures" else "crypto"
+    mkt = "ix" if ix else "futures" if body.get("mkt") == "futures" else "crypto"
     try:
         price = float(body.get("price") or 0)
         aid = int(body.get("id") or 0)
@@ -3330,7 +3332,11 @@ async def api_alerts(request):
     if op == "add":
         if not _AL_SYM.match(sym):
             raise web.HTTPBadRequest()
-        ref = await notify.alert_price(sym, mkt)
+        ref = None
+        if body.get("mkt") == "dfs":                           # 733: Dip Funded hisobi — aksiya bo'lsa narx ham o'sha yerdan
+            ref = await notify.alert_price(sym, "dfs")
+            mkt = "dfs" if ref else mkt
+        ref = ref or await notify.alert_price(sym, mkt)
         note = str(body.get("note") or "").strip()[:120] or None
         lim = db.ALERT_MAX if (await pro_status(uid))["on"] else config.FREE_ALERT_MAX    # 532: bepulda 10 ta
         nid = await db.alert_add(uid, sym, mkt, price, ref, note, lim)
@@ -5311,6 +5317,9 @@ async def self_check(_app=None):
         import dipfunded                                       # 732: Dip Funded aksiya shamlari (boshqa sayt — YAKUN'ga xato qo'shmaydi)
         eq = {k: await dipfunded.eq_klines("AALUS", k) or [] for k in ("1h", "15m", "1d")}
         log.info("SELFCHECK Dip Funded aksiya — AALUS: %s", "; ".join(f"{k} {len(v)} ta, narx {v[-1][4] if v else '—'}" for k, v in eq.items()))
+        import notify                                          # 733: alert narxlari
+        al = {k: await notify.alert_price(*k) for k in (("AALUSUSDT", "dfs"), ("SPX", "ix"), ("EURUSD", "ix"), ("XAU", "ix"), ("BTCUSDT", "crypto"))}
+        log.info("SELFCHECK alert narxlari — %s", "; ".join(f"{k[0]} {v if v else '—'}" for k, v in al.items()))
         import trprof                                          # 722: bitimlar birja shamlariga aynan tengmi
         now = int(time.time() * 1000) // 300_000 * 300_000
         tr = []

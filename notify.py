@@ -443,16 +443,45 @@ async def _df_tick0(uid: int):
 
 # ───────────────────────── 418: narx alertlari ─────────────────────────
 
+_IX_PX: dict = {}        # 733: indeks kodi -> (monotonic, narx) — 60 s (manba shuncha yangilanadi)
+
+
+async def _df_price(b: str) -> float | None:
+    """733: Dip Funded'dagi AQSh aksiyasi (AALUS) narxi; aksiya bo'lmasa None."""
+    import dipfunded
+    rows = await dipfunded.eq_klines(b, "5m", 2, 15) if b.endswith("US") else None
+    return rows[-1][4] if rows else None
+
+
+async def _ix_price(code: str) -> float | None:
+    """733: indeks/metall/forex — grafik va watchlist bilan bir manbadan."""
+    hit = _IX_PX.get(code)
+    if hit and time.monotonic() - hit[0] < 60:
+        return hit[1]
+    import idx
+    import webapp
+    v = (await webapp._ix_last_of(code) if code in webapp._OFX else None) or await idx.last(code)
+    _IX_PX[code] = (time.monotonic(), v[0] if v else None)
+    return v[0] if v else None
+
+
 async def alert_price(sym: str, mkt: str, tmap: dict | None = None) -> float | None:
-    """Joriy narx: crypto — MEXC spot tickerlari (bitta so'rov), topilmasa exchange.last_price; futures — MEXC fyuchers."""
+    """Joriy narx: crypto — MEXC spot tickerlari (bitta so'rov), topilmasa exchange.last_price; futures — MEXC fyuchers;
+    733: dfs — Dip Funded aksiyasi, ix — indeks/metall/forex."""
+    b = sym[: -len(config.QUOTE)] if sym.endswith(config.QUOTE) else sym
     try:
+        if mkt == "dfs":
+            return await _df_price(b)
+        if mkt == "ix":
+            return await _ix_price(sym)
         import tracker
-        b = sym[: -len(config.QUOTE)] if sym.endswith(config.QUOTE) else sym
         if mkt != "futures" and tmap and b in tmap:
             return tmap[b][0]
-        return await tracker.provider(mkt).last_price(sym)
+        p = await tracker.provider(mkt).last_price(sym)
     except Exception:
-        return None
+        p = None
+    # 733 dan oldin qo'yilgan aksiya alertlari «AALUSUSDT · crypto» bo'lib saqlangan — birjada yo'q, narxi Dip Funded'dan
+    return p or (await _df_price(b) if mkt == "crypto" and tmap else None)
 
 
 def alert_hit(price: float, ref: float | None, cur: float) -> bool:
@@ -492,8 +521,9 @@ async def _alerts_tick():
             langs[uid] = i18n.normalize(await db.get_user_lang(uid))
         lang = langs[uid]
         up = r["ref"] < r["price"]
-        ev_push(uid, "alert", r["sym"], "", fp(r["price"]))
-        msg = i18n.t("ntf.alert_up" if up else "ntf.alert_dn", lang, sym=html.escape(r["sym"]), price=fp(r["price"]), cur=fp(cur))
+        nm = r["sym"][: -len(config.QUOTE)] if r["mkt"] == "dfs" else r["sym"]
+        ev_push(uid, "alert", nm, "", fp(r["price"]))
+        msg = i18n.t("ntf.alert_up" if up else "ntf.alert_dn", lang, sym=html.escape(nm), price=fp(r["price"]), cur=fp(cur))
         if r["note"]:
             msg += "\n📝 " + html.escape(r["note"])
         await send(uid, msg, lang, "/app")
