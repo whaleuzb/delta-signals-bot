@@ -461,8 +461,13 @@ async def _ix_price(code: str) -> float | None:
     import idx
     import webapp
     v = (await webapp._ix_last_of(code) if code in webapp._OFX else None) or await idx.last(code)
-    _IX_PX[code] = (time.monotonic(), v[0] if v else None)
-    return v[0] if v else None
+    p = v[0] if v else None
+    if not p:                                # dam olish kunlari: oxirgi yopilish narxi
+        now = int(time.time() * 1000)
+        cs = await idx.klines(code, "1d", 86_400_000, now - 7 * 86_400_000, now, limit=8)
+        p = float(cs[-1].close) if cs else None
+    _IX_PX[code] = (time.monotonic(), p)
+    return p
 
 
 async def alert_price(sym: str, mkt: str, tmap: dict | None = None) -> float | None:

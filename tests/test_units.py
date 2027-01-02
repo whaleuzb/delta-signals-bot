@@ -1948,7 +1948,8 @@ async def eq_alerts():
     async def last(sym):
         if sym == "BTCUSDT": return 100.0
         raise RuntimeError("yo'q")
-    async def ixlast(code): return (6900.0, 1)
+    async def ixlast(code): return None            # bozor yopiq
+    async def ixkl(*a, **k): return [types.SimpleNamespace(close=6900.0)]
     async def live(): return [r for r in rows if r["id"] not in fired]
     async def fire(i): fired.append(i); return True
     async def setref(i, v): next(r for r in rows if r["id"] == i)["ref"] = v
@@ -1959,7 +1960,7 @@ async def eq_alerts():
     async def lang(uid): return "uz"
     async def pro(uid): return {"on": True}
     async def body(r): return r, 1
-    patch = [(dipfunded, "eq_klines", eq), (exchange, "ticker_map", tmap), (webapp.tracker, "provider", lambda m: types.SimpleNamespace(last_price=last)), (idx, "last", ixlast),
+    patch = [(dipfunded, "eq_klines", eq), (exchange, "ticker_map", tmap), (webapp.tracker, "provider", lambda m: types.SimpleNamespace(last_price=last)), (idx, "last", ixlast), (idx, "klines", ixkl),
              (notify.db, "alerts_live", live), (notify.db, "alert_fire", fire), (notify.db, "alert_set_ref", setref), (notify.db, "alert_add", add),
              (notify.db, "alert_list", lst), (notify.db, "get_user_lang", lang), (notify, "send", send), (notify, "ev_push", lambda *a: evs.append(a)),
              (webapp, "pro_status", pro), (webapp, "_body", body)]
