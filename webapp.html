@@ -1915,7 +1915,7 @@ function termReq(g,before,since){var a={tf:g.tf};if(before){a.before=before;if(g
  var cq=cxReq(g)||chCxReq(g);if(g.ch&&!g.cx)g.cxqK=JSON.stringify(chCxReq(g));if(cq){if(cq.mk)a.mk='fut';if(cq.ex)a.ex=cq.ex}   /* 620; 631 */
  if(g.view){a.sym=g.view;return api('dfcandles',a)}
  if(g.ch){a.sym=g.ch;return api('dfcandles',a)}   /* 404: watchlist'dan boshqa tanga — faqat ko'rish */
- if(g.cx){a.sym=g.cx.sym.replace(/(USDT|USDC|FDUSD)$/,'');return api('dfcandles',a)}if(g.df){a.sym=g.df.sym;return api('dfcandles',a)}a.sig=g.sig;return api('candles',a)}
+ if(g.cx){a.sym=g.cx.sym.replace(/(USDT|USDC|FDUSD)$/,'');return api('dfcandles',a)}if(g.df){a.sym=g.df.sym;a.df=1;return api('dfcandles',a)}a.sig=g.sig;return api('candles',a)}
 /* yangilanishda yuklangan tarix yo'qolmasin: eski qism + yangi oxirgi 500 */
 function termMerge(g,nc,src){var o=g.c;if(!o||!o.length||!nc.length||g.ctf!==g.tf||(src||'')!==(g.src||'')){g.cEnd=0;return nc}var f=nc[0][0],k=0;while(k<o.length&&o[k][0]<f)k++;return k?o.slice(0,k).concat(nc):nc}
 function termLoad(){var g=S.page;if(!g||g.id!='term')return;var tf=g.tf;alLoad(g);csLoad();

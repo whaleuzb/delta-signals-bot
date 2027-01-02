@@ -3728,6 +3728,15 @@ async def api_dfcandles(request):
     if not _DF_SYM.match(sym):
         raise web.HTTPBadRequest()
     tf = body.get("tf") if body.get("tf") in _TF_MS else "1h"
+    if body.get("df") and sym.endswith("US"):                  # 732: Dip Funded'dagi AQSh aksiyasi
+        import dipfunded
+        live = body.get("live") and not body.get("before")
+        rows = await dipfunded.eq_klines(sym, tf, 60, 5) if live else await dipfunded.eq_klines(sym, tf)
+        if rows is not None:
+            if live:
+                return web.json_response({"tf": tf, "c": rows[-3:], "src": "df", "inc": True, "live": 1}, headers=NO_CACHE)
+            rows, inc = ([], False) if body.get("before") else _inc(rows, _since(body))      # undan eski tarix berilmaydi
+            return web.json_response({"tf": tf, "c": rows, "src": "df", "inc": inc}, headers=NO_CACHE)
     pair = sym if sym.endswith(config.QUOTE) else sym + config.QUOTE
     before = _before(body)
     src = _src(body) if before or body.get("live") else None   # 641: jonli yangilanish ham grafik manbasidan (zanjir aylanmaydi)
@@ -5299,6 +5308,9 @@ async def self_check(_app=None):
             aac = None
         bad += not aac
         log.info("SELFCHECK AAC — %s", "ok" if aac else "XATO")
+        import dipfunded                                       # 732: Dip Funded aksiya shamlari (boshqa sayt — YAKUN'ga xato qo'shmaydi)
+        eq = {k: await dipfunded.eq_klines("AALUS", k) or [] for k in ("1h", "15m", "1d")}
+        log.info("SELFCHECK Dip Funded aksiya — AALUS: %s", "; ".join(f"{k} {len(v)} ta, narx {v[-1][4] if v else '—'}" for k, v in eq.items()))
         import trprof                                          # 722: bitimlar birja shamlariga aynan tengmi
         now = int(time.time() * 1000) // 300_000 * 300_000
         tr = []

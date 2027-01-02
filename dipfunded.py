@@ -16,11 +16,15 @@ Uch xil xato ATAYLAB ajratilgan (paymembers.py andozasi):
   * `ApiError`    — amal rad etildi (kod + foydalanuvchi tilidagi matn);
   * `Unavailable` — javob olinmadi (tarmoq, kalit, 5xx).
 """
+import logging
+import time
 from datetime import datetime, timedelta, timezone
 
 import httpx
 
 import config
+
+log = logging.getLogger("dipfunded")
 
 # ── Dip Funded turniri (215) ──
 # Jadval delta-prop/tournament.py bilan AYNI: birinchisi 27.10.2026 21:00
@@ -66,6 +70,54 @@ async def fetch_tour(limit: int = 20) -> dict:
     if not data.get("ok"):
         raise Unavailable("javob ok emas")
     return data
+
+
+# 732: Dip Funded'dagi haqiqiy AQSh aksiyalari (tiker + «US»: AAL -> AALUS) — birjalarda bunday juftlik yo'q, shamlar faqat
+# Dip Funded'ning ochiq `/market/klines` idan (eng kichigi 5 daqiqa). TF -> (so'raladigan, yig'iladigan qadam ms; None — oy)
+_EQ_TF = {"1m": ("5m", 300_000), "2m": ("5m", 300_000), "3m": ("5m", 300_000), "5m": ("5m", 300_000), "10m": ("5m", 600_000),
+          "15m": ("15m", 900_000), "30m": ("15m", 1_800_000), "1h": ("1h", 3_600_000), "2h": ("1h", 7_200_000),
+          "4h": ("4h", 14_400_000), "1d": ("1d", 86_400_000), "1w": ("1d", 604_800_000), "1M": ("1d", None)}
+_EQ_C: dict = {}          # (sym, tf, limit) -> (monotonic, shamlar)
+
+
+async def eq_klines(sym: str, tf: str, limit: int = 500, age: float = 30) -> list | None:
+    """[[ochilish_ms, o, h, l, c, 0], ...]. None — Dip Funded'da bunday aksiya yo'q (oddiy kripto juftlik). Xatoda oxirgi ma'lum shamlar."""
+    iv, step = _EQ_TF.get(tf) or _EQ_TF["1h"]
+    key, now = (sym, tf, limit), time.monotonic()
+    hit = _EQ_C.get(key)
+    if hit and now - hit[0] < age:
+        return hit[1]
+    try:
+        async with httpx.AsyncClient(timeout=10) as c:
+            r = await c.get(f"{config.DIPFUNDED_URL}/market/klines", params={"symbol": sym, "interval": iv, "limit": limit})
+        raw = r.json().get("klines") or [] if r.status_code == 200 else None
+    except (httpx.HTTPError, ValueError, AttributeError):
+        raw = r = None
+    if raw is None:
+        if r is not None and r.status_code == 400:
+            _EQ_C[key] = (now + 600, None)
+            return None
+        log.warning("Dip Funded shamlari (%s %s) olinmadi: %s", sym, iv, r.status_code if r is not None else "tarmoq xatosi")
+        rows = hit[1] if hit else []
+        _EQ_C[key] = (now - age + 5, rows)           # 5 s dan keyin qayta uriniladi
+        return rows
+    rows = []
+    for x in raw:
+        t, o, h, l, cl = int(x[0]), *map(float, x[1:5])
+        if step:
+            off = 345_600_000 if tf == "1w" else 0   # hafta dushanbadan
+            b = t - (t - off) % step
+        else:
+            b = int(datetime.fromtimestamp(t / 1000, timezone.utc).replace(day=1, hour=0, minute=0, second=0, microsecond=0).timestamp() * 1000)
+        if rows and rows[-1][0] == b:
+            k = rows[-1]
+            k[2], k[3], k[4] = max(k[2], h), min(k[3], l), cl
+        else:
+            rows.append([b, o, h, l, cl, 0])
+    if len(_EQ_C) > 400:
+        _EQ_C.clear()
+    _EQ_C[key] = (now, rows)
+    return rows
 
 
 async def cached_tour() -> dict:

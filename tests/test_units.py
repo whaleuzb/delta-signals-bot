@@ -1893,6 +1893,50 @@ async def selfcheck_retry():
     check(f"725: SELFCHECK bir martalik uzilishda ok, doimiysida xato ({out})", out == ["SELFCHECK YAKUN: ok", "SELFCHECK YAKUN: xato 1"])
 
 
+async def df_equity():
+    """732: Dip Funded'dagi AQSh aksiyasi shamlari — Dip Funded'dan, birjadan emas; jonli va to'liq javob bir manba."""
+    import httpx, types
+    import dipfunded
+    import webapp
+    H, calls, mode = 3_600_000, [], {"s": 200}
+    t0 = 1_798_761_600_000                                   # 2027-01-01 00:00 UTC
+    def h(r):
+        q = dict(r.url.params); calls.append((r.url.path, q["symbol"], q["interval"]))
+        if q["symbol"] == "PLUS":
+            return httpx.Response(400)
+        if mode["s"] != 200:
+            return httpx.Response(mode["s"], text="<html>")
+        st = {"1h": H, "1d": 24 * H}[q["interval"]]
+        return httpx.Response(200, json={"ok": True, "klines": [[t0 + i * st, str(10 + i), str(12 + i), str(9 + i), str(11 + i), "0"] for i in range(4)]})
+    old, ob, ok = dipfunded.httpx, webapp._body, webapp.tracker.klines_any
+    async def body(r): return r, 1
+    async def kl(mk, pair, *a, **k): calls.append(("birja", pair)); return []
+    async def get(**b): return json.loads((await webapp.api_dfcandles({"tf": "1h", "df": 1, **b})).text)
+    try:
+        dipfunded.httpx = types.SimpleNamespace(HTTPError=httpx.HTTPError, AsyncClient=lambda **k: httpx.AsyncClient(transport=httpx.MockTransport(h)))
+        webapp._body, webapp.tracker.klines_any = body, kl
+        dipfunded._EQ_C.clear()
+        a = await get(sym="AALUS")
+        lv = await get(sym="AALUS", live=1)
+        h2 = await dipfunded.eq_klines("AALUS", "2h")
+        wk = await dipfunded.eq_klines("AALUS", "1w")
+        mo = await dipfunded.eq_klines("AALUS", "1M")
+        bf = await get(sym="AALUS", before=t0)
+        n0 = len(calls)
+        await get(sym="PLUS"); await get(sym="BTC")
+        p = calls[n0:]
+        mode["s"] = 503
+        dipfunded._EQ_C[("AALUS", "1h", 500)] = (-1e9, a["c"])
+        er = await get(sym="AALUS")
+    finally:
+        dipfunded.httpx, webapp._body, webapp.tracker.klines_any = old, ob, ok
+        dipfunded._EQ_C.clear()
+    check(f"732: AALUS shamlari Dip Funded'dan ({len(a['c'])} ta, {calls[0]})", len(a["c"]) == 4 and a["src"] == lv["src"] == "df" and lv["c"] == a["c"][-3:] and a["c"][0] == [t0, 10, 12, 9, 11, 0]
+          and ("birja", "AALUSUSDT") not in calls and bf["c"] == [] and er["c"] == a["c"])
+    check(f"732: TF yig'ish 2h/1w/1M ({h2[0]}, {len(wk)}, {len(mo)})", h2 == [[t0, 10, 13, 9, 12, 0], [t0 + 2 * H, 12, 15, 11, 14, 0]] and [x[0] for x in wk] == [t0 - 96 * H, t0 + 72 * H] and len(mo) == 1 and mo[0][0] == t0)
+    check(f"732: aksiya bo'lmagan juftlik oddiy yo'ldan ({p})", p == [("/market/klines", "PLUS", "1h"), ("birja", "PLUSUSDT"), ("birja", "BTCUSDT")])
+
+
 async def dfny_post():
     """729: Dip Funded posti — avval adminga, hammaga faqat tugmadan keyin va bir marta, har kimga o'z tilida."""
     import types
@@ -2007,6 +2051,7 @@ async def main():
     await bpay_via_relay()
     await close_no_sl()
     await yearly_recap()
+    await df_equity()
     await dfny_post()
     await voice_events()
     await exact_people()
