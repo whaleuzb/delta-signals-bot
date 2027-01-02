@@ -261,17 +261,21 @@ h3 small{font-size:12px;color:var(--mut);font-weight:600}
 #lwwl .ixb,.wpm .ixb{font:800 9px/1 sans-serif;padding:3px 5px;border-radius:5px;background:rgba(232,236,223,.12);opacity:1}
 #lwwl .wlxe,.wpm .wlxe{display:inline-flex;margin-left:5px;opacity:.75;vertical-align:-1px}
 #adm .amg.bn{background:#fcd535;color:#0b0e11}.adc.bn em{background:#fcd535;color:#0b0e11}.adc.bn .adl{background:#0b0e11}
-#adm .amg.bf{background:linear-gradient(90deg,#ec4899,#5ee7f0);color:#0c0d0e}#adm .amf{text-align:center;font-size:11.5px;opacity:.45;margin:0 0 6px}
+#adm .amg.bf{background:#d7283c;color:#fff}#adm .amf{text-align:center;font-size:11.5px;opacity:.45;margin:0 0 6px}
 .dmk{font:800 9px sans-serif;padding:2px 5px;border-radius:5px;background:rgba(232,236,223,.12);margin-left:5px;vertical-align:1px;letter-spacing:.04em}
 .ssk{width:24px;height:24px;flex:none;border-radius:50%;background:#2a2c30;color:#e8ecdf;font:800 7.5px/24px sans-serif;text-align:center;letter-spacing:-.02em;overflow:hidden}
-/* 553: Dip Funded Black Friday 1+1 (aksiya oynasida avtomatik) */
-.adc.bf{border-color:rgba(236,72,153,.55);background:linear-gradient(135deg,rgba(236,72,153,.16),rgba(14,15,16,.9) 45%,rgba(94,231,240,.14))}.adc.bf b{background:linear-gradient(90deg,#f472b6,#5ee7f0);-webkit-background-clip:text;background-clip:text;color:transparent}.adc.bf em{background:#ec4899!important;color:#fff!important}
-.bfb{position:relative;overflow:hidden;border-radius:18px;padding:16px;margin:0 0 12px;cursor:pointer;border:1px solid rgba(236,72,153,.45);background:radial-gradient(120% 90% at 0 100%,rgba(236,72,153,.3),transparent 55%),radial-gradient(100% 80% at 100% 0,rgba(94,231,240,.24),transparent 55%),#121418}
-.bfb .bft{font-size:24px;font-weight:900;letter-spacing:-.02em;background:linear-gradient(90deg,#ec4899,#f9a8d4 45%,#5ee7f0);-webkit-background-clip:text;background-clip:text;color:transparent}
-.bfb .bfs{font-size:15px;font-weight:800;margin-top:2px}.bfb .bfs i{font-style:normal;color:#f472b6}.bfb .bfn{font-size:12px;opacity:.7;margin-top:6px;line-height:1.45}
-.bfb .bfr{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px}.bfb .bfcd{font:800 13px ui-monospace,Menlo,monospace;padding:7px 10px;border-radius:10px;background:rgba(255,255,255,.08)}
-.bfb .bfg{padding:9px 16px;border-radius:12px;background:#ec4899;color:#fff;font-weight:800;font-size:13.5px;white-space:nowrap}
-.bfb .bfl{position:absolute;right:14px;top:14px;opacity:.9}.adc .adl{width:40px;height:40px;flex:none;border-radius:11px;display:grid;place-items:center;background:#0b0b0c;border:1px solid rgba(255,255,255,.1)}
+/* 553/730: Dip Funded aksiyasi (`BF` oynasida avtomatik) */
+.adc.bf{border-color:rgba(215,40,60,.6);background:linear-gradient(135deg,rgba(215,40,60,.28),rgba(14,15,16,.94) 60%)}.adc.bf em{background:#d7283c!important;color:#fff!important}
+.bfb{overflow:hidden;border-radius:18px;margin:0 auto 12px;max-width:560px;cursor:pointer;border:1px solid rgba(215,40,60,.5);background:#14090b;color:#f5f5f2}.bfi{position:relative}.bfi>img{display:block;width:100%;height:auto}
+.bfo{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:10px 16px;background:radial-gradient(70% 90% at 50% 40%,#4a0f18,#14090b);color:#f5f5f2;animation:bfin .2s ease-out}
+.bfo .bfg3{display:block;flex:none;width:24%;max-width:128px}.bfo .bfg3 img,#adm .bfo .bfg3 img{display:block;width:100%;height:auto;object-fit:fill}.bfo .ld{position:relative;z-index:1;margin-bottom:-12%;transform-origin:85% 100%;transform:translate(14%,-16%) rotate(22deg);animation:bfld 1s cubic-bezier(.2,1.3,.4,1)}
+.bfo b{font-size:20px;font-weight:800;line-height:1.2;margin-top:6px}.bfo small{font-size:12.5px;line-height:1.35;color:#d8cfce;margin-top:3px;max-width:34ch}.bfo b,.bfo small{animation:bfup .35s .75s ease-out backwards}
+.bfo.st,.bfo.st *{animation:none}@keyframes bfin{from{opacity:0}}@keyframes bfup{from{opacity:0;transform:translateY(10px)}}
+@keyframes bfld{0%,12%,36%{transform:none}18%{transform:rotate(-4deg)}24%{transform:rotate(4deg)}30%{transform:rotate(-3deg)}}@media(prefers-reduced-motion:reduce){.bfo,.bfo *{animation:none!important}}
+.bfb .bfn{font-size:12.5px;color:#d3cccb;padding:12px 16px 0;line-height:1.45}.bfb .bfr{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:12px 16px 16px}
+.bfb .bfcd{font-size:12.5px;color:#d3cccb}.bfb .bfcd b{color:#fff;font-size:14px;font-variant-numeric:tabular-nums}.bfb .bfg{border:0;min-height:44px;padding:0 18px;border-radius:12px;background:#d7283c;color:#fff;font:inherit;font-weight:800;font-size:14px;white-space:nowrap;cursor:pointer}
+.bfk{display:inline-block;font:700 11px/1 Inter,sans-serif;letter-spacing:0;margin-left:8px;padding:5px 8px;border-radius:99px;background:#d7283c;color:#fff;vertical-align:middle;white-space:nowrap}
+.adc .adl{width:40px;height:40px;flex:none;border-radius:11px;display:grid;place-items:center;background:#0b0b0c;border:1px solid rgba(255,255,255,.1)}
 .adc b{display:block;font-size:13px;color:#fff}.adc small{display:block;font-size:11.5px;color:rgba(232,236,223,.6);line-height:1.35;margin-top:1px}.adc em{font-style:normal;margin-left:auto;font-size:11.5px;font-weight:700;color:#0b0b0c;background:#c2f23a;padding:5px 10px;border-radius:99px;white-space:nowrap}
 .adc.dw .adl{background:linear-gradient(150deg,#1b1b1f,#0b0b0c)}.adc.dw .adl span{font-weight:900;font-size:20px;color:#fff;letter-spacing:-.04em}
 
@@ -883,22 +887,33 @@ var ADS={df:{u:'https://dipfunded.com',t:{uz:['Dip Funded','Prop-hisob oling va 
  /* 619: Binance UZ ikkinchi mavzu — haqiqiy aksiyalar (havola o'sha) */
  bn2:{u:'https://www.binanceuz.co/join?ref=MAMURJON',t:{uz:['Binance Uzbekistan','Haqiqiy aksiyalarda savdo qiling','Ro\'yxatdan o\'tish'],ru:['Binance Uzbekistan','Торгуйте реальными акциями','Регистрация'],en:['Binance Uzbekistan','Trade real stocks','Sign up']}},
  dw:{u:'https://deltawear.co',t:{uz:['Delta Wear','Kripto uslubidagi kiyim brendi — treyderlar uchun','Do\'kon'],ru:['Delta Wear','Одежда в крипто-стиле — для трейдеров','Магазин'],en:['Delta Wear','Crypto-style clothing brand for traders','Shop']}}};
-/* 553: Dip Funded Black Friday 1+1 — delta-prop promos.BOGO_WINDOW: 01.12 00:00 – 04.12 00:00 Toshkent (UTC 30.11 19:00 – 03.12 19:00).
-   Shu oraliqda Dip Funded reklama kartasi aksiyaga almashadi, grafik burchagida tez-tez chiqadi, Dip Funded bo'limida taymerli banner. */
+/* 553/730: Dip Funded aksiyasi — `BF` da joriy kampaniya (oynasi tugasa hamma joydan o'zi yo'qoladi). Hozir: Yangi yil sovg'a qutilari,
+   delta-prop promos.NY_WINDOW: 31.12 05:00 – 08.01 00:00 Toshkent; rasmlar — delta-prop og-gift-*.jpg. Keyingi aksiyada shu blok almashtiriladi. */
 /* 592: Binance logotipi (hamkor reklamasi uchun) */
 function bnLogo(w){return'<svg viewBox="0 0 126.61 126.61" width="'+w+'" height="'+w+'" fill="#F0B90B"><path d="m38.73 53.2 24.59-24.58 24.6 24.6 14.3-14.31L63.32 0 24.42 38.9z"/><path d="M0 63.31 14.3 49l14.31 14.31-14.31 14.3z"/><path d="m38.73 73.41 24.59 24.59 24.6-24.6 14.31 14.29-38.9 38.91-38.91-38.88-.02-.02z"/><path d="M98 63.31 112.3 49l14.31 14.3-14.31 14.32z"/><path d="M77.83 63.3 63.32 48.78 48.81 63.3l14.51 14.51z"/></svg>'}
-var BF={s:Date.UTC(2026,10,30,19),e:Date.UTC(2026,11,3,19),u:'https://dipfunded.com/account/buy',
- t:{uz:['Black Friday 1+1','Challenge oling — ikkinchisi sovg\'a · 04.12 gacha','Olish'],ru:['Black Friday 1+1','Купите челлендж — второй в подарок · до 04.12','Купить'],en:['Black Friday 1+1','Buy a challenge, get the second free · until 04.12','Buy']}};
+var BF={s:Date.UTC(2026,11,31),e:Date.UTC(2027,0,7,19),u:'https://dipfunded.com/gifts',
+ t:{uz:['5 ta Yangi yil sovg\'asi','$10 · $10 · −20% · −27% · 1+1 · 7-yanvargacha','Ochish'],ru:['5 новогодних подарков','$10 · $10 · −20% · −27% · 1+1 · до 7 января','Открыть'],en:['5 New Year gifts','$10 · $10 · −20% · −27% · 1+1 · until January 7','Open']}};
+function bfL(){var L=(typeof S!='undefined'&&S.lang)||'uz';return BF.t[L]?L:'uz'}
+function bfImg(){return'/l/ad_ny_'+bfL()+'.webp'}
+function bfTag(){return bfOn()?'<em class="bfk">'+({uz:'5 ta sovg\'a',ru:'5 подарков',en:'5 gifts'})[bfL()]+'</em>':''}
 function bfOn(){var n=Date.now();return n>=BF.s&&n<BF.e}
 function bfLeft(){var m=Math.max(0,Math.floor((BF.e-Date.now())/60000)),d=Math.floor(m/1440),h=Math.floor(m%1440/60),mm=m%60,L=['uz','ru','en'].indexOf((typeof S!='undefined'&&S.lang)||'uz');L=L<0?0:L;
  return(d?d+['k ','д ','d '][L]:'')+('0'+h).slice(-2)+':'+('0'+mm).slice(-2)}
-function bfGo(){var u=(typeof S!='undefined'&&S.dfbuy)||BF.u;try{if(typeof extOpen=='function'){extOpen(u);return}}catch(e){}try{if(typeof openLink=='function'){openLink(u);return}}catch(e){}window.open(u,'_blank')}
-function bfBan(){if(!bfOn())return'';var L=['uz','ru','en'].indexOf((typeof S!='undefined'&&S.lang)||'uz');L=L<0?0:L;
- var X=[['Bitta challenge oling — ','ikkinchisi sovg\'a','Har qanday dastur, hajm va bozor · promo-kod kerak emas · ikkinchi hisob to\'lovdan so\'ng avtomatik ochiladi','Tugashiga','Challenge olish'],
-  ['Купите челлендж — ','второй в подарок','Любая программа, размер и рынок · без промокода · второй счёт откроется сразу после оплаты','До конца','Купить челлендж'],
-  ['Buy a challenge — ','get the second free','Any program, size and market · no promo code · the second account opens right after payment','Ends in','Buy a challenge']][L];
- return'<div class="bfb rise" onclick="bfGo()"><span class="bfl">'+(typeof dfLogo=='function'?dfLogo(24):'')+'</span><div class="bft">Black Friday 1+1</div><div class="bfs">'+esc(X[0])+'<i>'+esc(X[1])+'</i></div><div class="bfn">'+esc(X[2])+'</div>'
-  +'<div class="bfr"><span class="bfcd">'+esc(X[3])+' <b data-bfcd>'+bfLeft()+'</b></span><span class="bfg">'+esc(X[4])+' ›</span></div></div>'}
+function bfGo(){var u=BF.u;try{if(typeof extOpen=='function'){extOpen(u);return}}catch(e){}try{if(typeof openLink=='function'){openLink(u);return}}catch(e){}window.open(u,'_blank')}
+/* 730: 1-quti reklamaning ustida ochiladi (sovg'asi hamma uchun bir xil — delta-prop nygift.PRIZES[1]); hisobga tushishi faqat Dip Funded'da.
+   BFO — shu ochilishda ochilgan (bosh sahifa qayta chizilsa ham ochiq turadi) */
+var BFO=0;
+function bfX(){return{uz:['Ichida 1,000 DIP','$10 ga teng. Hisobingizga tushishi uchun 1-qutini Dip Funded\'da oching.','Dip Funded\'da olish','Sovg\'ani ochish'],
+ ru:['Внутри 1,000 DIP','Это $10. Чтобы получить их на счёт, откройте коробку 1 на Dip Funded.','Забрать на Dip Funded','Открыть подарок'],
+ en:['1,000 DIP inside','Worth $10. To get it in your account, open box 1 on Dip Funded.','Claim on Dip Funded','Open your gift']}[bfL()]}
+function bfGift(st){var X=bfX();return'<div class="bfo'+(st?' st':'')+'" role="status"><span class="bfg3"><img class="ld" src="/l/ny_lid.webp" alt=""><img src="/l/ny_body.webp" alt=""></span><b>'+esc(X[0])+'</b><small>'+esc(X[1])+'</small></div>'}
+function bfTap(host,btn){if(BFO){bfGo();return}BFO=1;host.insertAdjacentHTML('beforeend',bfGift());btn.textContent=bfX()[2];try{tick()}catch(e){}}
+function bfBan(){if(!bfOn())return'';
+ var X={uz:['Birinchi quti profilni to\'ldirib, email yoki telefonni tasdiqlagach ochiladi. Qolganlari — taklif qilgan har bir do\'stingiz uchun bittadan.','Tugashiga'],
+  ru:['Первая коробка открывается, когда профиль заполнен и подтверждён email или телефон. Остальные — по одной за каждого приглашённого друга.','До конца'],
+  en:['The first box opens once your profile is complete and your email or phone is confirmed. The rest open one by one for each friend you invite.','Ends in']}[bfL()];
+ return'<div class="bfb rise" onclick="bfTap(this.firstChild,this.querySelector(\'.bfg\'))"><div class="bfi"><img src="'+bfImg()+'" width="1200" height="630" alt="Dip Funded — '+esc(BF.t[bfL()][0])+'">'+(BFO?bfGift(1):'')+'</div><div class="bfn">'+esc(X[0])+'</div>'
+  +'<div class="bfr"><span class="bfcd">'+esc(X[1])+' <b data-bfcd>'+bfLeft()+'</b></span><button class="bfg">'+esc(bfX()[BFO?2:3])+'</button></div></div>'}
 setInterval(function(){var a=document.querySelectorAll('[data-bfcd]');if(!a.length)return;var v=bfLeft();for(var i=0;i<a.length;i++)a[i].textContent=v;if(!bfOn())for(var j=0;j<a.length;j++){var b=a[j].closest('.bfb');if(b)b.remove()}},30000);
 /* 562: katta reklama oynasi — kampaniyalar: bf (aksiya vaqtida), df, dw, pro (Pro bo'lmaganlarga); tasodifiy (og'irlik bilan);
    ilova ochilgandan 45 s keyin, kompyuterda 6 soatda / telefonda 12 soatda ≤1 marta, boshqa oyna ochiq bo'lsa — yo'q, desk tablari orasida bitta */
@@ -907,10 +922,10 @@ var DWC=null;function dwCat(){if(DWC)return;DWC=[];try{fetch('/api/app/dwcat').t
 function dwPick(){return DWC&&DWC.length?DWC[Math.floor(Math.random()*DWC.length)]:null}
 setTimeout(dwCat,8000);
 function admList(){var L=['uz','ru','en'].indexOf((typeof S!='undefined'&&S.lang)||'uz');L=L<0?0:L;var A=[],pk=function(a){return a[L]};
- if(bfOn())A.push({k:'bf',w:3,img:'/l/ad_bf.webp',t:pk(['Black Friday 1+1 — Dip Funded','Black Friday 1+1 — Dip Funded','Black Friday 1+1 — Dip Funded']),
-  d:pk(['Bitta challenge oling — ikkinchisi sovg\'a: o\'sha dastur, hajm va bozor. Promo-kod kerak emas, ikkinchi hisob to\'lovdan so\'ng avtomatik ochiladi. 04.12 00:00 gacha (Toshkent).','Купите челлендж — второй в подарок: та же программа, размер и рынок. Без промокода, второй счёт откроется сразу после оплаты. До 04.12 00:00 (Ташкент).','Buy a challenge, get the second one free: same program, size and market. No promo code, the second account opens right after payment. Until 04.12 00:00 (Tashkent).']),
-  c:[[pk(['Odatda','Обычно','Usually']),pk(['1 ta challenge','1 челлендж','1 challenge']),0],[pk(['Aksiyada','По акции','With the offer']),pk(['2 ta challenge','2 челленджа','2 challenges']),1,'1+1']],
-  b:pk(['Aksiyadan foydalanish','Воспользоваться акцией','Get the offer']),cls:'bf',go:bfGo});
+ if(bfOn())A.push({k:'bf',w:12,img:bfImg(),t:pk(['Sizni 5 ta Yangi yil sovg\'asi kutmoqda','Вас ждут 5 новогодних подарков','5 New Year gifts are waiting for you']),   /* 730: qolganlari jami 8 */
+  d:pk(['Birinchi quti profilni to\'ldirib, email yoki telefonni tasdiqlagach ochiladi, qolganlari — har taklif qilingan do\'st uchun. 7-yanvar oxirigacha (Toshkent).','Первая коробка — когда профиль заполнен и подтверждён email или телефон, остальные — за каждого приглашённого друга. До конца 7 января (Ташкент).','The first box opens once your profile is complete and your email or phone is confirmed, the rest for each friend you invite. Until the end of January 7 (Tashkent).']),
+  c:[[pk(['1-quti','Коробка 1','Box 1']),'1,000 DIP ($10)',2],[pk(['5-quti','Коробка 5','Box 5']),pk(['Ikkinchi hisob sovg\'a','Второй счёт в подарок','Second account free']),1,'1+1']],
+  b:bfX()[BFO?2:3],cls:'bf',go:bfGo});
  else A.push({k:'df',w:2,g:'g1',logo:'df',t:pk(['Firma kapitali bilan savdo qiling','Торгуйте капиталом фирмы','Trade the firm\'s capital']),
   d:pk(['Dip Funded — prop-hisob oling, challenge\'dan o\'ting va foydaning katta qismini oling. Kripto va US Stocks.','Dip Funded — получите проп-счёт, пройдите челлендж и забирайте большую часть прибыли. Крипто и US Stocks.','Dip Funded — get a prop account, pass the challenge and keep most of the profit. Crypto and US Stocks.']),
   c:[[pk(['Hozir','Сейчас','Now']),pk(['O\'z pulingiz','Свои деньги','Your own money']),0],[pk(['Tavsiya','Рекомендуем','Recommended']),pk(['Prop-hisob','Проп-счёт','Prop account']),1]],
@@ -946,10 +961,10 @@ function admShow(force){var A=admList();if(!A.length)return;var tot=A.reduce(fun
   +'<div class="amt">'+esc(a.t)+'</div><div class="amd">'+esc(a.d)+'</div>'
   +(a.c?'<div class="amc">'+a.c.map(function(c){return'<div class="'+(c[2]===1?'on':'')+'"><small>'+esc(c[0])+'</small><b>'+esc(c[1])+'</b>'+(c[3]?'<em>'+esc(c[3])+'</em>':'')+(c[2]===2?'':'<i>'+(c[2]?'✓':'✕')+'</i>')+'</div>'}).join('')+'</div>':'')
   +'<button class="amg'+(a.cls?' '+a.cls:'')+'" data-a="go">'+esc(a.b)+'</button>'+(a.k=='pro'?'':'<div class="amf">'+esc(['Hamkor reklamasi','Партнёрская реклама','Partner offer'][Math.max(0,['uz','ru','en'].indexOf(S.lang))])+'</div>')+'</div>';
- o.addEventListener('click',function(e){var b=e.target.closest('[data-a]');if(e.target===o||(b&&b.getAttribute('data-a')=='x')){o.remove();return}if(b&&b.getAttribute('data-a')=='go'){o.remove();try{a.go()}catch(_){}}});
+ o.addEventListener('click',function(e){var b=e.target.closest('[data-a]');if(e.target===o||(b&&b.getAttribute('data-a')=='x')){o.remove();return}if(a.k=='bf'&&!BFO&&e.target.closest('.amg,.amm')){bfTap(o.querySelector('.amm'),o.querySelector('.amg'));return}if(b&&b.getAttribute('data-a')=='go'){o.remove();try{a.go()}catch(_){}}});
  document.body.appendChild(o)}
 function admMaybe(){try{if(S.yrs||S.page&&S.page.id=='yr'||MCF||document.hidden||document.getElementById('adm')||document.getElementById('prow')||document.getElementById('ibm')||document.getElementById('ssm')||document.getElementById('ppm'))return;
-  var gap=(typeof dw=='function'&&dw()?6:12)*3600000,l=+localStorage.getItem('tc_adm')||0;if(Date.now()-l<gap)return;localStorage.setItem('tc_adm',String(Date.now()));admShow()}catch(e){}}
+  var D=typeof dw=='function'&&dw(),gap=(bfOn()?(D?3:4):D?6:12)*3600000,l=+localStorage.getItem('tc_adm')||0;if(Date.now()-l<gap)return;localStorage.setItem('tc_adm',String(Date.now()));admShow()}catch(e){}}
 setTimeout(admMaybe,45000);setInterval(admMaybe,600000);
 function adCard(k,L,cls){if(k=='df'&&bfOn()){var bt=BF.t[L]||BF.t.uz;return'<a class="adc df bf'+(cls?' '+cls:'')+'" data-ad="df" onclick="bfGo();return false" href="'+BF.u+'"><span class="adl">'+(typeof dfLogo=='function'?dfLogo(26):'')+'</span><span><b>'+esc(bt[0])+'</b><small>'+esc(bt[1])+'</small></span><em>'+esc(bt[2])+' ›</em></a>'}
  var a=ADS[k],t=a.t[L]||a.t.uz,dp=k=='dw'&&dwPick();if(dp)t=[t[0],dp.n+(dp.usd?' — $'+dp.usd:''),t[2]];var lg=k=='df'?(typeof dfLogo=='function'?dfLogo(26):''):(k=='bn'||k=='bn2')?bnLogo(24):'<span>Δ</span>';
@@ -1272,7 +1287,7 @@ function cxHome(v,w){var a=w.acc,ex=w.ex,m=cexMeta(ex);
  +dfAd()}
 function tourAd(){if(bfOn())return bfBan();return'<div class="card glass rise" onclick="go(\'tour\')"><h2>'+esc(t('tour'))+'</h2><div class="s">'+esc(t('tour_sub'))+'</div><div class="deco">'+ic('trophy',40)+'</div></div>'}
 /* 338: Dip Funded reklamasi — har doim (oddiy Bosh, birja Bosh sahifasi, Birja bo'limi) */
-function dfAd(){return'<div class="card glass acc rise" onclick="openDf()"><h2>'+esc(t('df'))+'</h2><div class="s">'+esc(t('df_sub'))+'</div><div class="deco" style="opacity:1">'+dfLogo(52)+'</div></div>'}
+function dfAd(){return'<div class="card glass acc rise" onclick="openDf()"><h2>'+esc(t('df'))+bfTag()+'</h2><div class="s">'+esc(t('df_sub'))+'</div><div class="deco" style="opacity:1">'+dfLogo(52)+'</div></div>'}
 function cxSignals(v,w){var a=w.acc,ex=w.ex;if(!a){v.innerHTML='<div class="spk"><div class="sk"></div></div>';return}
  var P=(a.pos||[]).slice(),f=S.cxf||'all',up=0;P.forEach(function(p){up+=p.upnl||0});
  var O=((S.cxo||{})[ex]||[]).filter(function(o){return!o.trigger});
@@ -1806,7 +1821,7 @@ function home(v,w){var tot=totals();var n=S.items.length;var busy=0;S.items.forE
  +'<div class="card glass rise" onclick="depSheet()"><h2>'+esc(t('deposit'))+'</h2><div class="s">'+esc(dep.join(' · ')||'—')+'</div>'+(hs.spot&&hs.spot.last.length?'<div class="cch">'+mbars(hs.spot.last,300,40)+'</div>':'<div class="deco">'+ic('wallet',50)+'</div>')+'</div>'
  +'<div class="row2"><div class="card glass rise" onclick="openGroup('+w.id+')"><h2>'+esc(t('stats'))+'</h2><div class="s">'+esc(t('stats_sub'))+'</div>'+(hs.spot?'<div class="deco" style="right:12px;bottom:10px">'+mring(hs.spot.wr,52)+'</div>':'<div class="deco">'+ic('bars',36)+'</div>')+'</div>'
  +'<div class="card glass rise" onclick="go(\'tour\')"><h2>'+esc(t('tour'))+'</h2><div class="s">'+esc(t('tour_sub'))+'</div><div class="deco">'+ic('trophy',36)+'</div></div></div>'
- +'<div class="card glass acc rise" onclick="openDf()"><h2>'+esc(t('df'))+'</h2><div class="s">'+esc(t('df_sub'))+'</div><div class="deco" style="opacity:1">'+dfLogo(52)+'</div></div>'}
+ +'<div class="card glass acc rise" onclick="openDf()"><h2>'+esc(t('df'))+bfTag()+'</h2><div class="s">'+esc(t('df_sub'))+'</div><div class="deco" style="opacity:1">'+dfLogo(52)+'</div></div>'}
 /* 286: Dip Funded'ning asl logotipi (delta-prop templates/base.html) — shaffof shisha uslubida */
 var DFL=0;function dfLogo(z){var id='dfl'+(DFL++);return'<svg width="'+z+'" height="'+z+'" viewBox="290 230 527 517" style="overflow:visible;flex:none"><defs>'
  +'<linearGradient id="'+id+'f" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".42"/><stop offset=".55" stop-color="#fff" stop-opacity=".12"/><stop offset="1" stop-color="#fff" stop-opacity=".04"/></linearGradient>'
@@ -2140,7 +2155,7 @@ function drActR(g){var L=gxL(),T=TRI;return'<span class="lwtb fsa dtr"><span cla
   +'<span class="chip glass" onclick="dtShot(this)" title="'+esc(TRT[L][1])+'">'+T.cam+'</span>'
   +'<span class="chip glass" onclick="dtOpen(\'sig\')" title="'+esc(TRT[L][2])+'">'+T.idea+'</span>'
   +'<span class="dtrd" onclick="bsxMenu(this)">'+(BP.ex?exB(BP.ex,20):T.trade)+'<b>'+esc(TRT[L][3])+'</b><i>'+T.dn+'</i></span>'
-  +'<span class="dtpr" onclick="dtOpen(\'df\')">Dip Funded</span></span>'}
+  +'<span class="dtpr" onclick="dtOpen(\'df\')">Dip Funded'+bfTag()+'</span></span>'}
 /* 464: TradingView kabi o'ng burchak ikonkalari va o'ng vertikal panel (ro'yxat, alertlar, obyektlar) */
 var TRT=[['To\'liq ekran','Grafik rasmi','Signallar (g\'oyalar)','Savdo','Ro\'yxat','Alertlar','Obyektlar','Savdo paneli','Yuklab olish','Ulashish','Alert qo\'shish','Alert yo\'q','Rasmni nusxalash','Nusxalandi'],
  ['Полный экран','Снимок графика','Сигналы (идеи)','Торговля','Список','Алерты','Объекты','Торговая панель','Скачать','Поделиться','Добавить алерт','Алертов нет','Копировать изображение','Скопировано'],
@@ -2329,7 +2344,7 @@ var AD={k:0,tm:null};
 function adMount(){var c=document.getElementById('lwfsc');if(!c||!dw()||MCF)return;var x=0;try{x=+localStorage.getItem('tc_adx')||0}catch(e){}
  var el=document.getElementById('lwad');if(Date.now()<x){if(el)el.remove();return}
  if(!el){el=document.createElement('div');el.id='lwad';c.appendChild(el);el.addEventListener('click',function(e){if(e.target.closest('.adx')){e.preventDefault();e.stopPropagation();try{localStorage.setItem('tc_adx',String(Date.now()+864e5))}catch(_){}el.remove();clearInterval(AD.tm);AD.tm=null}})}
- var draw=function(){var L=(S&&S.lang)||'uz',k=(bfOn()?['df','df','dw','bn','bn2']:['df','dw','bn','bn2'])[AD.k%(bfOn()?5:4)];el.innerHTML=adCard(k,L)+'<span class="adx" title="✕">✕</span>';el.classList.remove('in');void el.offsetWidth;el.classList.add('in')};
+ var draw=function(){var L=(S&&S.lang)||'uz',ks=bfOn()?['df','dw','df','bn','df','bn2']:['df','dw','bn','bn2'],k=ks[AD.k%ks.length];el.innerHTML=adCard(k,L)+'<span class="adx" title="✕">✕</span>';el.classList.remove('in');void el.offsetWidth;el.classList.add('in')};
  draw();if(!AD.tm)AD.tm=setInterval(function(){var e2=document.getElementById('lwad');if(!e2||document.hidden){if(!e2){clearInterval(AD.tm);AD.tm=null}return}AD.k++;draw()},25000)}
 function rlDraw(){var f=document.getElementById('lwfsb');if(!f)return;var r=document.getElementById('lwrail');if(!r){r=document.createElement('div');r.id='lwrail';f.appendChild(r);
   r.addEventListener('click',function(e){var x=e.target.closest('[data-rl]');if(x)rlClick(x.getAttribute('data-rl'))})}
@@ -5147,7 +5162,7 @@ function dfxAfter(){var w=cur(),g=S.page;if(typeof S.cur=='string'&&S.cur=='cx:d
 function dfSwitch(id){if(!S.dfx||id==S.dfx.cur)return;S.dfx.cur=id;S.dfs=null;try{localStorage.setItem('tc_dfacc',id)}catch(e){}
  if(S.cxst)S.cxst.dipfunded=null;if(S.tv&&S.tv.ex=='dipfunded')S.tv=null;haptic('success');tick();render();dfOneLoad()}
 /* Dip Funded'ga o'tish (eski openDf/dfAcc o'rnida — reklama kartasi, bot menyusi ?df=1) */
-function dfGo(acc){if(S.page)pageHide();if(!S.dflink){openLink(S.df||'https://dipfunded.com');return}
+function dfGo(acc){if(S.page)pageHide();if(!S.dflink){openLink(bfOn()?BF.u:S.df||'https://dipfunded.com');return}
  if(S.dfoff){dfConnect();return}var x=S.dfx;
  if(x&&(x.err=='not_linked'||x.err=='profile')){dfLinkSheet();return}
  if(acc&&x&&x.cur!=acc){x.cur=acc;S.dfs=null;try{localStorage.setItem('tc_dfacc',acc)}catch(e){}}

@@ -536,6 +536,27 @@ return [m0, !m1, a1 == 'true', m2, P.cues.length > 30, P.cues.every(q => q.lengt
     check(`715: ovozli xabar — o'chiqda ${off} so'rov, ovoz ${t[0]} ta, «${t[1]}»`, off == 0 && row && t[0] == 2 && /Narx alerti · SOLUSDT/.test(t[1]) && t[2] && t[3] && t[4] == 'uz-f10' && got[0] == 'ev-uz-m' && got.indexOf('ev-en-1') > 0 && polls >= 2 && !errs.length);
     if (errs.length) console.log('   ', errs.slice(0, 3).join(' | '));
   }
+  // 730: Dip Funded Yangi yil aksiyasi — banner, reklama oynasi, tugma belgisi; muddati tugagach hammasi yo'qoladi
+  for (const [dev, now, on] of [['iPhone 13', '2027-01-03T10:00:00Z', 1], ['Desktop Chrome', '2027-01-03T10:00:00Z', 1], ['iPhone 13', '2027-01-07T19:00:01Z', 0]]) {
+    const ctx = await b.newContext({...devices[dev]}); const p = await ctx.newPage(); const errs = [], R = [];
+    p.on('pageerror', e => errs.push(e.message)); await ctx.addInitScript(TG); await route(ctx, R);
+    await ctx.route(/\/l\/(ad_ny|ny)_\w+\.webp/, r => r.fulfill({body: fs.readFileSync(path.join(ROOT, 'landing', path.basename(new URL(r.request().url()).pathname))), contentType: 'image/webp'}));
+    await p.clock.setFixedTime(new Date(now)); await p.goto('http://x.test/app'); await p.waitForTimeout(1200);
+    const g = await p.evaluate(async () => { const q = s => document.querySelector(s), out = []; window.extOpen = undefined; window.openLink = u => out.push(u);
+      S.yrs = false; ['yrv', 'adm'].forEach(k => { const e = document.getElementById(k); if (e) e.remove() }); S.tab = 'home'; render(); const bn = q('.bfb'), im = bn && bn.querySelector('img'); if (im) await im.decode();
+      const r = bn && bn.getBoundingClientRect(), ok = bn ? im.naturalWidth == 1200 && r.left >= 0 && r.right <= innerWidth && bn.querySelector('.bfg').getBoundingClientRect().height >= 44 : null; if (bn) bn.click();
+      const o1 = bn && bn.querySelector('.bfo'), m1 = o1 && out.length == 0 && /1,000 DIP/.test(o1.textContent) && /Dip Funded'da olish/.test(bn.querySelector('.bfg').textContent); render();
+      const b2 = q('.bfb'), m2 = b2 && !!b2.querySelector('.bfo.st'); if (b2) b2.click(); BFO = 0;
+      Math.random = () => 0; admShow(); const A = q('#adm'), ab = A && A.querySelector('.amg.bf'); let m3 = null; if (ab) { ab.click(); const Z = A.querySelector('.amm .bfo'), zr = s => Z.querySelector(s).getBoundingClientRect(); document.getAnimations().forEach(a => { try { a.finish() } catch (e) {} });
+        m3 = zr('img:last-child').bottom <= zr('b').top + 1 && zr('small').bottom <= Z.getBoundingClientRect().bottom && zr('.ld').top >= Z.getBoundingClientRect().top - 12 && A.isConnected && out.length == 1; ab.click(); m3 = m3 && !A.isConnected && out.length == 2 } if (A) A.remove(); BFO = 0;
+      S.dflink = false; dfGo(); const k = admList(), w = k.reduce((a, x) => a + x.w, 0), c = k.find(x => x.k == 'bf'); if (c) c.go();
+      return {ok, m: [m1, m2, m3], n: document.querySelectorAll('.bfb').length, out, tag: /bfk/.test(dfAd()), share: c ? c.w / w : 0, card: adCard('df', 'uz').includes('dipfunded.com/gifts')} });
+    if (process.env.SHOT) { await p.evaluate(() => { render() }); await p.waitForTimeout(500); await p.screenshot({path: process.env.SHOT + '/b' + on + dev[0] + '.png'}); if (on) { await p.evaluate(() => document.querySelector('.bfb').click()); await p.waitForTimeout(1500); await p.screenshot({path: process.env.SHOT + '/c' + dev[0] + '.png'}); await p.evaluate(() => { BFO = 0; admShow() }); await p.waitForTimeout(400); await p.screenshot({path: process.env.SHOT + '/a' + dev[0] + '.png'}); await p.click('#adm .amg'); await p.waitForTimeout(1500); await p.screenshot({path: process.env.SHOT + '/d' + dev[0] + '.png'}) } }
+    const G = 'https://dipfunded.com/gifts';
+    check(`730: Yangi yil aksiyasi ${dev} ${on ? 'yoniq' : 'tugagan'} ${JSON.stringify(g)}`, !errs.length && (on ? g.ok && g.n == 1 && g.tag && g.card && g.share >= .5 && g.m.every(x => x) && g.out.length == 4 && g.out.every(u => u == G)
+      : !g.n && !g.tag && !g.card && !g.share && !g.out.includes(G)));
+    if (errs.length) console.log('   ', errs.slice(0, 3).join(' | ')); await ctx.close();
+  }
   // 716: replay — indikatorlar va server qatlamlari to'xtagan shamdan keyingisini chizmaydi (kechikib kelgan javobda ham)
   {
     const ctx = await b.newContext({...devices['iPhone 13']}); const p = await ctx.newPage(); const errs = [], R = [];

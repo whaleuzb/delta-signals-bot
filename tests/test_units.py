@@ -1924,11 +1924,20 @@ async def dfny_post():
         await jobs[0][0](ctx)
         bot.DFNY_END = bot.datetime(2020, 1, 1, tzinfo=bot.timezone.utc)
         r3 = await bot._dfny_go(ctx, 9)
+        bot.config.WEB_URL, ow = "https://x.test", bot.config.WEB_URL
+        t0, k0 = await bot._df_open(1, "ru")
+        b0 = bot.df_btn_text("ru")
+        bot.DFNY_END = bot.datetime(2100, 1, 1, tzinfo=bot.timezone.utc)
+        t1, k1 = await bot._df_open(1, "ru")
+        b1 = bot.df_btn_text("ru")
+        bot.config.WEB_URL = ow
     finally:
         for n, f in old.items():
             setattr(db, n, f)
         bot.user_lang, bot.DFNY_END, bot.config.ADMIN_IDS = ol, oe, oa
     check(f"729: ko'rinish faqat adminga, bir marta ({len(prev)} xabar)", [x[:2] for x in prev] == [(9, "fayl"), (9, "F"), (9, "F"), (9, "matn")])
+    check(f"730: bot Dip Funded tugmasi va xabari aksiya bilan, tugagach avvalgidek ({b1} / {b0})", "5 подарков" in b1 and "5" not in b0 and len(k0.inline_keyboard) == 1
+          and k1.inline_keyboard[0][0].url == bot.DFNY_URL and len(k1.inline_keyboard) == 2 and "Коробка 5" in t1 and "Коробка" not in t0)
     check(f"729: tugmadan keyin bir marta, o'z tilida ({[x[3] for x in sent if len(x) > 2]})", len(jobs) == 1 and r1 != r2 and "tugagan" in r3
           and [(x[0], x[3]) for x in sent if len(x) > 2] == [(1, bot.DFNY_BTN["uz"]), (2, bot.DFNY_BTN["ru"]), (3, bot.DFNY_BTN["en"])]
           and all(x[4] == "https://dipfunded.com/gifts" for x in sent if len(x) > 2))

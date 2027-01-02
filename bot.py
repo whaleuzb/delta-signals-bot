@@ -458,7 +458,7 @@ async def send_workspace_switcher(update: Update, ctx: ContextTypes.DEFAULT_TYPE
     # Dip Funded — joyga bog'liq emas (odamning o'z hisoblari), shuning uchun
     # joy tanlanmasdan ham ko'rinsin: /start ko'pincha aynan shu ekranni ochadi.
     if dipfunded.enabled() and update.effective_chat.type == "private":
-        rows.append([InlineKeyboardButton(i18n.t("menu.dipfunded", lang), callback_data="df:home")])
+        rows.append([InlineKeyboardButton(df_btn_text(lang), callback_data="df:home")])
     if back:
         rows.append(back_row(lang))
     kb = InlineKeyboardMarkup(rows)
@@ -466,6 +466,13 @@ async def send_workspace_switcher(update: Update, ctx: ContextTypes.DEFAULT_TYPE
         await _edit_or_reply(update.callback_query, i18n.t("ws.pick", lang), kb, html_mode=False)
     else:
         await update.effective_message.reply_text(i18n.t("ws.pick", lang), reply_markup=kb)
+
+
+def df_btn_text(lang) -> str:
+    """730: «Dip Funded» menyu tugmasi — aksiya davomida sovg'alar bilan (muddati tugasa o'zi qaytadi)."""
+    if datetime.now(timezone.utc) < DFNY_END:
+        return "🎁 Dip Funded — " + {"ru": "5 подарков", "en": "5 gifts"}.get(lang, "5 ta sovg'a")
+    return i18n.t("menu.dipfunded", lang)
 
 
 def onboard_kb(lang: str | None = None) -> InlineKeyboardMarkup:
@@ -476,7 +483,7 @@ def onboard_kb(lang: str | None = None) -> InlineKeyboardMarkup:
                               callback_data="onboard:group")],
         [InlineKeyboardButton(i18n.t("onb.btn_channel", lang),
                               callback_data="onboard:channel")],
-    ] + ([[InlineKeyboardButton(i18n.t("menu.dipfunded", lang), callback_data="df:home")]]
+    ] + ([[InlineKeyboardButton(df_btn_text(lang), callback_data="df:home")]]
          if dipfunded.enabled() else []))
 
 
@@ -2531,9 +2538,9 @@ def main_menu_kb(uid: int, ws, private: bool = True,
         # 255: hisoblar Mini App ichida ochiladi (ilovasiz bo'lsa — eski bot menyusi).
         if config.WEB_URL:
             extra.append(InlineKeyboardButton(
-                i18n.t("menu.dipfunded", lang), web_app=WebAppInfo(url=f"{config.WEB_URL}/app?df=1")))
+                df_btn_text(lang), web_app=WebAppInfo(url=f"{config.WEB_URL}/app?df=1")))
         else:
-            extra.append(InlineKeyboardButton(i18n.t("menu.dipfunded", lang), callback_data="df:home"))
+            extra.append(InlineKeyboardButton(df_btn_text(lang), callback_data="df:home"))
     if private:                       # 363: chat ichidagi widjetlar
         rows.append([InlineKeyboardButton(i18n.t("wg.btn", lang), callback_data="wg:menu")])
     if config.NEWS_CHANNEL_ID:
@@ -4541,7 +4548,7 @@ async def on_menu(update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
         rows = [[InlineKeyboardButton(i18n.t("dep.btn_spot", lang), callback_data="m:dep_spot"),
                  InlineKeyboardButton(i18n.t("dep.btn_fut", lang), callback_data="m:dep_fut")]]
         if dipfunded.enabled() and q.message.chat.type == "private":
-            rows.append([InlineKeyboardButton(i18n.t("menu.dipfunded", lang), callback_data="df:home")])
+            rows.append([InlineKeyboardButton(df_btn_text(lang), callback_data="df:home")])
         rows.append(back_row(lang))
         await _edit_or_reply(q, i18n.t("dep.pick", lang, name=html.escape(ws["name"])),
                              InlineKeyboardMarkup(rows))
@@ -7249,9 +7256,14 @@ async def _df_open(uid: int, lang: str):
     """346: "💼 Dip Funded" va /dipfunded — eski chat menyusi o'rniga ilova (Dip Funded
     birjalar qatorida: hisob almashtirish, savdo, grafik, statistika)."""
     if config.WEB_URL:
-        return i18n.t("df.app_open", lang), InlineKeyboardMarkup([[InlineKeyboardButton(
-            i18n.t("df.app_btn", lang), web_app=WebAppInfo(url=f"{config.WEB_URL}/app?df=1"),
-            api_kwargs={"style": "success"})]])
+        rows = [[InlineKeyboardButton(i18n.t("df.app_btn", lang), web_app=WebAppInfo(url=f"{config.WEB_URL}/app?df=1"),
+                                      api_kwargs={"style": "success"})]]
+        if datetime.now(timezone.utc) < DFNY_END:                # 730: aksiya — to'liq matn va sovg'a tugmasi
+            with open(os.path.join(DFNY_DIR, f"{i18n.normalize(lang)}.txt"), encoding="utf-8") as f:
+                promo = html.escape(f.read().strip(), quote=False)
+            rows.insert(0, [InlineKeyboardButton(DFNY_BTN[i18n.normalize(lang)], url=DFNY_URL, api_kwargs={"style": "danger"})])
+            return i18n.t("df.app_open", lang) + "\n\n" + promo, InlineKeyboardMarkup(rows)
+        return i18n.t("df.app_open", lang), InlineKeyboardMarkup(rows)
     s = await df_settings(uid)
     if s["main"]:
         try:
@@ -13051,6 +13063,7 @@ async def promo_job(ctx: ContextTypes.DEFAULT_TYPE) -> None:
 DFNY_KEY = "dfny_2027"
 DFNY_DIR = os.path.join(_ANNOUNCE_DIR, "2027-01-dipfunded")
 DFNY_END = datetime(2027, 1, 7, 19, 0, tzinfo=timezone.utc)      # 8-yanvar 00:00 Toshkent (delta-prop `NY_WINDOW`)
+DFNY_URL = "https://dipfunded.com/gifts"
 DFNY_BTN = {"uz": "🎁 Sovg'ani ochish", "ru": "🎁 Открыть подарок", "en": "🎁 Open your gift"}
 
 
@@ -13059,7 +13072,7 @@ async def _dfny_send(bot, chat_id: int, lang: str, photo) -> str:
     with open(os.path.join(DFNY_DIR, f"{lang}.txt"), encoding="utf-8") as f:
         cap = premoji(html.escape(f.read().strip(), quote=False))
     m = await bot.send_photo(chat_id, photo, caption=cap, parse_mode=ParseMode.HTML, reply_markup=InlineKeyboardMarkup([[
-        InlineKeyboardButton(DFNY_BTN[lang], url="https://dipfunded.com/gifts", api_kwargs={"style": "success"})]]))
+        InlineKeyboardButton(DFNY_BTN[lang], url=DFNY_URL, api_kwargs={"style": "success"})]]))
     return m.photo[-1].file_id
 
 
