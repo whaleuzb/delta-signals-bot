@@ -1898,7 +1898,8 @@ async def dfny_post():
     import types
     import bot
     S, sent, jobs = {}, [], []
-    names = ("get_setting", "set_setting", "setting_claim", "broadcast_targets", "mark_blocked")
+    names = ("get_setting", "set_setting", "setting_claim", "broadcast_targets", "mark_blocked", "app_msg_add")
+    app = []
     old, ol, oe, oa = {n: getattr(db, n) for n in names}, bot.user_lang, bot.DFNY_END, bot.config.ADMIN_IDS
     async def get(k): return S.get(k)
     async def put(k, v): S[k] = v
@@ -1914,14 +1915,32 @@ async def dfny_post():
     ctx = types.SimpleNamespace(bot=B(), job_queue=types.SimpleNamespace(run_once=lambda f, w, data: jobs.append((f, data))))
     try:
         db.get_setting, db.set_setting, db.setting_claim, db.broadcast_targets = get, put, claim, targets
+        async def add(key, tx, until, btn=None, url="", img="", img_b=None): app.append((key, tx, url, img, img_b))
+        db.app_msg_add = add
         bot.user_lang, bot.config.ADMIN_IDS = lang, {9}
         bot.DFNY_END = bot.datetime(2100, 1, 1, tzinfo=bot.timezone.utc)
         await bot.dfny_preview_job(ctx)
         await bot.dfny_preview_job(ctx)
         prev, sent[:] = list(sent), []
+        a0 = len(app)
         r1, r2 = await bot._dfny_go(ctx, 9), await bot._dfny_go(ctx, 9)
         ctx.job = types.SimpleNamespace(data=jobs[0][1])
         await jobs[0][0](ctx)
+        await bot.dfny_preview_job(ctx)                  # 731: qayta ishga tushganda ham ilovaga yoziladi (kalit bitta)
+        keys = [x[0] for x in app]
+        E = lambda t, u=None: type("E", (), {"type": t, "url": u})()
+        M = lambda ids=0, text=None, cap=None, ph=(), te=None, ce=None: types.SimpleNamespace(text=text, caption=cap, photo=ph, parse_entities=lambda: te or {}, parse_caption_entities=lambda: ce or {})
+        P = lambda w: types.SimpleNamespace(width=w, file_id=f"p{w}")
+        class F:
+            async def download_as_bytearray(self): return bytearray(b"jpg")
+        async def gf(fid): app.append(("fayl", fid)); return F()
+        bt = types.SimpleNamespace(get_file=gf)
+        bot._bc_app_take(5, M(ph=(P(320), P(1280), P(2560))))                 # albom: 1-qism rasm, 2-qismda matn va havola
+        bot._bc_app_take(5, M(cap="Salom", ce={E("url"): "http://a.b", E("text_link", "https://c.d/"): "bu"}))
+        await bot._bc_app_save(bt, 5, "bc:1:2")
+        bot._bc_app_take(5, M())
+        await bot._bc_app_save(bt, 5, "bc:1:3")                                # matnsiz — ilovaga yozilmaydi
+        bc = app[-2:]
         bot.DFNY_END = bot.datetime(2020, 1, 1, tzinfo=bot.timezone.utc)
         r3 = await bot._dfny_go(ctx, 9)
         bot.config.WEB_URL, ow = "https://x.test", bot.config.WEB_URL
@@ -1936,6 +1955,8 @@ async def dfny_post():
             setattr(db, n, f)
         bot.user_lang, bot.DFNY_END, bot.config.ADMIN_IDS = ol, oe, oa
     check(f"729: ko'rinish faqat adminga, bir marta ({len(prev)} xabar)", [x[:2] for x in prev] == [(9, "fayl"), (9, "F"), (9, "F"), (9, "matn")])
+    check(f"731: ommaviy xabar ilovaga ham yoziladi — tugmagacha yo'q ({keys}, {bc[1][0]})", a0 == 0 and keys == [bot.DFNY_KEY] * 2 and set(app[0][1]) == {"uz", "ru", "en"}
+          and bc == [("fayl", "p1280"), ("bc:1:2", {"*": "Salom"}, "https://c.d/", "", b"jpg")])
     check(f"730: bot Dip Funded tugmasi va xabari aksiya bilan, tugagach avvalgidek ({b1} / {b0})", "5 подарков" in b1 and "5" not in b0 and len(k0.inline_keyboard) == 1
           and k1.inline_keyboard[0][0].url == bot.DFNY_URL and len(k1.inline_keyboard) == 2 and "Коробка 5" in t1 and "Коробка" not in t0)
     check(f"729: tugmadan keyin bir marta, o'z tilida ({[x[3] for x in sent if len(x) > 2]})", len(jobs) == 1 and r1 != r2 and "tugagan" in r3

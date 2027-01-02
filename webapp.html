@@ -963,7 +963,8 @@ function admShow(force){var A=admList();if(!A.length)return;var tot=A.reduce(fun
   +'<button class="amg'+(a.cls?' '+a.cls:'')+'" data-a="go">'+esc(a.b)+'</button>'+(a.k=='pro'?'':'<div class="amf">'+esc(['Hamkor reklamasi','Партнёрская реклама','Partner offer'][Math.max(0,['uz','ru','en'].indexOf(S.lang))])+'</div>')+'</div>';
  o.addEventListener('click',function(e){var b=e.target.closest('[data-a]');if(e.target===o||(b&&b.getAttribute('data-a')=='x')){o.remove();return}if(a.k=='bf'&&!BFO&&e.target.closest('.amg,.amm')){bfTap(o.querySelector('.amm'),o.querySelector('.amg'));return}if(b&&b.getAttribute('data-a')=='go'){o.remove();try{a.go()}catch(_){}}});
  document.body.appendChild(o)}
-function admMaybe(){try{if(S.yrs||S.page&&S.page.id=='yr'||MCF||document.hidden||document.getElementById('adm')||document.getElementById('prow')||document.getElementById('ibm')||document.getElementById('ssm')||document.getElementById('ppm'))return;
+function tcMsgOn(){try{return!!window.top.document.getElementById('tcmsg')}catch(e){return!!document.getElementById('tcmsg')}}   /* 731 */
+function admMaybe(){try{if(S.yrs||S.page&&S.page.id=='yr'||MCF||document.hidden||document.getElementById('adm')||tcMsgOn()||document.getElementById('prow')||document.getElementById('ibm')||document.getElementById('ssm')||document.getElementById('ppm'))return;
   var D=typeof dw=='function'&&dw(),gap=(bfOn()?(D?3:4):D?6:12)*3600000,l=+localStorage.getItem('tc_adm')||0;if(Date.now()-l<gap)return;localStorage.setItem('tc_adm',String(Date.now()));admShow()}catch(e){}}
 setTimeout(admMaybe,45000);setInterval(admMaybe,600000);
 function adCard(k,L,cls){if(k=='df'&&bfOn()){var bt=BF.t[L]||BF.t.uz;return'<a class="adc df bf'+(cls?' '+cls:'')+'" data-ad="df" onclick="bfGo();return false" href="'+BF.u+'"><span class="adl">'+(typeof dfLogo=='function'?dfLogo(26):'')+'</span><span><b>'+esc(bt[0])+'</b><small>'+esc(bt[1])+'</small></span><em>'+esc(bt[2])+' ›</em></a>'}

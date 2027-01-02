@@ -557,6 +557,23 @@ return [m0, !m1, a1 == 'true', m2, P.cues.length > 30, P.cues.every(q => q.lengt
       : !g.n && !g.tag && !g.card && !g.share && !g.out.includes(G)));
     if (errs.length) console.log('   ', errs.slice(0, 3).join(' | ')); await ctx.close();
   }
+  // 731: ommaviy xabar — ilovada karta; HTML matn sifatida; yopilsa serverga yoziladi va navbatdagisi chiqadi; oyna ochiqligida kutadi
+  for (const [dev, url] of [['iPhone 13', '/app'], ['Desktop Chrome', '/desk']]) {
+    const ctx = await b.newContext({...devices[dev]}); const p = await ctx.newPage(); const errs = [], R = [], Q = []; p.on('pageerror', e => errs.push(e.message));
+    await ctx.addInitScript(TG); if (url == '/desk') await ctx.addInitScript(() => { try { localStorage.setItem('tc_dsk', JSON.stringify({sid: 'd', u: {id: 5}})) } catch (e) {} }); await route(ctx, R);
+    await ctx.route('**/voice/ev.js', r => r.fulfill({body: fs.readFileSync(path.join(ROOT, 'static/voice/ev.js')), contentType: 'text/javascript'}));
+    await ctx.route('**/l/ad_ny_*.webp', r => r.fulfill({body: fs.readFileSync(path.join(ROOT, 'landing', path.basename(new URL(r.request().url()).pathname))), contentType: 'image/webp'}));
+    const A = [{id: 7, t: fs.readFileSync(path.join(ROOT, 'announce/2027-01-dipfunded/uz.txt'), 'utf8').trim(), b: "🎁 Sovg'ani ochish", u: 'https://dipfunded.com/gifts', img: '/l/ad_ny_uz.webp'}, {id: 8, t: '<img src=x onerror=1>', b: '', u: 'javascript:1', img: ''}];
+    await ctx.route('**/api/app/msgs', r => { const d = JSON.parse(r.request().postData()); Q.push(d.seen); const i = A.findIndex(x => x.id == d.seen); if (i >= 0) A.splice(i, 1); r.fulfill({body: JSON.stringify({m: A[0] || null}), contentType: 'application/json'}) });
+    await p.goto('http://x.test' + url); await p.waitForTimeout(800);
+    await p.evaluate(() => { ['yrv', 'adm'].forEach(k => { const e = document.getElementById(k); if (e) e.remove() }); if (window.S) S.yrs = false; const d = document.createElement('div'); d.id = 'prow'; document.body.appendChild(d); window.extOpen = window.openLink = u => (window.__o = window.__o || []).push(u) });
+    await p.waitForTimeout(7000); const wait = Q.length; await p.evaluate(() => document.getElementById('prow').remove()); await p.waitForSelector('#tcmsg', {timeout: 9000}).catch(() => {}); await p.waitForTimeout(600);
+    if (process.env.SHOT) await p.screenshot({path: process.env.SHOT + '/m' + dev[0] + '.png'});
+    const g = await p.evaluate(async () => { const o = document.getElementById('tcmsg'); if (!o) return null; const r = o.getBoundingClientRect(), fit = r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight && o.querySelector('.go').getBoundingClientRect().bottom <= r.bottom; o.querySelector('.go').click(); await new Promise(z => setTimeout(z, 500));
+      const q = document.getElementById('tcmsg'), safe = q && !q.querySelector('.tx *') && !q.querySelector('.go') && !q.querySelector('img'); if (q) q.querySelector('.no').click(); await new Promise(z => setTimeout(z, 500)); return [fit, window.__o, safe, !document.getElementById('tcmsg')] });
+    check(`731: ommaviy xabar ${url} (${JSON.stringify(g)}; so'rovlar ${Q})`, wait == 0 && g && g[0] && g[1].join() == 'https://dipfunded.com/gifts' && g[2] && g[3] && Q.join() == '0,7,8' && !errs.length);
+    if (errs.length) console.log('   ', errs.slice(0, 3).join(' | ')); await ctx.close();
+  }
   // 716: replay — indikatorlar va server qatlamlari to'xtagan shamdan keyingisini chizmaydi (kechikib kelgan javobda ham)
   {
     const ctx = await b.newContext({...devices['iPhone 13']}); const p = await ctx.newPage(); const errs = [], R = [];

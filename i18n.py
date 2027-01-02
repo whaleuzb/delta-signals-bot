@@ -3258,11 +3258,11 @@ STRINGS: dict[str, dict[str, str]] = {
     },
     "adm.bc_confirm": {
         "uz": ("⬆️ Shu xabar <b>{n}</b> ta foydalanuvchiga yuboriladi.\n"
-               "Taxminiy vaqt: ~{sec} soniya.\n\nTasdiqlaysizmi?"),
+               "Taxminiy vaqt: ~{sec} soniya.\nOchiq ilovalarda ham chiqadi (web, kompyuter, mobil).\n\nTasdiqlaysizmi?"),
         "ru": ("⬆️ Это сообщение уйдёт <b>{n}</b> пользователям.\n"
-               "Примерное время: ~{sec} секунд.\n\nПодтверждаете?"),
+               "Примерное время: ~{sec} секунд.\nПоявится и в приложениях (веб, компьютер, мобильное).\n\nПодтверждаете?"),
         "en": ("⬆️ This message goes to <b>{n}</b> users.\n"
-               "Estimated time: ~{sec} seconds.\n\nConfirm?"),
+               "Estimated time: ~{sec} seconds.\nIt also appears in the apps (web, desktop, mobile).\n\nConfirm?"),
     },
     "adm.bc_yes": {
         "uz": "✅ Ha, yuborilsin", "ru": "✅ Да, отправить", "en": "✅ Yes, send it",

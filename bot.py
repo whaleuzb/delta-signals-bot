@@ -10074,6 +10074,7 @@ async def on_admin(update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
             await q.edit_message_text(i18n.t("adm.bc_lost", lang), reply_markup=back)
             return
         from_chat, msg_ids = pend
+        await _bc_app_save(ctx.bot, q.from_user.id, f"bc:{from_chat}:{msg_ids[0]}")      # 731
         ctx.job_queue.run_once(
             run_broadcast, when=0,
             data={"admin": q.from_user.id, "from_chat": from_chat, "msg_ids": msg_ids})
@@ -10211,6 +10212,32 @@ async def _admin_broadcast_prompt(q, lang: str | None = None) -> None:
         parse_mode=ParseMode.HTML, reply_markup=admin_back_kb(lang))
 
 
+BC_APP: dict[int, dict] = {}          # 731: admin -> tarqatiladigan xabarning ilova ko'rinishi (matn, rasm, havola)
+
+
+def _bc_app_take(uid: int, msg) -> None:
+    """Xabardan ilova uchun matn, birinchi rasm va birinchi https havola (albomda qismlar qo'shilib boradi)."""
+    a = BC_APP.setdefault(uid, {"t": "", "ph": None, "u": ""})
+    a["t"] = a["t"] or (msg.text or msg.caption or "").strip()
+    if msg.photo and not a["ph"]:
+        a["ph"] = next((p for p in reversed(msg.photo) if p.width <= 1280), msg.photo[0]).file_id
+    for e, s in {**(msg.parse_entities() or {}), **(msg.parse_caption_entities() or {})}.items():
+        u = e.url if e.type == "text_link" else s if e.type == "url" else ""
+        if u.startswith("https://") and not a["u"]:
+            a["u"] = u
+
+
+async def _bc_app_save(bot, uid: int, key: str) -> None:
+    a = BC_APP.pop(uid, None)
+    if not a or not a["t"]:                    # matnsiz video/ovoz — ilovada ko'rsatadigan narsa yo'q
+        return
+    try:
+        img = bytes(await (await bot.get_file(a["ph"])).download_as_bytearray()) if a["ph"] else None
+        await db.app_msg_add(key, {"*": a["t"]}, datetime.now(timezone.utc) + timedelta(days=3), url=a["u"], img_b=img)
+    except Exception:
+        log.exception("Ommaviy xabar ilovalarga yozilmadi")
+
+
 async def handle_broadcast_input(update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
     """Admin yuborgan xabarni eslab qolib, tasdiqlashni so'raydi.
 
@@ -10224,6 +10251,8 @@ async def handle_broadcast_input(update: Update, ctx: ContextTypes.DEFAULT_TYPE)
     soniya o'tgach tasdiqlash so'raladi."""
     msg = update.effective_message
     uid = update.effective_user.id
+    BC_APP.pop(uid, None)
+    _bc_app_take(uid, msg)
     if msg.media_group_id:
         BC_ALBUM[uid] = {"gid": msg.media_group_id, "chat": msg.chat_id,
                          "ids": [msg.message_id]}
@@ -10278,6 +10307,7 @@ async def bc_capture(update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
     alb = BC_ALBUM.get(uid)
     if alb and msg.media_group_id and msg.media_group_id == alb["gid"]:
         alb["ids"].append(msg.message_id)
+        _bc_app_take(uid, msg)
         _bc_album_timer(ctx, uid)
         raise ApplicationHandlerStop
     if AWAITING_BROADCAST.pop(uid, None):
@@ -13076,7 +13106,18 @@ async def _dfny_send(bot, chat_id: int, lang: str, photo) -> str:
     return m.photo[-1].file_id
 
 
+async def _dfny_app() -> None:
+    """731: shu post ilovalarda ham (kaliti bitta — qayta yozilmaydi)."""
+    tx = {}
+    for lang in DFNY_BTN:
+        with open(os.path.join(DFNY_DIR, f"{lang}.txt"), encoding="utf-8") as f:
+            tx[lang] = f.read().strip()
+    await db.app_msg_add(DFNY_KEY, tx, DFNY_END, DFNY_BTN, DFNY_URL, "/l/ad_ny_{lang}.webp")
+
+
 async def dfny_preview_job(ctx: ContextTypes.DEFAULT_TYPE) -> None:
+    if datetime.now(timezone.utc) < DFNY_END and await db.get_setting(DFNY_KEY + ":go"):       # 731 dan oldin yuborilgan bo'lsa ham ilovaga tushsin
+        await _dfny_app()
     if datetime.now(timezone.utc) >= DFNY_END or not config.ADMIN_IDS or not await db.setting_claim(DFNY_KEY):
         return
     admin = min(config.ADMIN_IDS)
@@ -13100,6 +13141,7 @@ async def _dfny_go(ctx, admin: int) -> str:
         return "Aksiya tugagan — yuborilmadi."
     if not v.startswith("prev:") or not await db.setting_claim(DFNY_KEY + ":go"):      # ikki marta bosilsa ham bitta yuborish
         return "Bu post allaqachon yuborilgan yoki yuborilyapti."
+    await _dfny_app()
     ctx.job_queue.run_once(run_broadcast, 1, data={"admin": admin, "from_chat": admin, "msg_ids": [0], "dfny": v[5:]})
     return "Yuborish boshlandi. Tugagach hisobot keladi."
 

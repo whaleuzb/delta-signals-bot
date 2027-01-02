@@ -980,6 +980,24 @@ CREATE TABLE IF NOT EXISTS ugc_videos (
     checked_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS idx_ugc_user ON ugc_videos(user_id, id);
+
+-- 731: ommaviy xabarlar ilovalarda ham (web app, kompyuter, mobil). tx/btn — JSON {til: matn} ('*' — bitta matn hammaga)
+CREATE TABLE IF NOT EXISTS app_msgs (
+    id         BIGSERIAL PRIMARY KEY,
+    key        TEXT        NOT NULL UNIQUE,
+    tx         TEXT        NOT NULL,
+    btn        TEXT        NOT NULL DEFAULT '{}',
+    url        TEXT        NOT NULL DEFAULT '',
+    img        TEXT        NOT NULL DEFAULT '',
+    img_b      BYTEA,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    until      TIMESTAMPTZ NOT NULL
+);
+CREATE TABLE IF NOT EXISTS app_msg_seen (
+    user_id BIGINT NOT NULL,
+    msg_id  BIGINT NOT NULL REFERENCES app_msgs(id) ON DELETE CASCADE,
+    PRIMARY KEY (user_id, msg_id)
+);
 """
 
 
@@ -3228,6 +3246,32 @@ async def setting_claim(key: str) -> bool:
     """728: bir martalik belgi — birinchi yozgan True oladi (ikki jarayon bir vaqtda ishlasa ham)."""
     async with pool().acquire() as c:
         return bool(await c.fetchval("INSERT INTO bot_settings (key, value) VALUES ($1, '1') ON CONFLICT (key) DO NOTHING RETURNING 1", key))
+
+
+# ─────────────── 731: ilovalardagi ommaviy xabarlar ───────────────
+
+async def app_msg_add(key: str, tx: dict, until, btn: dict | None = None, url: str = "", img: str = "", img_b: bytes | None = None) -> None:
+    """Bir `key` — bitta xabar (qayta chaqirilsa o'zgarmaydi)."""
+    async with pool().acquire() as c:
+        await c.execute("INSERT INTO app_msgs (key, tx, btn, url, img, img_b, until) VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT (key) DO NOTHING",
+                        key, json.dumps(tx, ensure_ascii=False), json.dumps(btn or {}, ensure_ascii=False), url, img, img_b, until)
+
+
+async def app_msg_next(uid: int):
+    """Odam hali yopmagan, muddati o'tmagan eng eski xabar."""
+    async with pool().acquire() as c:
+        return await c.fetchrow("SELECT id, tx, btn, url, img, img_b IS NOT NULL AS pic FROM app_msgs m WHERE until > now() AND NOT EXISTS "
+                                "(SELECT 1 FROM app_msg_seen s WHERE s.user_id=$1 AND s.msg_id=m.id) ORDER BY id LIMIT 1", uid)
+
+
+async def app_msg_seen(uid: int, mid: int) -> None:
+    async with pool().acquire() as c:
+        await c.execute("INSERT INTO app_msg_seen (user_id, msg_id) SELECT $1, id FROM app_msgs WHERE id=$2 ON CONFLICT DO NOTHING", uid, mid)
+
+
+async def app_msg_img(mid: int):
+    async with pool().acquire() as c:
+        return await c.fetchval("SELECT img_b FROM app_msgs WHERE id=$1", mid)
 
 
 # ─────────────── MarketTwits qo'shimcha #hashtag ro'yxati ───────────────

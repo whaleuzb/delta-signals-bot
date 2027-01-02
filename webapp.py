@@ -1342,6 +1342,27 @@ async def api_ev(request):
     return web.json_response(await notify.ev_wait(uid, since), headers=NO_CACHE)
 
 
+async def api_msgs(request):
+    """731: ommaviy xabar ilovada. {seen: id} — yopildi; javob — navbatdagi ko'rilmagan xabar yoki null."""
+    body, uid = await _body(request)
+    if isinstance(body.get("seen"), int) and 0 < body["seen"] < 2 ** 62:
+        await db.app_msg_seen(uid, body["seen"])
+    r = await db.app_msg_next(uid)
+    if not r:
+        return web.json_response({"m": None}, headers=NO_CACHE)
+    L = body.get("lang") if body.get("lang") in ("uz", "ru", "en") else "uz"
+    pk = lambda s: (lambda d: d.get(L) or d.get("*") or d.get("uz") or "")(json.loads(s))
+    return web.json_response({"m": {"id": r["id"], "t": pk(r["tx"]), "b": pk(r["btn"]), "u": r["url"],
+                                    "img": f"/msgimg/{r['id']}" if r["pic"] else r["img"].replace("{lang}", L)}}, headers=NO_CACHE)
+
+
+async def msg_img(request):
+    b = await db.app_msg_img(int(request.match_info["id"]))
+    if not b:
+        raise web.HTTPNotFound()
+    return web.Response(body=bytes(b), content_type="image/jpeg", headers={"Cache-Control": "public, max-age=604800"})
+
+
 async def voice_file(request):
     name = request.match_info["name"]
     return web.FileResponse(os.path.join(os.path.dirname(os.path.abspath(__file__)), "static", "voice", name),
@@ -6669,6 +6690,8 @@ def routes() -> list:
         web.get("/desk", desk_page),
         web.get("/upd.js", upd_js),
         web.post("/api/app/ev", api_ev),
+        web.post("/api/app/msgs", api_msgs),
+        web.get(r"/msgimg/{id:\d{1,12}}", msg_img),
         web.get(r"/voice/{name:(?:ev\.js|ev-(?:en-[fm1-6]|uz-[fm])\.mp3)}", voice_file),
         web.get(r"/dl/{k:(apk|exe|dmg)}", dl_file),
         web.get("/api/app/ver", api_app_ver),
