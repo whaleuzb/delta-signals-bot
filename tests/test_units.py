@@ -1893,6 +1893,47 @@ async def selfcheck_retry():
     check(f"725: SELFCHECK bir martalik uzilishda ok, doimiysida xato ({out})", out == ["SELFCHECK YAKUN: ok", "SELFCHECK YAKUN: xato 1"])
 
 
+async def dfny_post():
+    """729: Dip Funded posti — avval adminga, hammaga faqat tugmadan keyin va bir marta, har kimga o'z tilida."""
+    import types
+    import bot
+    S, sent, jobs = {}, [], []
+    names = ("get_setting", "set_setting", "setting_claim", "broadcast_targets", "mark_blocked")
+    old, ol, oe, oa = {n: getattr(db, n) for n in names}, bot.user_lang, bot.DFNY_END, bot.config.ADMIN_IDS
+    async def get(k): return S.get(k)
+    async def put(k, v): S[k] = v
+    async def claim(k): return k not in S and not S.update({k: "1"})
+    async def targets(): return [1, 2, 3]
+    async def lang(u): return {1: "uz", 2: "ru", 3: "en"}.get(u, "uz")
+    class B:
+        async def send_photo(self, c, ph, caption, reply_markup, **k):
+            b = reply_markup.inline_keyboard[0][0]
+            sent.append((c, ph if isinstance(ph, str) else "fayl", caption.split("\n")[0][-8:], b.text, b.url))
+            return types.SimpleNamespace(photo=[types.SimpleNamespace(file_id="F")])
+        async def send_message(self, c, *a, **k): sent.append((c, "matn"))
+    ctx = types.SimpleNamespace(bot=B(), job_queue=types.SimpleNamespace(run_once=lambda f, w, data: jobs.append((f, data))))
+    try:
+        db.get_setting, db.set_setting, db.setting_claim, db.broadcast_targets = get, put, claim, targets
+        bot.user_lang, bot.config.ADMIN_IDS = lang, {9}
+        bot.DFNY_END = bot.datetime(2100, 1, 1, tzinfo=bot.timezone.utc)
+        await bot.dfny_preview_job(ctx)
+        await bot.dfny_preview_job(ctx)
+        prev, sent[:] = list(sent), []
+        r1, r2 = await bot._dfny_go(ctx, 9), await bot._dfny_go(ctx, 9)
+        ctx.job = types.SimpleNamespace(data=jobs[0][1])
+        await jobs[0][0](ctx)
+        bot.DFNY_END = bot.datetime(2020, 1, 1, tzinfo=bot.timezone.utc)
+        r3 = await bot._dfny_go(ctx, 9)
+    finally:
+        for n, f in old.items():
+            setattr(db, n, f)
+        bot.user_lang, bot.DFNY_END, bot.config.ADMIN_IDS = ol, oe, oa
+    check(f"729: ko'rinish faqat adminga, bir marta ({len(prev)} xabar)", [x[:2] for x in prev] == [(9, "fayl"), (9, "F"), (9, "F"), (9, "matn")])
+    check(f"729: tugmadan keyin bir marta, o'z tilida ({[x[3] for x in sent if len(x) > 2]})", len(jobs) == 1 and r1 != r2 and "tugagan" in r3
+          and [(x[0], x[3]) for x in sent if len(x) > 2] == [(1, bot.DFNY_BTN["uz"]), (2, bot.DFNY_BTN["ru"]), (3, bot.DFNY_BTN["en"])]
+          and all(x[4] == "https://dipfunded.com/gifts" for x in sent if len(x) > 2))
+
+
 async def main():
     await candles_live_src()
     await stocks()
@@ -1936,6 +1977,7 @@ async def main():
     await bpay_via_relay()
     await close_no_sl()
     await yearly_recap()
+    await dfny_post()
     await voice_events()
     await exact_people()
     await wall_switch()

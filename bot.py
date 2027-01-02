@@ -10047,6 +10047,8 @@ async def on_admin(update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
     # ── Broadcast ──
     elif action == "bc":
         await _admin_broadcast_prompt(q, lang)
+    elif action == "dfny":                                   # 729
+        await q.edit_message_text(await _dfny_go(ctx, q.from_user.id))
     elif action.startswith("rpdf:"):                         # 728: yuborishning o'zi web xizmatida (webapp.recap_pdf_loop)
         k = f"recappdf:{int(action[5:])}"
         first = await db.get_setting(k) == "1"               # ikkinchi bosish qayta boshlamaydi
@@ -10281,6 +10283,9 @@ async def run_broadcast(ctx: ContextTypes.DEFAULT_TYPE) -> None:
     sent = blocked = unreach = failed = 0
 
     async def send(uid: int) -> None:
+        if d.get("dfny"):          # 729: matn va tugma odamning o'z tilida; rasm — bir marta yuklangan file_id
+            await _dfny_send(ctx.bot, uid, await user_lang(uid), d["dfny"])
+            return
         # Albom (214) — `copy_messages` qismlarni BITTA albom qilib nusxalaydi.
         if len(msg_ids) > 1:
             await ctx.bot.copy_messages(uid, from_chat, msg_ids)
@@ -13041,6 +13046,51 @@ async def promo_job(ctx: ContextTypes.DEFAULT_TYPE) -> None:
         "admin": admin, "from_chat": admin, "msg_ids": ids, "after": btn, "markup": _promo_kb()})
 
 
+# 729: Dip Funded Yangi yil aksiyasi (rasm va matnlar delta-prop `NEW_YEAR_GIFTS` dan aynan). Avval faqat adminga ko'rinish,
+# hammaga — «Hammaga yuborish» tugmasidan keyin (`adm:dfny`). `dfny_2027` — ko'rinish, `dfny_2027:go` — boshlandi.
+DFNY_KEY = "dfny_2027"
+DFNY_DIR = os.path.join(_ANNOUNCE_DIR, "2027-01-dipfunded")
+DFNY_END = datetime(2027, 1, 7, 19, 0, tzinfo=timezone.utc)      # 8-yanvar 00:00 Toshkent (delta-prop `NY_WINDOW`)
+DFNY_BTN = {"uz": "🎁 Sovg'ani ochish", "ru": "🎁 Открыть подарок", "en": "🎁 Open your gift"}
+
+
+async def _dfny_send(bot, chat_id: int, lang: str, photo) -> str:
+    """Bitta post: rasm + matn + tugma. Qaytadi — rasmning file_id'si."""
+    with open(os.path.join(DFNY_DIR, f"{lang}.txt"), encoding="utf-8") as f:
+        cap = premoji(html.escape(f.read().strip(), quote=False))
+    m = await bot.send_photo(chat_id, photo, caption=cap, parse_mode=ParseMode.HTML, reply_markup=InlineKeyboardMarkup([[
+        InlineKeyboardButton(DFNY_BTN[lang], url="https://dipfunded.com/gifts", api_kwargs={"style": "success"})]]))
+    return m.photo[-1].file_id
+
+
+async def dfny_preview_job(ctx: ContextTypes.DEFAULT_TYPE) -> None:
+    if datetime.now(timezone.utc) >= DFNY_END or not config.ADMIN_IDS or not await db.setting_claim(DFNY_KEY):
+        return
+    admin = min(config.ADMIN_IDS)
+    try:
+        with open(os.path.join(DFNY_DIR, "post.jpg"), "rb") as f:
+            fid = await _dfny_send(ctx.bot, admin, "uz", f)
+        for lang in ("ru", "en"):
+            await _dfny_send(ctx.bot, admin, lang, fid)
+        await db.set_setting(DFNY_KEY, "prev:" + fid)
+        await ctx.bot.send_message(admin, "👀 Dip Funded Yangi yil posti — hali hech kimga yuborilmadi. Har kimga o'z tilida bittasi boradi.\n"
+                                   f"Qabul qiluvchilar: {len(await db.broadcast_targets())} tagacha.",
+                                   reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("Hammaga yuborish", callback_data="adm:dfny")]]))
+    except Exception:
+        log.exception("Dip Funded posti ko'rinishi yuborilmadi")
+
+
+async def _dfny_go(ctx, admin: int) -> str:
+    """Tugma bosildi: bir marta boshlanadi (bayroq yuborishdan oldin), aksiya tugagan bo'lsa — yo'q."""
+    v = await db.get_setting(DFNY_KEY) or ""
+    if datetime.now(timezone.utc) >= DFNY_END:
+        return "Aksiya tugagan — yuborilmadi."
+    if not v.startswith("prev:") or not await db.setting_claim(DFNY_KEY + ":go"):      # ikki marta bosilsa ham bitta yuborish
+        return "Bu post allaqachon yuborilgan yoki yuborilyapti."
+    ctx.job_queue.run_once(run_broadcast, 1, data={"admin": admin, "from_chat": admin, "msg_ids": [0], "dfny": v[5:]})
+    return "Yuborish boshlandi. Tugagach hisobot keladi."
+
+
 def _announce_kb():
     """253: e'lon ostidagi tugma — Mini App (shaxsiy chatda web_app ishlaydi)."""
     if not config.WEB_URL:
@@ -13402,6 +13452,7 @@ def main() -> None:
     app.job_queue.run_once(announce_job, 60)
     app.job_queue.run_once(announce_channel_job, 90)
     app.job_queue.run_once(announce_preview_job, 75)
+    app.job_queue.run_once(dfny_preview_job, 50)
     app.job_queue.run_once(ensure_dw_task, 30)
     app.job_queue.run_once(ensure_bn_task, 35)
     app.job_queue.run_repeating(promo_job, interval=60, first=45)
