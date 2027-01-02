@@ -1934,7 +1934,7 @@ async def df_equity():
     check(f"732: AALUS shamlari Dip Funded'dan ({len(a['c'])} ta, {calls[0]})", len(a["c"]) == 4 and a["src"] == lv["src"] == "df" and lv["c"] == a["c"][-3:] and a["c"][0] == [t0, 10, 12, 9, 11, 0]
           and ("birja", "AALUSUSDT") not in calls and bf["c"] == [] and er["c"] == a["c"])
     check(f"732: TF yig'ish 2h/1w/1M ({h2[0]}, {len(wk)}, {len(mo)})", h2 == [[t0, 10, 13, 9, 12, 0], [t0 + 2 * H, 12, 15, 11, 14, 0]] and [x[0] for x in wk] == [t0 - 96 * H, t0 + 72 * H] and len(mo) == 1 and mo[0][0] == t0)
-    check(f"732: aksiya bo'lmagan juftlik oddiy yo'ldan ({p})", p == [("/market/klines", "PLUS", "1h"), ("birja", "PLUSUSDT"), ("birja", "BTCUSDT")])
+    check(f"732: aksiya bo'lmagan juftlik oddiy yo'ldan ({p})", p == [("/account/trade/market/klines", "PLUS", "1h"), ("birja", "PLUSUSDT"), ("birja", "BTCUSDT")])
 
 
 async def dfny_post():

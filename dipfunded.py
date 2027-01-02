@@ -73,7 +73,7 @@ async def fetch_tour(limit: int = 20) -> dict:
 
 
 # 732: Dip Funded'dagi haqiqiy AQSh aksiyalari (tiker + «US»: AAL -> AALUS) — birjalarda bunday juftlik yo'q, shamlar faqat
-# Dip Funded'ning ochiq `/market/klines` idan (eng kichigi 5 daqiqa). TF -> (so'raladigan, yig'iladigan qadam ms; None — oy)
+# Dip Funded'ning ochiq `/account/trade/market/klines` idan (eng kichigi 5 daqiqa). TF -> (so'raladigan, yig'iladigan qadam ms; None — oy)
 _EQ_TF = {"1m": ("5m", 300_000), "2m": ("5m", 300_000), "3m": ("5m", 300_000), "5m": ("5m", 300_000), "10m": ("5m", 600_000),
           "15m": ("15m", 900_000), "30m": ("15m", 1_800_000), "1h": ("1h", 3_600_000), "2h": ("1h", 7_200_000),
           "4h": ("4h", 14_400_000), "1d": ("1d", 86_400_000), "1w": ("1d", 604_800_000), "1M": ("1d", None)}
@@ -89,7 +89,7 @@ async def eq_klines(sym: str, tf: str, limit: int = 500, age: float = 30) -> lis
         return hit[1]
     try:
         async with httpx.AsyncClient(timeout=10) as c:
-            r = await c.get(f"{config.DIPFUNDED_URL}/market/klines", params={"symbol": sym, "interval": iv, "limit": limit})
+            r = await c.get(f"{config.DIPFUNDED_URL}/account/trade/market/klines", params={"symbol": sym, "interval": iv, "limit": limit})
         raw = r.json().get("klines") or [] if r.status_code == 200 else None
     except (httpx.HTTPError, ValueError, AttributeError):
         raw = r = None
